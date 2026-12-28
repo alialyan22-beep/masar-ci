@@ -618,9 +618,11 @@ class MegaQuizDownload extends StatefulWidget {
 }
 
 /// The platform's per-course switch for the Mega Quiz download button: the
-/// course object carries `download` (true/false). The button shows only when
-/// that field is true for the lesson's course, and is hidden when it is false
-/// or missing. Nothing global, nothing in the code.
+/// course object carries `downloadsEnabled` (older payloads: `download`).
+/// The button shows only when that field is true for a course the student is
+/// enrolled in, and stays hidden when it is false, missing, or the course is
+/// not one of his. Nothing global, nothing in the code: the button is in the
+/// build, the platform decides whether it appears (Ali, 28 Dec).
 class CourseDownload {
   static final Map<String, bool> _flags = {};
   static bool _loaded = false;
@@ -636,17 +638,19 @@ class CourseDownload {
   /// catalogue only fills in courses it did not mention.
   static final Set<String> _fromStudent = {};
 
+  /// Only the student's own course list can switch the button on: it is the
+  /// list of courses he is enrolled in. The public catalogue never enables a
+  /// button, so a course he is not in stays without one.
   static void _take(dynamic payload, {required bool student}) {
+    if (!student) return;
     for (final c in listOf(mapOf(payload)['courses'])) {
       final m = mapOf(c);
       final id = strOf(m['id']);
       if (id.isEmpty) continue;
-      if (student) {
-        _flags[id] = boolOf(m['download']) ?? false;
-        _fromStudent.add(id);
-      } else if (!_fromStudent.contains(id) && !_flags.containsKey(id)) {
-        _flags[id] = boolOf(m['download']) ?? false;
-      }
+      _flags[id] = boolOf(m['downloadsEnabled']) ??
+          boolOf(m['download']) ??
+          false;
+      _fromStudent.add(id);
     }
   }
 

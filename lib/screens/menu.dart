@@ -35,9 +35,9 @@ class MenuView extends StatelessWidget {
     return ShellScaffold(
       backgroundColor: Theme2.bg,
       child: ListView(
-        // The floating contact button sits over the bottom of the page: the
-        // trailing space keeps «تسجيل الخروج» clear of it.
-        padding: const EdgeInsets.fromLTRB(20, 26, 20, 140),
+        // The whole menu, including «تسجيل الخروج», has to fit one screen:
+        // rows sit tight on Android and only the small tail padding is left.
+        padding: EdgeInsets.fromLTRB(20, kIsIOS ? 26 : 18, 20, kIsIOS ? 140 : 24),
         children: [
           // Ali's order (28 Dec): free courses, live sessions, orders, books,
           // tools, the magazine, contact, then logout. لوحة التحكم وامتحاناتي
@@ -97,13 +97,13 @@ class MenuView extends StatelessWidget {
     return Padding(
       // iOS carries one more row (the privacy policy), so the rows sit a
       // little tighter there and the whole menu still fits one screen.
-      padding: EdgeInsets.only(bottom: kIsIOS ? 10 : 12),
+      padding: EdgeInsets.only(bottom: kIsIOS ? 10 : 8),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding:
-              EdgeInsets.symmetric(horizontal: 18, vertical: kIsIOS ? 12 : 15),
+              EdgeInsets.symmetric(horizontal: 18, vertical: kIsIOS ? 12 : 11),
           decoration: BoxDecoration(
             color: danger ? Colors.white : Theme2.cardAlt,
             borderRadius: BorderRadius.circular(14),

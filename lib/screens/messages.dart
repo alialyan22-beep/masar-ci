@@ -136,7 +136,7 @@ class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           PageHeader(
-            icon: '\u{1F4AC}',
+            glyph: Icons.forum_outlined,
             title: tr('محادثاتي مع المعلمين'),
             subtitle:
                 tr('تواصل دراسي داخل المنصة. إدارة المنصة تراجع سجل المحادثات والمرفقات.'),
@@ -324,7 +324,7 @@ class _NewChatViewState extends State<NewChatView> {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
                   children: [
                     PageHeader(
-                      icon: '\u{1F4AC}',
+                      glyph: Icons.forum_outlined,
                       title: tr('محادثة جديدة'),
                       subtitle: tr('اختار المعلم المتواجد وابدأ محادثة.'),
                     ),

@@ -5,8 +5,8 @@
 # sit queued and be cancelled after ~15 min with runner_id 0 ("The job was not
 # acquired by Runner of type hosted"). It hits the Apple-silicon pool and the
 # Intel pool, and it comes and goes through the day. So this workflow runs on a
-# schedule as well as on demand, on one label from each pool, and whichever job
-# first gets a machine produces the ipa.
+# schedule as well as on demand, across both pools and both images, and the
+# first job that gets a machine produces the ipa.
 name: ios-ipa
 
 on:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
+        os: [macos-15-intel, macos-26-intel, macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

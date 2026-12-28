@@ -272,17 +272,11 @@ class _CoursesViewState extends State<CoursesView> {
   /// The platform's «المسارات التعليمية» row: same colours and order as
   /// app-alielian.com (active tab is a rose-to-navy gradient, the rest are
   /// white with a rose border).
-  /// Only the tracks that actually have courses: the lookups also list
-  /// sections (الكتب، أبناؤنا في الخارج…) that are not study tracks, and they
-  /// made the row three lines tall.
-  List<Map<String, dynamic>> get _tracks {
-    final withCourses = _categories
-        .map(mapOf)
-        .where((c) =>
-            _allCourses.any((k) => strOf(k['categoryId']) == strOf(c['id'])))
-        .toList();
-    return withCourses.isEmpty ? _categories.map(mapOf).toList() : withCourses;
-  }
+  /// Every category the platform has, in the platform's own order, even the
+  /// ones with no courses yet: nothing is filtered out here and nothing is
+  /// hard-coded in the app. A category with no courses opens on the
+  /// «مفيش كورسات» message.
+  List<Map<String, dynamic>> get _tracks => _categories.map(mapOf).toList();
 
   Widget _trackTabs() {
     final tracks = _tracks;

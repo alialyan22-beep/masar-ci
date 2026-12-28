@@ -1,0 +1,26 @@
+# macOS desktop only, one job, nothing else in this workflow so it never waits
+# behind Android or iOS.
+name: macos-build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS (app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Zip the app
+        run: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent *.app masar-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/macos/Build/Products/Release/masar-macos.zip

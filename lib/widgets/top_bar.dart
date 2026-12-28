@@ -60,7 +60,7 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      _avatar(),
+                      _avatar(context),
                       const SizedBox(width: 10),
                       Expanded(child: _titleArea()),
                       _iconButton(Icons.notifications_none, tr('الإشعارات'), () {
@@ -180,7 +180,7 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   /// The avatar opens «حسابي», the same tab as the account row in the menu.
-  Widget _avatar() {
+  Widget _avatar(BuildContext context) {
     final u = Session.i.user ?? <String, dynamic>{};
     final photo = strOf(u['photo']);
     return InkWell(

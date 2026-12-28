@@ -345,7 +345,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                       widthFactor: 1,
                       heightFactor: 1,
                       child: GestureDetector(
-                        onTap: () => _open(ad),
+                        onTap: () => _open(context, ad),
                         child: Container(
                           height: widget.compact ? 32 : 40,
                           padding: EdgeInsets.symmetric(
@@ -414,7 +414,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
 
   /// «/courses» and friends open inside the app; the panel's own links open in
   /// the browser. Nothing is invented for a link the panel does not set.
-  void _open(BannerAd ad) {
+  void _open(BuildContext context, BannerAd ad) {
     final url = ad.buttonUrl.trim();
     if (url.isEmpty) return;
     if (url.startsWith('http')) {

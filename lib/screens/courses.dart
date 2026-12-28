@@ -282,7 +282,7 @@ class _CoursesViewState extends State<CoursesView> {
               course: c,
               yearName: grade,
               cacheWidth: 720,
-              ratio: 2.0,
+              ratio: 1.8,
               pictureAlign: Alignment.topCenter,
             ),
             const SizedBox(height: 8),

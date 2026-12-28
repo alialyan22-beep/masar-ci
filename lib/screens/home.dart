@@ -11,6 +11,7 @@ import 'certificates.dart';
 import 'courses.dart';
 import 'exams.dart';
 import 'live.dart';
+import 'search.dart';
 import '../widgets/banner.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
@@ -360,6 +361,33 @@ class _HomeViewState extends State<HomeView> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
+            // «بحث» is the first thing on the dashboard: the same box that used
+            // to sit in the drawer, one tap from كورساتي وامتحاناتي.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: GestureDetector(
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const SearchView())),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: Theme2.card,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Theme2.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, size: 20, color: Theme2.muted),
+                      const SizedBox(width: 8),
+                      Text(tr('دوّر على كورس أو امتحان'),
+                          style:
+                              TextStyle(fontSize: 13.5, color: Theme2.muted)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             if (_bannerShown) ...[
               BannerCarousel(
                   ads: _ads, seconds: _bannerSeconds, compact: kBannerShort),

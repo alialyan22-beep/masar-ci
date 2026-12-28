@@ -39,23 +39,18 @@ class MenuView extends StatelessWidget {
         // trailing space keeps «تسجيل الخروج» clear of it.
         padding: const EdgeInsets.fromLTRB(20, 26, 20, 140),
         children: [
-          // الجلسات المباشرة وتواصل معنا were the second row of the old top
-          // bar; the bar is one row now, so they live here.
-          _row(context, Icons.videocam_outlined, tr('الجلسات المباشرة'), () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const LiveListView(allPlatform: true)));
-          }),
-          _row(context, Icons.support_agent, tr('تواصل معنا'), () {
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const ContactView()));
-          }),
+          // Ali's order (28 Dec): free courses, live sessions, orders, books,
+          // tools, the magazine, contact, then logout. لوحة التحكم وامتحاناتي
+          // وحسابي ومحادثاتي والتقويم والبحث ولوحة المتصدرين are not here:
+          // the first four live in the bottom bar, the calendar, the search
+          // and the leaderboard live inside لوحة التحكم.
           _row(context, Icons.card_giftcard, tr('الكورسات المجانية'), () {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const FreeCoursesView()));
           }),
-          _row(context, Icons.article_outlined, tr('المجلة'), () {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BlogView()));
+          _row(context, Icons.videocam_outlined, tr('الجلسات المباشرة'), () {
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const LiveListView(allPlatform: true)));
           }),
           _row(context, Icons.receipt_long, tr('طلباتي'), () {
             Navigator.of(context).push(
@@ -65,13 +60,17 @@ class MenuView extends StatelessWidget {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const LibraryView()));
           }),
-          _row(context, Icons.forum, tr('محادثات المعلمين'), () {
-            Navigator.of(context).pop();
-            goBottomTab(3);
-          }),
           _row(context, Icons.handyman, tr('الأدوات'), () {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ToolsView()));
+          }),
+          _row(context, Icons.article_outlined, tr('المجلة'), () {
+            Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const BlogView()));
+          }),
+          _row(context, Icons.support_agent, tr('تواصل معنا'), () {
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const ContactView()));
           }),
           // App Review 5.1.1(i): the privacy policy has to be reachable
           // inside the app, not only in App Store Connect.

@@ -12,11 +12,10 @@ import 'library.dart';
 import 'live.dart';
 import 'contact.dart';
 import 'orders.dart';
-import 'leaderboard.dart';
 import '../i18n.dart';
 
 /// «القائمة الجانبية» — جلساتي المباشرة، تواصل معنا، الكورسات المجانية،
-/// المجلة، طلباتي، كتبي، لوحة المتصدرين، محادثات المعلمين، الأدوات، تسجيل
+/// المجلة، طلباتي، كتبي، محادثات المعلمين، الأدوات، تسجيل
 /// الخروج. لوحة التحكم وامتحاناتي وحسابي والتقويم والبحث مش هنا: التلاتة
 /// الأولى في الشريط اللي تحت، والبحث موجود جوه كورساتي وامتحاناتي.
 class MenuView extends StatelessWidget {
@@ -65,10 +64,6 @@ class MenuView extends StatelessWidget {
           _row(context, Icons.storefront, tr('كتبي'), () {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const LibraryView()));
-          }),
-          _row(context, Icons.leaderboard, tr('لوحة المتصدرين'), () {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LeaderboardView()));
           }),
           _row(context, Icons.forum, tr('محادثات المعلمين'), () {
             Navigator.of(context).pop();

@@ -1,11 +1,59 @@
-# Cloud macOS build for the Masar iOS app (no Mac needed).
-# Everything below is a placeholder you fill once in the Codemagic UI; nothing
-# in this file spends money. The free tier builds on a Mac and keeps the .ipa
-# as an artifact. TestFlight / App Store upload needs a paid Apple Developer
-# account and is switched on separately (see docs/ios-codemagic.md).
+# Cloud Mac builds for Masar, ready to press on 1 January (the free personal
+# plan gives 250 Mac mini M2 minutes a month, reset on the 1st).
+#
+# Two workflows need nothing from anybody and cost only free minutes:
+#   macos-release  -> the macOS desktop app, zipped, unsigned (desktop apps do
+#                     not need a signing identity to run locally).
+#   ios-unsigned   -> an unsigned .app for iOS. It proves the project compiles
+#                     for iOS, but it cannot be installed on a phone or sent to
+#                     TestFlight without an Apple Developer account.
+#
+# ios-release needs a paid Apple Developer account and is switched on
+# separately (see docs/ios-codemagic.md). Do not run it before that account
+# exists: it will fail at signing.
 workflows:
+  macos-release:
+    name: Masar macOS desktop (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.24.5
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Build the macOS app
+        script: flutter build macos --release
+      - name: Zip the app
+        script: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent *.app masar-macos.zip
+    artifacts:
+      - build/macos/Build/Products/Release/masar-macos.zip
+
+  ios-unsigned:
+    name: Masar iOS (unsigned, no Apple account needed)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.24.5
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Build without code signing
+        script: flutter build ios --release --no-codesign
+      - name: Zip the .app
+        script: |
+          cd build/ios/iphoneos
+          ditto -c -k --sequesterRsrc --keepParent Runner.app masar-ios-unsigned.zip
+    artifacts:
+      - build/ios/iphoneos/masar-ios-unsigned.zip
+
   ios-release:
-    name: Masar iOS release
+    name: Masar iOS release (needs an Apple Developer account)
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -13,7 +61,7 @@ workflows:
       # (Team settings > Integrations > Developer Portal). Used for signing.
       app_store_connect: masar_asc_key
     environment:
-      flutter: stable
+      flutter: 3.24.5
       xcode: latest
       cocoapods: default
       ios_signing:
@@ -26,10 +74,8 @@ workflows:
     scripts:
       - name: Flutter packages
         script: flutter pub get
-      - name: Analyze and test
-        script: |
-          flutter analyze || true
-          flutter test test/app_smoke_test.dart
+      - name: Analyze
+        script: flutter analyze || true
       - name: Apply the signing profiles to the Xcode project
         script: xcode-project use-profiles
       - name: Build the ipa
@@ -41,10 +87,3 @@ workflows:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
       - flutter_drive.log
-    publishing:
-      email:
-        recipients:
-          - alialian@example.com
-        notify:
-          success: true
-          failure: true

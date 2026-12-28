@@ -13,7 +13,17 @@ on:
     branches: [main]
 
 jobs:
+  # Nothing is built (and nothing is published) until the tree is clean.
+  guard:
+    name: Publish guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse private files or secrets
+        run: bash tool/check_public_snapshot.sh
+
   android:
+    needs: guard
     name: Android (APK + AAB)
     runs-on: ubuntu-latest
     steps:
@@ -42,6 +52,7 @@ jobs:
             build/app/outputs/bundle/release/app-release.aab
 
   windows:
+    needs: guard
     name: Windows (exe)
     runs-on: windows-latest
     steps:
@@ -62,6 +73,7 @@ jobs:
           path: build/windows/x64/runner/Release/
 
   ios:
+    needs: guard
     name: iOS (unsigned app)
     runs-on: macos-latest
     steps:
@@ -81,6 +93,7 @@ jobs:
           path: build/ios/iphoneos/masar-ios-unsigned.zip
 
   macos:
+    needs: guard
     name: macOS (app)
     runs-on: macos-latest
     steps:

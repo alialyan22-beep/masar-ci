@@ -184,7 +184,7 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
     final u = Session.i.user ?? <String, dynamic>{};
     final photo = strOf(u['photo']);
     return InkWell(
-      onTap: onAccount ?? () => goBottomTab(4),
+      onTap: onAccount ?? () => openAccount(context),
       customBorder: const CircleBorder(),
       child: _avatarImage(photo),
     );

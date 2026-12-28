@@ -425,8 +425,10 @@ class _BannerCarouselState extends State<BannerCarousel> {
     final path = url.split('?').first.replaceAll('/', '').toLowerCase();
     switch (path) {
       case 'courses':
-      case 'dashboard':
         goBottomTab(1);
+        break;
+      case 'dashboard':
+        goBottomTab(4);
         break;
       case 'exams':
         goBottomTab(2);
@@ -437,7 +439,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
         goBottomTab(3);
         break;
       case 'account':
-        goBottomTab(4);
+        openAccount(context);
         break;
       default:
         break;

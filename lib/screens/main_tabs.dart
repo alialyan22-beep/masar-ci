@@ -8,11 +8,11 @@ import '../ui.dart';
 import '../widgets/shell.dart';
 import '../widgets/contact_fab.dart';
 import '../widgets/top_bar.dart';
-import 'account.dart';
 import 'courses.dart';
 import 'exams.dart';
 import 'home.dart';
 import 'messages.dart';
+import 'platform_home.dart';
 
 /// The five tabs of the app: لوحة التحكم، كورساتي، امتحاناتي، محادثاتي، حسابي.
 class MainTabs extends StatefulWidget {
@@ -89,10 +89,10 @@ class _MainTabsState extends State<MainTabs> {
         children: [
           MasarTopBar(
             onNotifications: () => openNotifications(context),
-            onDashboard: () => goBottomTab(0),
+            onDashboard: () => goBottomTab(4),
             onCourses: () => goBottomTab(1),
             onExams: () => goBottomTab(2),
-            onAccount: () => goBottomTab(4),
+            onAccount: () => openAccount(context),
           ),
           Expanded(
             child: Padding(
@@ -106,18 +106,18 @@ class _MainTabsState extends State<MainTabs> {
                         child: IndexedStack(
                           index: _index,
                           children: const [
-                            HomeView(),
+                            PlatformHomeView(),
                             CoursesView(),
                             ExamsView(),
                             MessagesView(activeTab: 3),
-                            AccountView(),
+                            HomeView(),
                           ],
                         ),
                       ),
                     ),
-                    // Only on the dashboard: on other tabs it sat over the
+                    // Only on لوحة التحكم: on other tabs it sat over the
                     // content (the exam buttons, the last course row).
-                    if (_index == 0)
+                    if (_index == 4)
                       const Positioned(
                           right: 16, bottom: 20, child: ContactFab()),
                   ],

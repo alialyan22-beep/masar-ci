@@ -5,6 +5,7 @@ import '../platform.dart';
 import '../session.dart';
 import '../ui.dart';
 import '../widgets/shell.dart';
+import 'account.dart';
 import 'blog.dart';
 import 'catalog.dart';
 import 'tools.dart';
@@ -14,10 +15,10 @@ import 'contact.dart';
 import 'orders.dart';
 import '../i18n.dart';
 
-/// «القائمة الجانبية» — جلساتي المباشرة، تواصل معنا، الكورسات المجانية،
-/// المجلة، طلباتي، كتبي، محادثات المعلمين، الأدوات، تسجيل
-/// الخروج. لوحة التحكم وامتحاناتي وحسابي والتقويم والبحث مش هنا: التلاتة
-/// الأولى في الشريط اللي تحت، والبحث موجود جوه كورساتي وامتحاناتي.
+/// «القائمة الجانبية» — الكورسات المجانية، الجلسات المباشرة، طلباتي، كتبي،
+/// الأدوات، المجلة، تواصل معنا، حسابي، تسجيل الخروج. لوحة التحكم وامتحاناتي
+/// ومحادثاتي في الشريط اللي تحت، والتقويم والبحث ولوحة المتصدرين جوه لوحة
+/// التحكم.
 class MenuView extends StatelessWidget {
   const MenuView({
     super.key,
@@ -78,6 +79,15 @@ class MenuView extends StatelessWidget {
             _row(context, Icons.privacy_tip_outlined, tr('سياسة الخصوصية'), () {
               openUrl(kPrivacyUrl);
             }),
+          _row(context, Icons.person, tr('حسابي'), () {
+            final nav = Navigator.of(context);
+            nav.pop();
+            if (onAccount != null) {
+              onAccount!();
+            } else {
+              nav.push(MaterialPageRoute(builder: (_) => const AccountView()));
+            }
+          }),
           SizedBox(height: kIsIOS ? 12 : 18),
           Divider(height: 1, color: Theme2.border),
           SizedBox(height: kIsIOS ? 12 : 18),

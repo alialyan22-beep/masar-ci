@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../screens/account.dart';
 import '../screens/notifications.dart';
 import '../platform.dart';
 import '../ui.dart';
@@ -12,21 +13,21 @@ final ValueNotifier<int> appBottomTab = ValueNotifier<int>(0);
 
 /// The five tabs. English uses the short forms so nothing is cut on the bar.
 const List<String> _enTabLabels = [
-  'Dashboard',
+  'Home',
   'Courses',
   'Exams',
   'Chats',
-  'Account',
+  'Dashboard',
 ];
 
 List<String> get kBottomLabels => I18n.isEn
     ? _enTabLabels
     : [
-        tr('لوحة التحكم'),
+        tr('الرئيسية'),
         tr('كورساتي'),
         tr('امتحاناتي'),
         tr('محادثاتي'),
-        tr('حسابي'),
+        tr('لوحة التحكم'),
       ];
 
 const List<List<IconData>> kBottomIcons = [
@@ -34,8 +35,15 @@ const List<List<IconData>> kBottomIcons = [
   [Icons.menu_book_outlined, Icons.menu_book],
   [Icons.assignment_outlined, Icons.assignment],
   [Icons.forum_outlined, Icons.forum],
-  [Icons.person_outline, Icons.person],
+  [Icons.dashboard_outlined, Icons.dashboard],
 ];
+
+/// «حسابي» is a page now, not a tab: the drawer row and the top-bar avatar
+/// both open it here.
+void openAccount(BuildContext context) {
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const AccountView()));
+}
 
 /// Switch to one of the five tabs and pop back to the root screen.
 void goBottomTab(int i) {
@@ -294,10 +302,10 @@ class ShellScaffold extends StatelessWidget {
             title: title,
             onBack: canPop ? () => Navigator.of(context).maybePop() : null,
             onNotifications: () => openNotifications(context),
-            onDashboard: () => goBottomTab(0),
+            onDashboard: () => goBottomTab(4),
             onCourses: () => goBottomTab(1),
             onExams: () => goBottomTab(2),
-            onAccount: () => goBottomTab(4),
+            onAccount: () => openAccount(context),
           ),
           // Breathing room so no screen's last row or button ends up flush
           // against the bottom bar.

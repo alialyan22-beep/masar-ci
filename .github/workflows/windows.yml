@@ -1,0 +1,37 @@
+# Windows only, so it never waits behind the macOS queue.
+name: windows-build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  guard:
+    name: Publish guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tool/check_public_snapshot.sh
+
+  windows:
+    needs: guard
+    name: Windows (exe)
+    runs-on: windows-2019
+    steps:
+      - uses: actions/checkout@v4
+      - name: What Visual Studio is on this runner
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vswhere) {
+            & $vswhere -products * -format json | Out-String | Write-Host
+            & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Write-Host
+          } else { Write-Host "vswhere not found" }
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/windows/x64/runner/Release/

@@ -17,6 +17,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
+      - name: Firebase config from the repo secret
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: printf '%s' "$GS" > android/app/google-services.json
       - run: flutter pub get
       - name: Throwaway signing key for CI
         run: |

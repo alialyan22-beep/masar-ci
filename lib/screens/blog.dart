@@ -11,7 +11,7 @@ class BlogView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
-      title: tr('المدونة'),
+      title: tr('المجلة'),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
         children: [

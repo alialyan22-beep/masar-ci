@@ -619,6 +619,7 @@ const Map<String, String> kEn = {
   'مش قادر أحمّل المقالات': 'Could not load the articles',
   'مفيش مقالات لسه': 'No articles yet',
   'المدونة': 'Blog',
+  'المجلة': 'Magazine',
   'الملاحظات': 'Notes',
 
   // ── errors and empty states ───────────────────────────────────────────────

@@ -12,15 +12,13 @@ import 'library.dart';
 import 'live.dart';
 import 'contact.dart';
 import 'orders.dart';
-import 'search.dart';
-import 'calendar.dart';
 import 'leaderboard.dart';
 import '../i18n.dart';
 
-/// «القائمة الجانبية» — the same rows, in the same order, as the student menu
-/// on app-alielian.com: لوحة التحكم، كورساتي، جلساتي المباشرة، طلباتي، كتبي،
-/// امتحاناتي، محادثات المعلمين، الأدوات، حسابي، تسجيل الخروج.
-/// الكورسات والمدونة وتواصل معنا live in the top bar instead, like the site.
+/// «القائمة الجانبية» — جلساتي المباشرة، تواصل معنا، الكورسات المجانية،
+/// المجلة، طلباتي، كتبي، لوحة المتصدرين، محادثات المعلمين، الأدوات، تسجيل
+/// الخروج. لوحة التحكم وامتحاناتي وحسابي والتقويم والبحث مش هنا: التلاتة
+/// الأولى في الشريط اللي تحت، والبحث موجود جوه كورساتي وامتحاناتي.
 class MenuView extends StatelessWidget {
   const MenuView({
     super.key,
@@ -42,27 +40,11 @@ class MenuView extends StatelessWidget {
         // trailing space keeps «تسجيل الخروج» clear of it.
         padding: const EdgeInsets.fromLTRB(20, 26, 20, 140),
         children: [
-          _row(context, Icons.home, tr('لوحة التحكم'), () {
-            Navigator.of(context).pop();
-            if (onHome != null) {
-              onHome!();
-            } else {
-              goBottomTab(0);
-            }
-          }),
-          _row(context, Icons.search, tr('بحث'), () {
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const SearchView()));
-          }),
           // الجلسات المباشرة وتواصل معنا were the second row of the old top
           // bar; the bar is one row now, so they live here.
           _row(context, Icons.videocam_outlined, tr('الجلسات المباشرة'), () {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const LiveListView(allPlatform: true)));
-          }),
-          _row(context, Icons.calendar_month, tr('التقويم'), () {
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const CalendarView()));
           }),
           _row(context, Icons.support_agent, tr('تواصل معنا'), () {
             Navigator.of(context)
@@ -72,7 +54,7 @@ class MenuView extends StatelessWidget {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const FreeCoursesView()));
           }),
-          _row(context, Icons.article_outlined, tr('المدونة'), () {
+          _row(context, Icons.article_outlined, tr('المجلة'), () {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const BlogView()));
           }),
@@ -83,10 +65,6 @@ class MenuView extends StatelessWidget {
           _row(context, Icons.storefront, tr('كتبي'), () {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const LibraryView()));
-          }),
-          _row(context, Icons.assignment, tr('امتحاناتي'), () {
-            Navigator.of(context).pop();
-            goBottomTab(2);
           }),
           _row(context, Icons.leaderboard, tr('لوحة المتصدرين'), () {
             Navigator.of(context).push(
@@ -99,14 +77,6 @@ class MenuView extends StatelessWidget {
           _row(context, Icons.handyman, tr('الأدوات'), () {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ToolsView()));
-          }),
-          _row(context, Icons.person, tr('حسابي'), () {
-            Navigator.of(context).pop();
-            if (onAccount != null) {
-              onAccount!();
-            } else {
-              goBottomTab(4);
-            }
           }),
           // App Review 5.1.1(i): the privacy policy has to be reachable
           // inside the app, not only in App Store Connect.

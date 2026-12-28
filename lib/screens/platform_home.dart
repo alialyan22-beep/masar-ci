@@ -147,7 +147,7 @@ class PlatformHomeView extends StatelessWidget {
               // 7) المدونة.
               if (blogs.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                SectionTitle(tr('المدونة'),
+                SectionTitle(tr('المجلة'),
                     action: tr('كل المقالات'),
                     onAction: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const BlogView()))),

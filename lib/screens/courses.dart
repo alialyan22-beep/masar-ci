@@ -238,18 +238,20 @@ class _CoursesViewState extends State<CoursesView> {
                       ),
                     ],
                   )
-                : Column(
+                : ListView(
+                    padding: const EdgeInsets.only(top: 16, bottom: 190),
                     children: [
                       Padding(
-                        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: PageHeader(
                           glyph: Icons.menu_book_outlined,
                           title: tr('كورساتي'),
                           subtitle: tr('كل كورسات مرحلتك، المشترك والمتاح'),
                         ),
                       ),
+                      const SizedBox(height: 10),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: SearchBox(
                           hint: tr('دوّر على كورس'),
                           onChanged: (v) => setState(() => _q = v),
@@ -257,7 +259,10 @@ class _CoursesViewState extends State<CoursesView> {
                       ),
                       const SizedBox(height: 8),
                       _trackTabs(),
-                      Expanded(child: _trackBody()),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                        child: Column(children: _trackBodyChildren()),
+                      ),
                     ],
                   ),
       ),
@@ -340,29 +345,24 @@ class _CoursesViewState extends State<CoursesView> {
     );
   }
 
-  Widget _trackBody() {
+  List<Widget> _trackBodyChildren() {
     final courses = _inSelected;
     if (courses.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
-        children: [
-          MessageView(
-            icon: '📚',
-            title: tr('مفيش كورسات ليك دلوقتي'),
-            detail: kIsIOS
-                ? tr('شوف كل الكورسات على المنصة.')
-                : tr('شوف كل الكورسات على المنصة واشترك في اللي تحبه.'),
-            actionTitle: tr('شوف كل الكورسات'),
-            onAction: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const CatalogView())),
-          ),
-        ],
-      );
+      return [
+        MessageView(
+          icon: '📚',
+          title: tr('مفيش كورسات ليك دلوقتي'),
+          detail: kIsIOS
+              ? tr('شوف كل الكورسات على المنصة.')
+              : tr('شوف كل الكورسات على المنصة واشترك في اللي تحبه.'),
+          actionTitle: tr('شوف كل الكورسات'),
+          onAction: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const CatalogView())),
+        ),
+      ];
     }
     final trackName = _name(_selected ?? '', _categories) ?? '';
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 190),
-      children: [
+    return [
         if (trackName.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -387,8 +387,7 @@ class _CoursesViewState extends State<CoursesView> {
             ),
           ),
         ),
-      ],
-    );
+    ];
   }
 
   /// The light row from Ali's reference: the book in a soft rose square, the

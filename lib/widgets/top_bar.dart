@@ -1,0 +1,266 @@
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../api.dart';
+import '../platform.dart';
+import '../session.dart';
+import '../ui.dart';
+import 'shell.dart';
+import '../screens/blog.dart';
+import '../screens/live.dart';
+import '../screens/catalog.dart';
+import '../screens/contact.dart';
+import '../screens/menu.dart';
+import '../i18n.dart';
+
+/// The top bar from the current Android app (Ali's reference screenshot):
+/// profile photo on the right, then the notification bell,
+/// the share button and the menu button (the menu is the one filled with the
+/// rose-to-navy gradient).
+class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
+  const MasarTopBar({
+    super.key,
+    this.title,
+    this.onBack,
+    this.onNotifications,
+    this.onDashboard,
+    this.onCourses,
+    this.onExams,
+    this.onAccount,
+  });
+
+  /// Screen name shown in the empty middle of the bar on pushed screens.
+  /// The bar itself (menu, share, bell, photo) is the same on every screen.
+  final String? title;
+  final VoidCallback? onBack;
+  final VoidCallback? onNotifications;
+  final VoidCallback? onDashboard;
+  final VoidCallback? onCourses;
+  final VoidCallback? onExams;
+  final VoidCallback? onAccount;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(58);
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme2.card,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Theme2.border)),
+          ),
+          child: Column(
+            children: [
+              SizedBox(
+                height: 58,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      _avatar(),
+                      const SizedBox(width: 10),
+                      Expanded(child: _titleArea()),
+                      _iconButton(Icons.notifications_none, tr('الإشعارات'), () {
+                        onNotifications?.call();
+                      }),
+                      const SizedBox(width: 8),
+                      _iconButton(
+                          Icons.share_outlined, tr('مشاركة التطبيق'), _share),
+                      const SizedBox(width: 8),
+                      _menuButton(context),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The three links the platform keeps in its header rather than its
+  /// student menu.
+  Widget _siteLinks(BuildContext context) {
+    Widget link(String label, WidgetBuilder open) => Expanded(
+          child: InkWell(
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: open)),
+            child: SizedBox(
+              height: 32,
+              child: Center(
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.navy)),
+              ),
+            ),
+          ),
+        );
+    return SizedBox(
+      height: 32,
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          link(tr('الكورسات'), (_) => const CatalogView()),
+          _linkDivider(),
+          link(tr('الجلسات المباشرة'),
+              (_) => const LiveListView(allPlatform: true)),
+          _linkDivider(),
+          link(tr('تواصل معنا'), (_) => const ContactView()),
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _linkDivider() => Container(
+        width: 1,
+        height: 14,
+        color: Theme2.border,
+      );
+
+  /// The greeting from the dashboard moved here: «صباح الخير يا …» on the root
+  /// screens, the screen name on a pushed one.
+  String get _greeting {
+    final name = Session.i.displayName;
+    final h = DateTime.now().hour;
+    final g = h < 12
+        ? tr('صباح الخير')
+        : h < 18
+            ? tr('نهارك سعيد')
+            : tr('مساء الخير');
+    return tr('$g يا $name');
+  }
+
+  Widget _titleArea() {
+    final t = (title ?? '').trim();
+    if (t.isEmpty && onBack == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Text(_greeting,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Theme2.navy)),
+      );
+    }
+    return Row(
+      children: [
+        if (onBack != null)
+          InkResponse(
+            onTap: onBack,
+            radius: 22,
+            child: Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(Icons.arrow_forward,
+                  size: 22, color: Theme2.navy),
+            ),
+          ),
+        Expanded(
+          child: Text(
+            t,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Theme2.navy),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The avatar opens «حسابي», the same tab as the account row in the menu.
+  Widget _avatar() {
+    final u = Session.i.user ?? <String, dynamic>{};
+    final photo = strOf(u['photo']);
+    return InkWell(
+      onTap: onAccount ?? () => goBottomTab(4),
+      customBorder: const CircleBorder(),
+      child: _avatarImage(photo),
+    );
+  }
+
+  Widget _avatarImage(String photo) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Theme2.tint,
+        border: Border.all(color: Theme2.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      // A student's own photo when the account has one; otherwise Ali's photo
+      // instead of the first letter of the name (Ali's request, 7:49 PM).
+      child: photo.isNotEmpty
+          ? RemoteImage(Api.abs(photo), height: 42, width: 42, corner: 21)
+          : Image.asset('assets/ali_avatar.png', fit: BoxFit.cover),
+    );
+  }
+
+  Widget _iconButton(IconData icon, String tooltip, VoidCallback onTap) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, size: 22, color: Theme2.navy.withOpacity(0.75)),
+        ),
+      ),
+    );
+  }
+
+  Widget _menuButton(BuildContext context) {
+    return Tooltip(
+      message: tr('القائمة'),
+      child: InkWell(
+        onTap: () => _menuSheet(context),
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(Icons.menu, size: 23, color: Theme2.navy.withOpacity(0.75)),
+        ),
+      ),
+    );
+  }
+
+  void _share() {
+    // App Review 2.3.10: the iOS build never points at another platform's
+    // store, so it shares the platform's own site instead.
+    final link = kIsIOS
+        ? kSiteUrl
+        : 'https://play.google.com/store/apps/details?id=com.alielian.app';
+    Share.share(
+      tr('تطبيق منصة علي عليان الدولية — اللغة العربية للمناهج الدولية\n$link'),
+      subject: tr('منصة علي عليان الدولية'),
+    );
+  }
+
+
+  /// The side menu from the Android app: four card rows, then «حسابي» and
+  /// «تسجيل الخروج». Everything it opens stays inside the app.
+  void _menuSheet(BuildContext context) {
+    Navigator.of(context).push(PageRouteBuilder(
+      opaque: true,
+      pageBuilder: (_, __, ___) => MenuView(
+        onHome: onDashboard,
+        onCourses: onCourses,
+        onAccount: onAccount,
+      ),
+    ));
+  }
+}

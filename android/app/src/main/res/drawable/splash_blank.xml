@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No image on the Android 12+ system splash: just the brand colour, so the
+     app's own splash is the first thing that shows a photo. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#00000000" />
+    <size android:width="1dp" android:height="1dp" />
+</shape>

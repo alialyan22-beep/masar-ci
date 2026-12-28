@@ -1,0 +1,1594 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../platform.dart';
+import '../session.dart';
+import '../ui.dart';
+import 'catalog.dart';
+import 'certificates.dart';
+import 'courses.dart';
+import 'exams.dart';
+import 'live.dart';
+import '../widgets/banner.dart';
+import '../widgets/course_card.dart';
+import '../widgets/shell.dart';
+import '../i18n.dart';
+
+/// «لوحة التحكم» — the same eleven blocks, in the same order, as the student
+/// dashboard on app-alielian.com (sthome.js): hero + four chips, مهامك
+/// النهارده, امتحاناتك ودرجاتك, كمّل من حيث وقفت, الجلسة القادمة, تقدمك في
+/// الكورسات, تقويم الشهر, شاراتك وإنجازاتك, لوحة المتصدرين, then the four
+/// stat cards at the end.
+class HomeView extends StatefulWidget {
+  const HomeView({super.key});
+
+  @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> {
+  static List<String> get _lines => [
+        tr('كل درس بتخلصه بيقربك من حلمك 🌟'),
+        tr('أنت أقوى مما تتخيل، كمّل! 💪'),
+        tr('خطوة صغيرة النهاردة، نجاح كبير بكرة 🚀'),
+        tr('المذاكرة المنتظمة أحلى من المذاكرة الكتير مرة واحدة 😉'),
+        tr('فخورين بيك، استمر! 🎉'),
+        tr('ابتسم وابدأ، اللغة العربية حلوة 💛'),
+        tr('درس واحد بس النهاردة وهتحس بالفرق ✨'),
+        tr('التعلم رحلة، وأنت ماشي صح 🧭'),
+        tr('كل يوم بتتعلم فيه هو يوم مكسوب 🌈'),
+        tr('اجتهادك النهاردة هيفرحك بكرة 🥳'),
+        tr('أنت قدها! 🔥'),
+        tr('راجع شوية وارتاح شوية، وهتنجح 🌿'),
+        tr('حماسك هو سر تفوقك ⚡'),
+        tr('يوم جديد، فرصة جديدة للتفوق 🌞'),
+      ];
+
+  static List<String> get _months => [
+        tr('يناير'),
+        tr('فبراير'),
+        tr('مارس'),
+        tr('أبريل'),
+        tr('مايو'),
+        tr('يونيو'),
+        tr('يوليو'),
+        tr('أغسطس'),
+        tr('سبتمبر'),
+        tr('أكتوبر'),
+        tr('نوفمبر'),
+        tr('ديسمبر')
+      ];
+
+  Map<String, dynamic>? _stats;
+  List<dynamic> _courses = [];
+  List<dynamic> _exams = [];
+  bool _loading = true;
+  String? _error;
+
+  /// The real courses behind «كورسات مقترحة» at the end of the dashboard.
+  List<Map<String, dynamic>> _suggested = [];
+
+  /// The owner panel's banner list and its rotation speed.
+  List<BannerAd> _ads = const [];
+  int _bannerSeconds = 5;
+
+  /// Where the next lesson sits inside its course (real course structure).
+  int? _contIndex;
+  int? _contTotal;
+  String _contDuration = '';
+
+  bool _lbJoined = false;
+  List<dynamic> _lbRows = [];
+  bool _lbBusy = false;
+  String? _lbError;
+
+  Timer? _tick;
+
+  /// The ad is not the first thing on the screen: it slides in after the first
+  /// small scroll, and stays from then on.
+  bool _bannerOn = false;
+  final ScrollController _scroll = ScrollController();
+
+  bool get _bannerShown => _ads.isNotEmpty && (_bannerOn || kBannerAlwaysOn);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _scroll.addListener(() {
+      if (!_bannerOn && _scroll.hasClients && _scroll.offset > 24) {
+        setState(() => _bannerOn = true);
+      }
+    });
+    // The countdown under «الجلسة القادمة» refreshes every 30 seconds, like
+    // the platform's own timer.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        Api.get('/api/student/home'),
+        Api.get('/api/student/courses'),
+        Api.get('/api/student/exams'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _stats = results[0];
+        final c = listOf(results[1]['courses']);
+        _courses = c.isNotEmpty ? c : listOf(results[0]['courses']);
+        _exams = listOf(results[2]['exams']);
+        _loading = false;
+      });
+      _readBanners();
+      _loadLeaderboard();
+      _loadSuggested();
+      _loadContinueMeta();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('مش قادر أحمّل بياناتك');
+        _loading = false;
+      });
+    }
+  }
+
+  /// Fills «كورسات مقترحة» from the public catalogue: the student's own stage
+  /// first, never a course he is already in. Six cards at most.
+  Future<void> _loadSuggested() async {
+    try {
+      final d = await Api.publicGet('/api/public/courses');
+      if (!mounted) return;
+      final mine = {for (final c in _courses.map(mapOf)) strOf(c['id'])};
+      final year = strOf((Session.i.user ?? {})['yearId']);
+      final category = strOf((Session.i.user ?? {})['categoryId']);
+      final all = listOf(d['courses'])
+          .map(mapOf)
+          .where((c) => c['active'] != false)
+          .where((c) => !mine.contains(strOf(c['id'])))
+          .toList();
+      final stage = all
+          .where((c) =>
+              (year.isEmpty || strOf(c['yearId']) == year) &&
+              (category.isEmpty || strOf(c['categoryId']) == category))
+          .toList();
+      var pick = stage;
+      // A stage can carry one or two courses; top the row up from the same
+      // track so the block never looks empty.
+      if (pick.length < 3) {
+        final ids = {for (final c in pick) strOf(c['id'])};
+        final sameTrack = all
+            .where((c) =>
+                !ids.contains(strOf(c['id'])) &&
+                (category.isEmpty || strOf(c['categoryId']) == category))
+            .toList();
+        pick = [...pick, ...sameTrack];
+      }
+      if (pick.isEmpty) pick = all;
+      setState(() => _suggested = pick.take(6).toList());
+    } catch (_) {
+      // Optional block: the dashboard stands without it.
+    }
+  }
+
+  Future<void> _loadLeaderboard() async {
+    try {
+      final r = await Api.get('/api/student/leaderboard');
+      if (!mounted) return;
+      setState(() {
+        _lbJoined = boolOf(r['joined']) == true;
+        _lbRows = listOf(r['rows']);
+      });
+    } catch (_) {
+      // The leaderboard is optional; the rest of the dashboard stands without it.
+    }
+  }
+
+  Future<void> _toggleLeaderboard() async {
+    setState(() {
+      _lbBusy = true;
+      _lbError = null;
+    });
+    try {
+      await Api.put('/api/student/leaderboard', {'joined': !_lbJoined});
+      await _loadLeaderboard();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _lbError =
+            e is ApiException ? e.message : tr('تعذر الحفظ، جرب تاني'));
+      }
+    }
+    if (mounted) setState(() => _lbBusy = false);
+  }
+
+  // ---------------------------------------------------------------------
+  // Data helpers
+  // ---------------------------------------------------------------------
+
+  List<Map<String, dynamic>> get _doneExams =>
+      _exams.map(mapOf).where((e) => e['result'] != null).toList();
+
+  int _pct(Map<String, dynamic> exam) {
+    final r = exam['result'];
+    if (r is! Map) return 0;
+    final outOf = numOf(r['outOf']) ?? 0;
+    if (outOf <= 0) return 0;
+    return (((numOf(r['score']) ?? 0) / outOf) * 100).round();
+  }
+
+  int get _avgScore {
+    final done = _doneExams;
+    if (done.isEmpty) return 0;
+    final sum = done.map(_pct).fold<int>(0, (a, b) => a + b);
+    return (sum / done.length).round();
+  }
+
+  int get _bestScore {
+    final done = _doneExams;
+    if (done.isEmpty) return 0;
+    return done.map(_pct).reduce((a, b) => a > b ? a : b);
+  }
+
+  /// The courses exactly as /api/student/home reports them: done/total/pct,
+  /// the next lesson and whether the certificate is open. The platform's
+  /// «تقدمك في الكورسات» block reads these, not /api/student/courses.
+  List<Map<String, dynamic>> get _homeCourses => _stats == null
+      ? const []
+      : listOf(_stats!['courses']).map(mapOf).toList();
+
+  List<Map<String, dynamic>> get _pendingExams {
+    final fromHome =
+        _stats == null ? const [] : listOf(_stats!['pendingExams']);
+    if (fromHome.isNotEmpty) return fromHome.map(mapOf).toList();
+    return _exams.map(mapOf).where((e) {
+      final result = e['result'];
+      if (result != null) return false;
+      final max = intOf(e['maxAttempts']) ?? 0;
+      final used = intOf(e['used']) ?? 0;
+      if (max > 0 && used >= max) return false;
+      return true;
+    }).toList();
+  }
+
+  Map<String, dynamic>? get _nextLive {
+    final s = _stats;
+    if (s == null) return null;
+    final live = s['nextLive'];
+    return live is Map ? mapOf(live) : null;
+  }
+
+  List<Map<String, dynamic>> get _upcoming => _stats == null
+      ? const []
+      : listOf(_stats!['upcoming']).map(mapOf).toList();
+
+  Map<String, dynamic>? get _nextLessonCourse {
+    for (final c in _homeCourses) {
+      if (c['nextLesson'] is Map) return c;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------
+
+  @override
+
+  /// The banner list comes from the owner panel only; when the panel has none
+  /// the dashboard shows no banner at all.
+  Future<void> _readBanners() async {
+    // The dashboard reads the panel's own list every time it loads, so a new
+    // ad shows up on pull-to-refresh without restarting the app.
+    try {
+      await Api.loadSettings();
+    } catch (_) {}
+    final st = Api.settings;
+    final ads = bannerAdsFromSettings(st);
+    final secs = bannerIntervalFromSettings(st);
+    if (!mounted) return;
+    setState(() {
+      _ads = ads;
+      _bannerSeconds = secs;
+    });
+  }
+
+  /// The lesson number inside its course, taken from the course's own sections
+  /// so «الدرس 3 من 5» is the platform's structure, not a guess.
+  Future<void> _loadContinueMeta() async {
+    final cont = mapOf(_stats?['cont']);
+    final courseId = strOf(cont['courseId']);
+    final lessonId = strOf(cont['lessonId']);
+    if (courseId.isEmpty) return;
+    try {
+      final c = await Api.get('/api/student/course/$courseId');
+      final flat = <Map<String, dynamic>>[];
+      for (final sec in listOf(c['sections'])) {
+        for (final item in listOf(mapOf(sec)['items'])) {
+          flat.add(mapOf(item));
+        }
+      }
+      final i = flat.indexWhere((it) => strOf(it['id']) == lessonId);
+      if (!mounted) return;
+      setState(() {
+        _contTotal = flat.isEmpty ? null : flat.length;
+        _contIndex = i < 0 ? null : i + 1;
+        _contDuration = i < 0 ? '' : strOf(flat[i]['duration']).trim();
+      });
+    } catch (_) {}
+  }
+
+  double? get _contPct {
+    final cont = mapOf(_stats?['cont']);
+    final id = strOf(cont['courseId']);
+    if (id.isEmpty) return null;
+    for (final c in _courses) {
+      final m = mapOf(c);
+      if (strOf(m['id']) == id) {
+        final p = numOf(m['pct']);
+        if (p != null) return (p / 100).clamp(0.0, 1.0);
+      }
+    }
+    // The course is not in «كورساتي» (a demo course, for example), so the ring
+    // falls back to the lesson's place in the course structure itself.
+    if (_contIndex != null && (_contTotal ?? 0) > 0) {
+      return (_contIndex! - 1) / _contTotal!;
+    }
+    return null;
+  }
+
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: RefreshIndicator(
+        color: Theme2.primary,
+        onRefresh: _load,
+        child: ListView(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          children: [
+            if (_bannerShown) ...[
+              BannerCarousel(
+                  ads: _ads, seconds: _bannerSeconds, compact: kBannerShort),
+              const SizedBox(height: 0),
+            ],
+            if (_loading) ...[
+              const SizedBox(height: 16),
+              const LoadingBox(),
+            ] else if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: MessageView(
+                  title: tr('مش قادر أحمّل بياناتك'),
+                  detail: _error,
+                  actionTitle: tr('جرب تاني'),
+                  onAction: _load,
+                ),
+              )
+            else ...[
+              SizedBox(height: _bannerShown ? 0 : 14),
+              // «كمّل درسك» sits over the bottom of the banner, like the
+              // reference: the rose card overlaps the photo a little. With more
+              // than one ad the dots sit under the banner, so the card steps
+              // back to leave them visible.
+              Transform.translate(
+                offset: Offset(
+                    0,
+                    _bannerShown
+                        ? (_ads.length > 1 ? 0 : (kBannerShort ? -10 : -26))
+                        : 0),
+                child: _continueBlock(),
+              ),
+              SizedBox(height: _bannerShown ? 0 : 14),
+              _achievementBlock(),
+              const SizedBox(height: 14),
+              _tasksBlock(),
+              const SizedBox(height: 14),
+              _examsBlock(),
+              const SizedBox(height: 14),
+              _nextLiveBlock(),
+              const SizedBox(height: 14),
+              _progressBlock(),
+              const SizedBox(height: 14),
+              _calendarBlock(),
+              const SizedBox(height: 14),
+              _badgesBlock(),
+              const SizedBox(height: 14),
+              _leaderboardBlock(),
+              const SizedBox(height: 14),
+              _statsGrid(),
+              const SizedBox(height: 14),
+              _suggestedBlock(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _blockTitle(String title) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(title,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w800, color: Theme2.navy)),
+      );
+
+  Widget _emptyLine(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(text, style: TextStyle(fontSize: 13, color: Theme2.muted)),
+      );
+
+  /// «مفيش» never ends the road: a small icon, the line and one button that
+  /// takes the student to the next sensible step.
+  Widget _emptyBox(IconData glyph, String text,
+      {String? action, VoidCallback? onAction}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(glyph, size: 22, color: Theme2.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child:
+                Text(text, style: TextStyle(fontSize: 13, color: Theme2.muted)),
+          ),
+          if (action != null && onAction != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(action,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Theme2.primary)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _smallButton(String label, VoidCallback onTap, {bool filled = true}) {
+    return SizedBox(
+      height: 38,
+      child: ElevatedButton(
+        onPressed: onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: filled ? Theme2.primary : Colors.white,
+          foregroundColor: filled ? Colors.white : Theme2.primary,
+          elevation: 0,
+          side: filled ? null : BorderSide(color: Theme2.primary, width: 1.4),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: Text(label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 1 — hero + four chips
+  // ---------------------------------------------------------------------
+
+  Widget _hero() {
+    final d = _stats;
+    final name = Session.i.displayName;
+    final hour = DateTime.now().hour;
+    final greet = hour < 12
+        ? tr('صباح الخير')
+        : hour < 18
+            ? tr('نهارك سعيد')
+            : tr('مساء الخير');
+    final day = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+    final line = _lines[day % _lines.length];
+    final streak = intOf(d?['streak']) ?? 0;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 24, 18, 24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFFE02B54), Color(0xFF5B1240)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        children: [
+          Text(tr('$greet يا $name 👋'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white)),
+          const SizedBox(height: 8),
+          Text(line,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, color: Color(0xEBFFFFFF))),
+          if (d != null) ...[
+            const SizedBox(height: 20),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _pill('⭐', tr('${intOf(d['points']) ?? 0} نقطة')),
+                _pill('🔥',
+                    tr('$streak ${streak == 1 ? 'يوم' : 'أيام'} متواصلة')),
+                _pill('📖', tr('${intOf(d['lessonsDone']) ?? 0} درس')),
+                _pill('🎓', tr('شهاداتي'), onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const CertificatesView()));
+                }),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(String emoji, String text, {VoidCallback? onTap}) {
+    final box = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withOpacity(0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 15)),
+          const SizedBox(width: 8),
+          Text(text,
+              style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white)),
+        ],
+      ),
+    );
+    if (onTap == null) return box;
+    return GestureDetector(
+        onTap: onTap, behavior: HitTestBehavior.opaque, child: box);
+  }
+
+  // ---------------------------------------------------------------------
+  // 2 — مهامك النهارده
+  // ---------------------------------------------------------------------
+
+  Widget _tasksBlock() {
+    final exams = _pendingExams;
+    final live = _nextLive;
+    final lessonCourse = _nextLessonCourse;
+    final rows = <Widget>[];
+    for (final e in exams) {
+      rows.add(_taskRow(
+        strOf(e['title']),
+        tr('ابدأ الامتحان'),
+        () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ExamRouteView(
+            examId: strOf(e['id']),
+            kind: strOf(e['kind']).isEmpty ? 'electronic' : strOf(e['kind']),
+            title: strOf(e['title']),
+          ),
+        )),
+      ));
+    }
+    if (live != null) {
+      rows.add(_taskRow(
+        strOf(live['title']),
+        tr('فتح الجلسة'),
+        () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const LiveListView())),
+      ));
+    }
+    if (lessonCourse != null) {
+      final next = mapOf(lessonCourse['nextLesson']);
+      rows.add(_taskRow(
+        strOf(next['title']),
+        tr('افتح الدرس الجاي'),
+        () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => CourseDetailView(
+            courseId: strOf(lessonCourse['id']),
+            title: strOf(lessonCourse['title']),
+          ),
+        )),
+      ));
+    }
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle(tr('مواعيدك النهاردة')),
+          if (rows.isEmpty)
+            _emptyLine(tr('كل مهامك مكتملة حالياً'))
+          else
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 20, color: Theme2.border),
+              rows[i],
+            ],
+        ],
+      ),
+    );
+  }
+
+  /// One task row: the icon in a soft square, the task and its detail, then a
+  /// chevron. Tapping anywhere on the row opens it.
+  Widget _taskRow(String title, String button, VoidCallback onTap,
+      {IconData glyph = Icons.assignment_outlined, String? detail}) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Theme2.softBrand,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(glyph, size: 19, color: Theme2.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.navy)),
+                if (detail != null && detail.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(detail,
+                      style: TextStyle(fontSize: 12, color: Theme2.muted)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(Icons.chevron_left, size: 20, color: Theme2.muted),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 3 — امتحاناتك ودرجاتك
+  // ---------------------------------------------------------------------
+
+  Widget _examsBlock() {
+    final es = _stats?['examStats'];
+    final stats = es is Map ? mapOf(es) : <String, dynamic>{};
+    final latest = stats['latest'] is Map ? mapOf(stats['latest']) : null;
+    final average = numOf(stats['average']);
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle(tr('امتحاناتك ودرجاتك')),
+          if (latest == null)
+            _emptyBox(Icons.assignment_outlined, tr('لسه مفيش امتحانات متصححة'),
+                action: tr('تصفح الكورسات'), onAction: () => goBottomTab(1))
+          else ...[
+            Text(tr('آخر نتيجة: ${strOf(latest['title'])}'),
+                style: TextStyle(fontSize: 13.5, color: Theme2.text)),
+            const SizedBox(height: 4),
+            Text(
+                '${Fmt.number(numOf(latest['score']))} / ${Fmt.number(numOf(latest['outOf']))}',
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: Theme2.navy)),
+            const SizedBox(height: 2),
+            Text(
+                tr('متوسط درجاتك: ${average == null ? 0 : Fmt.number(average)}%'),
+                style: TextStyle(fontSize: 13.5, color: Theme2.text)),
+          ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _smallButton(tr('كل الامتحانات'), () => goBottomTab(2)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 4 — كمّل من حيث وقفت
+  // ---------------------------------------------------------------------
+
+  /// «كمّل درسك» — the rose card from the mock-up: the play button, the lesson
+  /// and its place in the course, and the progress ring.
+  Widget _continueBlock() {
+    final c = _stats == null ? null : mapOf(_stats!['cont']);
+    if (c == null || strOf(c['lessonId']).isEmpty) {
+      return CardBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _blockTitle(tr('كمّل من حيث وقفت')),
+            _emptyLine(tr(
+                'لسه مابدأتش أي درس. ابدأ أول درس وهتلاقي هنا كمّل من حيث وقفت.')),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _smallButton(tr('ابدأ دلوقتي'), () => goBottomTab(1)),
+            ),
+          ],
+        ),
+      );
+    }
+    final pct = _contPct;
+    final meta = <String>[
+      if (_contIndex != null && _contTotal != null)
+        tr('الدرس $_contIndex من $_contTotal'),
+      if (_contDuration.isNotEmpty) _contDuration,
+    ].join(' · ');
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => LessonView(
+          lessonId: strOf(c['lessonId']),
+          courseId: strOf(c['courseId']),
+          title: strOf(c['title']),
+        ),
+      )),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+        decoration: BoxDecoration(
+          gradient: Theme2.continueGradient,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.10),
+                blurRadius: 14,
+                offset: const Offset(0, 6)),
+          ],
+        ),
+        child: Row(
+          children: [
+            if (pct != null) ...[
+              SizedBox(
+                width: 58,
+                height: 58,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 58,
+                      height: 58,
+                      child: CircularProgressIndicator(
+                        value: pct,
+                        strokeWidth: 6,
+                        backgroundColor: Colors.white.withOpacity(0.25),
+                        valueColor:
+                            const AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    ),
+                    Text('${(pct * 100).round()}%',
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(tr('كمّل درسك'),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xD9FFFFFF))),
+                  const SizedBox(height: 4),
+                  Text(
+                      strOf(c['courseTitle']).isEmpty
+                          ? strOf(c['title'])
+                          : '${strOf(c['courseTitle'])} · ${strOf(c['title'])}',
+                      textAlign: TextAlign.right,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(meta,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                            fontSize: 12.5, color: Color(0xD9FFFFFF))),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                  color: Colors.white, shape: BoxShape.circle),
+              child: Icon(Icons.play_arrow_rounded,
+                  size: 34, color: Theme2.primary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The level line the reference shows. It appears only when the platform
+  /// actually sends a level: `level`, `levelName` and `pointsToNext` on
+  /// /api/student/home (or inside a `level` object). Nothing is invented, so
+  /// with today's payload the row stays hidden.
+  Map<String, dynamic>? get _levelInfo {
+    final d = _stats;
+    if (d == null) return null;
+    final raw = d['level'];
+    final nested = raw is Map ? mapOf(raw) : null;
+    final n = intOf(nested != null ? (nested['n'] ?? nested['number']) : raw);
+    final name = strOf(nested != null ? nested['name'] : d['levelName']).trim();
+    final toNext = intOf(nested != null
+        ? (nested['pointsToNext'] ?? nested['toNext'])
+        : d['pointsToNext']);
+    if (n == null || toNext == null) return null;
+    return {'n': n, 'name': name, 'toNext': toNext};
+  }
+
+  /// «إنجازك»: the flame, the medal and the badges — every number straight from
+  /// /api/student/home. No level line, because the platform has no level yet.
+  Widget _achievementBlock() {
+    final d = _stats;
+    if (d == null) return const SizedBox.shrink();
+    final points = intOf(d['points']) ?? 0;
+    final streak = intOf(d['streak']) ?? 0;
+    final badges = listOf(d['badges']);
+    final earned =
+        badges.where((b) => boolOf(mapOf(b)['earned']) == true).length;
+    final total = badges.length;
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _blockTitle(tr('إنجازك'))),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const CertificatesView())),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(tr('شهاداتي'),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.primary)),
+              ),
+            ],
+          ),
+          if (_levelInfo != null) ...[
+            Text(tr('فاضل ${_levelInfo!['toNext']} نقطة للمستوى التالي'),
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Theme2.navy)),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: 0,
+                minHeight: 6,
+                backgroundColor: Theme2.border,
+                valueColor: AlwaysStoppedAnimation<Color>(Theme2.accent),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+                tr('المستوى ${_levelInfo!['n']}${strOf(_levelInfo!['name']).isEmpty ? '' : ' · ${_levelInfo!['name']}'}'),
+                style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                  child: _achStat(
+                      Icons.emoji_events_outlined, '$points', tr('نقطة'))),
+              _achDivider(),
+              Expanded(
+                  child: _achStat(
+                      Icons.local_fire_department_outlined,
+                      '$streak',
+                      streak == 1 ? tr('يوم متواصل') : tr('أيام متواصلة'))),
+              _achDivider(),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(tr('$earned من $total'),
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Theme2.navy)),
+                    const SizedBox(height: 2),
+                    Text(tr('ميدالياتك'),
+                        style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: total == 0 ? 0 : earned / total,
+                        minHeight: 6,
+                        backgroundColor: Theme2.border,
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Theme2.accent),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _achStat(IconData glyph, String value, String label) {
+    return Column(
+      children: [
+        Icon(glyph, size: 22, color: Theme2.accent),
+        const SizedBox(height: 2),
+        Text(value,
+            style: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.w800, color: Theme2.navy)),
+        const SizedBox(height: 2),
+        Text(label,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+      ],
+    );
+  }
+
+  Widget _achDivider() => Container(
+        width: 1,
+        height: 54,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        color: Theme2.border,
+      );
+
+  // ---------------------------------------------------------------------
+  // 5 — الجلسة القادمة + العد التنازلي
+  // ---------------------------------------------------------------------
+
+  String _countdown(DateTime at) {
+    final sec = at.difference(DateTime.now()).inSeconds;
+    if (sec <= 0) return tr('الجلسة بدأت');
+    final days = sec ~/ 86400;
+    final hours = (sec % 86400) ~/ 3600;
+    final minutes = (sec % 3600) ~/ 60;
+    return tr(
+        'باقي ${days > 0 ? '$days يوم و ' : ''}$hours ساعة و $minutes دقيقة');
+  }
+
+  Widget _nextLiveBlock() {
+    final live = _nextLive;
+    final at = live == null ? null : Fmt.date(strOf(live['at']));
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle(tr('الجلسة القادمة')),
+          if (live == null) ...[
+            _emptyBox(Icons.videocam_outlined,
+                tr('مفيش جلسات جاية دلوقتي، خد راحتك.'),
+                action: tr('شوف الجلسات المتاحة'),
+                onAction: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LiveListView()))),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _smallButton(
+                  tr('شوف الجلسات المتاحة'),
+                  () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const LiveListView()))),
+            ),
+          ] else ...[
+            Text(strOf(live['title']),
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Theme2.navy)),
+            const SizedBox(height: 4),
+            Text('🕒 ${Fmt.dayTime(strOf(live['at']))}',
+                style: TextStyle(fontSize: 13.5, color: Theme2.muted)),
+            const SizedBox(height: 8),
+            if (at != null)
+              Text(_countdown(at),
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Theme2.primary)),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _smallButton(
+                  tr('تفاصيل الجلسة'),
+                  () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const LiveListView()))),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 6 — تقدمك في الكورسات
+  // ---------------------------------------------------------------------
+
+  Widget _progressBlock() {
+    final courses = _homeCourses;
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle(tr('تقدمك في الكورسات')),
+          if (courses.isEmpty)
+            _emptyLine(kIsIOS
+                ? tr('لسه مفيش كورسات على حسابك.')
+                : tr('لسه مفيش كورسات. اشترك في أول كورس وابدأ رحلتك!'))
+          else
+            for (var i = 0; i < courses.length; i++) ...[
+              if (i > 0) Divider(height: 22, color: Theme2.border),
+              _courseProgress(courses[i]),
+            ],
+        ],
+      ),
+    );
+  }
+
+  /// The light course row from the reference: the book in a soft square, the
+  /// name and its lesson count, a thin bar and the percentage.
+  Widget _courseProgress(Map<String, dynamic> c) {
+    final pct = intOf(c['pct']) ?? 0;
+    final done = intOf(c['done']) ?? 0;
+    final total = intOf(c['total']) ?? 0;
+    final complete = total > 0 && done >= total;
+    final next = c['nextLesson'] is Map ? mapOf(c['nextLesson']) : null;
+    final hasCert = boolOf(c['certificate']) == true;
+    var line = tr('$done من $total درس');
+    if (complete) {
+      line += tr(' • مكتمل');
+    } else if (next != null) {
+      line += tr(' • الدرس الجاي: ${strOf(next['title'])}');
+    }
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => CourseDetailView(
+          courseId: strOf(c['id']),
+          title: strOf(c['title']),
+        ),
+      )),
+      behavior: HitTestBehavior.opaque,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Theme2.softWarn,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.menu_book, size: 21, color: Theme2.accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(strOf(c['title']),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: Theme2.navy)),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('$pct%',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Theme2.primary)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: (pct / 100).clamp(0.0, 1.0),
+                    minHeight: 4,
+                    backgroundColor: Theme2.border,
+                    valueColor: AlwaysStoppedAnimation(Theme2.primary),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: Theme2.muted)),
+                    ),
+                    if (complete && hasCert)
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const CertificatesView())),
+                        child: Text(tr('عرض الشهادة'),
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Theme2.primary)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _calendarBlock() {
+    final now = DateTime.now();
+    final year = now.year;
+    final month = now.month;
+    final firstWeekday = DateTime(year, month, 1).weekday; // 1 = Monday
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    // The platform's week starts on Sunday: أحد، اثنين … سبت.
+    final headers = [
+      tr('ح'),
+      tr('ن'),
+      tr('ث'),
+      tr('ر'),
+      tr('خ'),
+      tr('ج'),
+      tr('س')
+    ];
+    final offset = firstWeekday % 7; // Sunday -> 0
+    final events = _upcoming.where((e) {
+      final d = Fmt.date(strOf(e['at']));
+      return d != null && d.year == year && d.month == month;
+    }).toList();
+    final cells = <Widget>[];
+    for (var i = 0; i < offset; i++) {
+      cells.add(const SizedBox());
+    }
+    for (var day = 1; day <= daysInMonth; day++) {
+      final dayEvents = events.where((e) {
+        final d = Fmt.date(strOf(e['at']));
+        return d != null && d.day == day;
+      }).toList();
+      final isToday = day == now.day;
+      cells.add(Container(
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isToday ? Theme2.tint : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: isToday ? Border.all(color: Theme2.softBrand) : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text('$day',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
+                    color: isToday ? Theme2.primary : Theme2.text)),
+            if (dayEvents.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final e in dayEvents.take(2))
+                      Container(
+                        width: 5,
+                        height: 5,
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: strOf(e['type']) == 'live'
+                              ? Theme2.primary
+                              : Theme2.accent,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ));
+    }
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle('📅 ${_months[month - 1]} $year'),
+          GridView.count(
+            crossAxisCount: 7,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+            childAspectRatio: 0.95,
+            children: [
+              for (final h in headers)
+                Center(
+                  child: Text(h,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Theme2.muted)),
+                ),
+              ...cells,
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _legendDot(Theme2.primary, tr('جلسة')),
+              const SizedBox(width: 14),
+              _legendDot(Theme2.accent, tr('امتحان')),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (events.isEmpty)
+            _emptyBox(Icons.event_busy_outlined, tr('مفيش مواعيد جاية'),
+                action: tr('تصفح الكورسات'), onAction: () => goBottomTab(1))
+          else
+            for (final e in events.take(3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Text(strOf(e['type']) == 'live' ? '🎥' : '📝',
+                        style: const TextStyle(fontSize: 15)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(strOf(e['title']),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme2.navy)),
+                          Text(Fmt.dayTime(strOf(e['at'])),
+                              style: TextStyle(
+                                  fontSize: 11.5, color: Theme2.muted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 8 — شاراتك وإنجازاتك
+  // ---------------------------------------------------------------------
+
+  Widget _badgesBlock() {
+    final badges =
+        _stats == null ? const <dynamic>[] : listOf(_stats!['badges']);
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle(tr('شاراتك وإنجازاتك')),
+          if (badges.isEmpty)
+            _emptyLine(tr('لسه مفيش شارات'))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final b in badges) _badgeCard(mapOf(b)),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _badgeCard(Map<String, dynamic> b) {
+    final earned = boolOf(b['earned']) == true;
+    return Container(
+      width: 104,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: earned ? Theme2.tint : Theme2.bg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: earned ? Theme2.softBrand : Theme2.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(earned ? strOf(b['icon']) : '🔒',
+              style: const TextStyle(fontSize: 18)),
+          const SizedBox(height: 4),
+          Text(strOf(b['title']),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: earned ? Theme2.navy : Theme2.muted)),
+          const SizedBox(height: 2),
+          Text(strOf(b['desc']),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, color: Theme2.muted)),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 9 — لوحة المتصدرين
+  // ---------------------------------------------------------------------
+
+  Widget _leaderboardBlock() {
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _blockTitle(tr('لوحة المتصدرين')),
+          Text(tr('المشاركة اختيارية. عند الانضمام يظهر اسمك الأول وصورتك ونقاطك للطلاب المشاركين.'),
+              style:
+                  TextStyle(fontSize: 12.5, color: Theme2.muted, height: 1.6)),
+          const SizedBox(height: 10),
+          if (_lbError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(_lbError!,
+                  style: TextStyle(fontSize: 12, color: Theme2.danger)),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: _lbBusy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : _smallButton(
+                    _lbJoined
+                        ? tr('إخفاء اسمي من اللوحة')
+                        : tr('انضم للوحة المتصدرين'),
+                    _toggleLeaderboard,
+                    filled: !_lbJoined),
+          ),
+          const SizedBox(height: 10),
+          if (!_lbJoined)
+            _emptyLine(tr('انضم لعرض ترتيب المشاركين'))
+          else if (_lbRows.isEmpty)
+            _emptyLine(tr('لا يوجد مشاركون بعد'))
+          else
+            for (var i = 0; i < _lbRows.length; i++)
+              _leaderRow(i + 1, mapOf(_lbRows[i])),
+        ],
+      ),
+    );
+  }
+
+  Widget _leaderRow(int rank, Map<String, dynamic> r) {
+    final photo = strOf(r['photo']);
+    final mine = boolOf(r['mine']) == true;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            child: Text('$rank',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Theme2.navy)),
+          ),
+          const SizedBox(width: 6),
+          photo.isEmpty
+              ? const Text('👤', style: TextStyle(fontSize: 16))
+              : RemoteImage(Api.abs(photo), height: 30, width: 30, corner: 15),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr('${strOf(r['firstName'])}${mine ? ' (أنت)' : ''}'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: mine ? FontWeight.w800 : FontWeight.w600,
+                    color: Theme2.text)),
+          ),
+          Text(tr('${intOf(r['points']) ?? 0} نقطة'),
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Theme2.primary)),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // 10 — the platform's four stat cards, at the end of the page
+  // ---------------------------------------------------------------------
+
+  /// «كورسات مقترحة» at the end of the dashboard. Ali (25 Dec): it opened
+  /// empty, so it now lists real courses from the platform — the student's own
+  /// stage first, never the ones he is already in.
+  Widget _suggestedBlock() {
+    if (_suggested.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _blockTitle(tr('كورسات مقترحة')),
+        for (final c in _suggested)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: MasarCourseTile(
+              course: c,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => CatalogCourseView(course: c))),
+              info: Text(tr('متاح للاشتراك'),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Theme2.primary)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _statsGrid() {
+    final cards = [
+      _statCard(Icons.menu_book, const Color(0xFFE02B54), '${_courses.length}',
+          tr('الكورسات النشطة')),
+      _statCard(Icons.check_circle, Theme2.ok, '${_doneExams.length}',
+          tr('الاختبارات المكتملة')),
+      _statCard(Icons.show_chart, const Color(0xFF2563EB), '$_avgScore%',
+          tr('متوسط الدرجات')),
+      _statCard(
+          Icons.emoji_events, Theme2.accent, '$_bestScore%', tr('أفضل نتيجة')),
+    ];
+    return Column(
+      children: [
+        Row(children: [
+          Expanded(child: cards[0]),
+          const SizedBox(width: 10),
+          Expanded(child: cards[1]),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: cards[2]),
+          const SizedBox(width: 10),
+          Expanded(child: cards[3]),
+        ]),
+      ],
+    );
+  }
+
+  Widget _statCard(IconData icon, Color color, String value, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme2.card,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 19, color: Colors.white),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: Theme2.navy)),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

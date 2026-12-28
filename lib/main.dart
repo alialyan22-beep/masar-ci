@@ -1,0 +1,369 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:screen_protector/screen_protector.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'api.dart';
+import 'platform.dart';
+import 'screens/login.dart';
+import 'screens/main_tabs.dart';
+import 'screens/update_blocked.dart';
+import 'push.dart';
+import 'screen_guard.dart';
+import 'session.dart';
+import 'ui.dart';
+import 'widgets/shell.dart';
+import 'i18n.dart';
+import 'theme.dart';
+
+/// Must stay equal to `version:` in pubspec.yaml (the APK's versionName), so the
+/// forced-update check compares the same number the store sees.
+const String kAppVersion = '1.5.11';
+const String kWhatsApp = '201126529544';
+const String kTelegram = '+201126529544';
+const String kMessenger = 'ali.alyan.92';
+// Contact details come from the platform's own public settings
+// (GET /api/public/lookups -> settings), not invented here.
+const String kEmail = 'info@app-alielian.com';
+
+Future<void> openUrl(String url) async {
+  final uri = Uri.parse(url);
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+/// Opens the app's own deep link when the app is installed and falls back to the
+/// web link, so the user never has to go through a browser to reach us.
+Future<void> openAppOrWeb(String appUrl, String webUrl) async {
+  try {
+    if (await launchUrl(Uri.parse(appUrl),
+        mode: LaunchMode.externalApplication)) {
+      return;
+    }
+  } catch (_) {}
+  try {
+    await launchUrl(Uri.parse(webUrl), mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+Future<void> openWhatsApp() => openAppOrWeb(
+    'whatsapp://send?phone=$kWhatsApp', 'https://wa.me/$kWhatsApp');
+
+Future<void> openTelegram() =>
+    openAppOrWeb('tg://resolve?phone=$kWhatsApp', 'https://t.me/+$kWhatsApp');
+
+Future<void> openMessenger() => openAppOrWeb(
+    'fb-messenger://user-thread/$kMessenger', 'https://m.me/$kMessenger');
+
+Future<void> openEmail() => openAppOrWeb(
+    tr('mailto:$kEmail?subject=${Uri.encodeComponent('استفسار')}'),
+    'mailto:$kEmail');
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
+  // One place decides how each system is asked to keep the screen private.
+  await ScreenGuard.start();
+  await I18n.init();
+  await ThemeCtl.init();
+  await Api.init();
+  await Api.loadSettings();
+  runApp(const MasarApp());
+}
+
+class MasarApp extends StatefulWidget {
+  const MasarApp({super.key});
+
+  @override
+  State<MasarApp> createState() => _MasarAppState();
+}
+
+class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// «حسب النظام» follows the phone's own light/dark setting while the app runs.
+  @override
+  void didChangePlatformBrightness() {
+    ThemeCtl.platformBrightness.value =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable:
+          Listenable.merge([I18n.lang, ThemeCtl.listenable, ThemeCtl.scale]),
+      builder: (context, _) => _app(),
+    );
+  }
+
+  Widget _app() {
+    return MaterialApp(
+      scaffoldMessengerKey: Push.messengerKey,
+      title: tr('منصة علي عليان'),
+      debugShowCheckedModeBanner: false,
+      navigatorKey: appNavKey,
+      theme: buildTheme(Pal.light).data,
+      darkTheme: buildTheme(Pal.dark).data,
+      themeMode: ThemeCtl.isDark ? ThemeMode.dark : ThemeMode.light,
+      locale: I18n.locale,
+      supportedLocales: const [Locale('ar', 'EG'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => Directionality(
+        textDirection: I18n.direction,
+        // «حجم الخط» from «حسابي» scales every screen at once.
+        child: MediaQuery.withClampedTextScaling(
+          minScaleFactor: ThemeCtl.scale.value,
+          maxScaleFactor: ThemeCtl.scale.value,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+      home: const RootView(),
+    );
+  }
+}
+
+class RootView extends StatefulWidget {
+  const RootView({super.key});
+
+  @override
+  State<RootView> createState() => _RootViewState();
+}
+
+class _RootViewState extends State<RootView> {
+  final _session = Session.i;
+  bool _splashHeld = false;
+  bool _gateChecked = false;
+  String? _blockedMinVersion;
+  String? _blockedStoreUrl;
+  String _blockedMessage = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    Future.delayed(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _splashHeld = true);
+    });
+    // Nothing at startup may hold the splash: every step is capped and the
+    // boot as a whole falls through to the login screen / home.
+    await Future.wait([
+      _checkUpdateGate().timeout(const Duration(seconds: 6), onTimeout: () {
+        if (mounted) setState(() => _gateChecked = true);
+      }),
+      _session.bootstrap().timeout(const Duration(seconds: 9), onTimeout: () {
+        _session.endChecking();
+      }),
+    ]);
+    // Notifications are set up as soon as the app opens: the permission prompt
+    // and the general topic do not need an account. The token is linked to the
+    // student again the moment they sign in.
+    Push.init();
+    _session.addListener(_maybeStartPush);
+    _maybeStartPush();
+  }
+
+  /// The forced-update gate. The platform keeps its switch in the settings
+  /// (`minVerAndroid` / `minVerIos` / `appForce` / `appUpdateMsg`), so those are
+  /// read as well as /api/public/app-config: whatever Ali turns on there has to
+  /// reach the app. Whichever source gives a higher minimum version wins.
+  bool _pushStarted = false;
+
+  void _maybeStartPush() {
+    if (_pushStarted || !_session.loggedIn) return;
+    _pushStarted = true;
+    Push.registerToken();
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_maybeStartPush);
+    super.dispose();
+  }
+
+  Future<void> _checkUpdateGate() async {
+    var minVersion = '';
+    var forced = false;
+    var storeUrl = '';
+    var message = '';
+    try {
+      final config = await Api.get('/api/public/app-config',
+          timeout: const Duration(seconds: 5));
+      minVersion = strOf(config['minVersion']).trim();
+      forced = boolOf(config['forceUpdate']) ?? false;
+      final links = mapOf(config['links']);
+      storeUrl =
+          (Platform.isIOS ? strOf(links['ios']) : strOf(links['android']))
+              .trim();
+    } catch (_) {}
+    try {
+      final l = await Api.publicGet('/api/public/lookups');
+      final st = mapOf(l['settings']);
+      final platMin =
+          (Platform.isIOS ? strOf(st['minVerIos']) : strOf(st['minVerAndroid']))
+              .trim();
+      if (platMin.isNotEmpty &&
+          (minVersion.isEmpty || _compareVersions(platMin, minVersion) > 0)) {
+        minVersion = platMin;
+      }
+      if (boolOf(st['appForce']) == true) forced = true;
+      final msg = strOf(st['appUpdateMsg']).trim();
+      if (msg.isNotEmpty) message = msg;
+      final play = strOf(st['googlePlayUrl']).trim();
+      if (!Platform.isIOS && play.isNotEmpty) storeUrl = play;
+    } catch (_) {}
+    final older =
+        minVersion.isNotEmpty && _compareVersions(kAppVersion, minVersion) < 0;
+    if (forced && older) {
+      if (mounted) {
+        setState(() {
+          _blockedMinVersion = minVersion;
+          _blockedStoreUrl = storeUrl.isEmpty ? null : storeUrl;
+          _blockedMessage = message;
+        });
+      }
+    }
+    if (mounted) setState(() => _gateChecked = true);
+  }
+
+  static int _compareVersions(String a, String b) {
+    final pa = a.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+    final pb = b.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+    final n = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < n; i++) {
+      final x = i < pa.length ? pa[i] : 0;
+      final y = i < pb.length ? pb[i] : 0;
+      if (x != y) return x < y ? -1 : 1;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _session,
+      builder: (context, _) {
+        if (_blockedMinVersion != null) {
+          // Forced means forced: no «متابعة» button, the old build stays
+          // locked until the student updates.
+          return UpdateBlockedScreen(
+            minVersion: _blockedMinVersion!,
+            storeUrl: _blockedStoreUrl,
+            message: _blockedMessage,
+            // App Review 2.1: on iOS there may be no App Store listing yet,
+            // and a locked app with nowhere to send the student is a dead end.
+            // Android keeps the hard block.
+            onContinue: kIsIOS && _blockedStoreUrl == null
+                ? () => setState(() => _blockedMinVersion = null)
+                : null,
+          );
+        }
+        if (!_gateChecked || !_splashHeld || _session.checking) {
+          return const SplashView();
+        }
+        return _session.loggedIn ? const MainTabs() : const LoginScreen();
+      },
+    );
+  }
+}
+
+class SplashView extends StatelessWidget {
+  const SplashView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Small phones get a smaller mark and type so nothing looks oversized.
+    final w = MediaQuery.of(context).size.width;
+    final k = (w / 390).clamp(0.68, 1.0);
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFE8345F), Color(0xFF3D0B3F)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(flex: 3),
+              Container(
+                width: 252 * k,
+                height: 252 * k,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white,
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x4DFFFFFF),
+                        blurRadius: 40,
+                        spreadRadius: 6),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset('assets/ali_circle.png', fit: BoxFit.cover),
+              ),
+              SizedBox(height: 34 * k),
+              SizedBox(
+                width: double.infinity,
+                child: Text(tr('علي عليان'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontFamily: 'Ruqaa',
+                        fontSize: 46 * k,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700)),
+              ),
+              SizedBox(height: 10 * k),
+              SizedBox(
+                width: double.infinity,
+                child: Text(tr('مدرس المناهج الدولية'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontFamily: 'Ruqaa',
+                        fontSize: 26 * k,
+                        color: const Color(0xFFEBC57A),
+                        fontWeight: FontWeight.w700)),
+              ),
+              const Spacer(flex: 4),
+              SizedBox(
+                width: 300 * k,
+                child: const ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
+                  child: LinearProgressIndicator(
+                    minHeight: 5,
+                    backgroundColor: Color(0x4DFFFFFF),
+                    valueColor: AlwaysStoppedAnimation(Colors.white),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 40),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

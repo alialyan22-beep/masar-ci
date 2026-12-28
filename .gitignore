@@ -1,0 +1,19 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+# Android signing — never in git
+android/key.properties
+android/app/*.jks
+android/local.properties
+# iOS/macOS build output
+ios/Pods/
+macos/Pods/
+*.iml
+.DS_Store
+
+# never in the public build snapshot
+android/app/google-services.json
+test/

@@ -1,0 +1,520 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import 'package:url_launcher/url_launcher.dart';
+
+import '../api.dart';
+import '../ui.dart';
+import 'shell.dart';
+
+/// The banner in use: the short one. The tall shape stays behind this flag so
+/// both can be rendered side by side for the comparison shot.
+const bool kBannerCompact = true;
+
+/// The shape in use (short). The comparison shots flip it to show the old one.
+bool kBannerShort = true;
+
+/// The comparison shots need the ad on the first frame, before any scrolling.
+bool kBannerAlwaysOn = false;
+
+/// One announcement written in the owner panel (إعدادات البنر). Everything the
+/// banner shows comes from there: nothing is written in the app.
+class BannerAd {
+  const BannerAd({
+    required this.title,
+    required this.line,
+    required this.image,
+    required this.buttonText,
+    required this.buttonUrl,
+    this.badge = '',
+    this.mode = 'card',
+    this.order = 0,
+  });
+
+  /// `card` draws the photo with our own title and line under it; `poster` is
+  /// a photo that already carries all the words, so those two are hidden and
+  /// only the button stays (and only when the panel gives it one).
+  final String mode;
+
+  bool get isPoster => mode.toLowerCase() == 'poster';
+
+  /// The small yellow pill above the title, e.g. «موسم الامتحانات».
+  final String badge;
+
+  final String title;
+  final String line;
+  final String image;
+  final String buttonText;
+  final String buttonUrl;
+  final int order;
+
+  bool get isEmpty =>
+      title.isEmpty && line.isEmpty && image.isEmpty && badge.isEmpty;
+}
+
+/// Reads the banner list out of the platform's public settings. The panel keeps
+/// it as a JSON list; a plain list is accepted too. Switched-off ads and empty
+/// ones are dropped, and the rest are ordered by their `order`.
+List<BannerAd> bannerAdsFromSettings(Map<String, dynamic> settings) {
+  dynamic raw = settings['banners'] ?? settings['bannerAds'];
+  if (raw == null) return const [];
+  if (raw is String) {
+    final t = raw.trim();
+    if (t.isEmpty) return const [];
+    try {
+      raw = jsonDecode(t);
+    } catch (_) {
+      return const [];
+    }
+  }
+  if (raw is! List) return const [];
+  final ads = <BannerAd>[];
+  for (var i = 0; i < raw.length; i++) {
+    final m = raw[i];
+    if (m is! Map) continue;
+    final on = m['on'] ?? m['enabled'] ?? m['active'] ?? true;
+    if (on == false || on == 'false' || on == 0 || on == '0') continue;
+    final ad = BannerAd(
+      mode: (m['mode'] ?? m['type'] ?? 'card').toString().trim().toLowerCase(),
+      badge: (m['badge'] ?? m['tag'] ?? '').toString().trim(),
+      title: (m['title'] ?? '').toString().trim(),
+      line: (m['line'] ?? m['subtitle'] ?? m['text'] ?? '').toString().trim(),
+      image: (m['image'] ?? m['img'] ?? '').toString().trim(),
+      buttonText: (m['btnText'] ?? m['buttonText'] ?? '').toString().trim(),
+      buttonUrl: (m['btnUrl'] ?? m['buttonUrl'] ?? '').toString().trim(),
+      order: int.tryParse('${m['order'] ?? i}') ?? i,
+    );
+    if (!ad.isEmpty) ads.add(ad);
+  }
+  ads.sort((a, b) => a.order.compareTo(b.order));
+  return ads;
+}
+
+/// The rotation speed set in the panel, in seconds (default 5).
+int bannerIntervalFromSettings(Map<String, dynamic> settings) {
+  final v = settings['bannerInterval'] ?? settings['bannerSeconds'];
+  final n = int.tryParse('${v ?? ''}') ?? 0;
+  if (n < 2) return 5;
+  if (n > 60) return 60;
+  return n;
+}
+
+/// «البنر الموسمي»: Ali's photo, the line and the button, exactly as the owner
+/// panel writes them. Several announcements rotate; a single one sits still
+/// with no dots. An empty list draws nothing at all.
+class BannerCarousel extends StatefulWidget {
+  const BannerCarousel({
+    super.key,
+    required this.ads,
+    this.seconds = 5,
+    this.compact = kBannerCompact,
+  });
+
+  final List<BannerAd> ads;
+  final int seconds;
+
+  /// The short banner (the one in use). The tall one is kept only so the two
+  /// can be shown next to each other while the shape is being chosen.
+  final bool compact;
+
+  @override
+  State<BannerCarousel> createState() => _BannerCarouselState();
+}
+
+class _BannerCarouselState extends State<BannerCarousel> {
+  final _controller = PageController();
+
+  /// A poster is shown whole, so its height comes from its own proportions
+  /// (width / ratio), capped so it never eats the screen.
+  final Map<int, double> _ratios = {};
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(covariant BannerCarousel old) {
+    super.didUpdateWidget(old);
+    if (old.ads.length != widget.ads.length || old.seconds != widget.seconds) {
+      _start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    if (widget.ads.length < 2) return;
+    _timer = Timer.periodic(Duration(seconds: widget.seconds), (_) {
+      if (!mounted || !_controller.hasClients) return;
+      final next = (_page + 1) % widget.ads.length;
+      _controller.animateToPage(next,
+          duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+    });
+  }
+
+  /// A finger on the banner pauses the rotation so nobody loses the ad they
+  /// were reading; it resumes a few seconds after they let go.
+  void _pause() => _timer?.cancel();
+
+  void _resume() {
+    if (widget.ads.length < 2) return;
+    _timer?.cancel();
+    _timer = Timer(Duration(seconds: widget.seconds + 4), () {
+      if (!mounted || !_controller.hasClients) return;
+      final next = (_page + 1) % widget.ads.length;
+      _controller.animateToPage(next,
+          duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+      _resume();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ads = widget.ads;
+    if (ads.isEmpty) return const SizedBox.shrink();
+    // The height follows the ad itself: a card is the short banner; a poster
+    // keeps the picture's own proportions, up to 260.
+    final poster = ads[_page.clamp(0, ads.length - 1)].isPoster;
+    return LayoutBuilder(builder: (context, cons) {
+    final ratio = _ratios[_page] ?? 16 / 9;
+    final posterH = math.min(260.0, cons.maxWidth / (ratio <= 0 ? 16 / 9 : ratio));
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      height: poster ? posterH : (widget.compact ? 150 : 216),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Listener(
+              onPointerDown: (_) => _pause(),
+              onPointerUp: (_) => _resume(),
+              child: PageView.builder(
+                controller: _controller,
+                itemCount: ads.length,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (context, i) => _ad(ads[i]),
+              ),
+            ),
+          ),
+          // The dots live inside the banner, on the photo, a finger's width
+          // above the bottom edge. One ad means no dots at all.
+          if (ads.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 12,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < ads.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _page ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == _page
+                            ? Colors.white
+                            : Colors.white.withOpacity(0.45),
+                        borderRadius: BorderRadius.circular(3),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Color(0x40000000),
+                              blurRadius: 3,
+                              offset: Offset(0, 1)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    });
+  }
+
+  Widget _ad(BannerAd ad) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // A card puts our words over the picture, so the picture is pushed
+            // back: blurred and darkened until any writing in it stops being
+            // readable. A poster is the picture itself, whole and untouched.
+            if (ad.isPoster)
+              ColoredBox(
+                color: const Color(0xFF1A0A12),
+                child: _image(ad,
+                    poster: true,
+                    onRatio: (r) {
+                      final i = widget.ads.indexOf(ad);
+                      if (i < 0 || _ratios[i] == r) return;
+                      setState(() => _ratios[i] = r);
+                    }),
+              )
+            else
+              ImageFiltered(
+                imageFilter:
+                    ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10, tileMode: ui.TileMode.clamp),
+                child: _image(ad),
+              ),
+            // The text stays readable over any photo Ali picks. A poster
+            // brings its own words, so nothing is laid over it.
+            if (!ad.isPoster)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                    colors: [Color(0xCC000000), Color(0xC0000000)],
+                  ),
+                ),
+              ),
+            Padding(
+              padding: widget.compact
+                  ? EdgeInsets.fromLTRB(
+                      16, 10, 16, widget.ads.length > 1 ? 28 : 20)
+                  : EdgeInsets.fromLTRB(
+                      18, 18, 18, widget.ads.length > 1 ? 34 : 38),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (!ad.isPoster && ad.badge.isNotEmpty) ...[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: widget.compact ? 10 : 12,
+                            vertical: widget.compact ? 3 : 5),
+                        decoration: BoxDecoration(
+                          color: Theme2.accent,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(ad.badge,
+                            style: TextStyle(
+                                fontSize: widget.compact ? 10.5 : 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF3B2A00))),
+                      ),
+                    ),
+                    SizedBox(height: widget.compact ? 5 : 10),
+                  ],
+                  if (!ad.isPoster && ad.title.isNotEmpty)
+                    Text(ad.title,
+                        textAlign: TextAlign.start,
+                        maxLines: widget.compact ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: widget.compact ? 17 : 22,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                  if (!ad.isPoster && ad.line.isNotEmpty) ...[
+                    SizedBox(height: widget.compact ? 4 : 6),
+                    Text(ad.line,
+                        textAlign: TextAlign.start,
+                        maxLines: widget.compact ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13.5, color: Color(0xEBFFFFFF))),
+                  ],
+                  if (ad.buttonText.isNotEmpty) ...[
+                    SizedBox(height: widget.compact ? 6 : 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: GestureDetector(
+                        onTap: () => _open(ad),
+                        child: Container(
+                          height: widget.compact ? 32 : 40,
+                          padding: EdgeInsets.symmetric(
+                              horizontal: widget.compact ? 14 : 18),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(ad.buttonText,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                      fontSize: widget.compact ? 12.5 : 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFF1E1B4B))),
+                              const SizedBox(width: 6),
+                              Icon(Icons.arrow_back,
+                                  size: widget.compact ? 14 : 16,
+                                  color: const Color(0xFF1E1B4B)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _image(BannerAd ad,
+      {bool poster = false, ValueChanged<double>? onRatio}) {
+    if (ad.image.isEmpty) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(gradient: kBannerFallback),
+      );
+    }
+    return FutureBuilder<String>(
+      future: Api.mediaUrl(ad.image),
+      builder: (context, snap) {
+        final url = snap.data ?? '';
+        if (url.isEmpty) {
+          return const DecoratedBox(
+            decoration: BoxDecoration(gradient: kBannerFallback),
+          );
+        }
+        if (poster) {
+          return _WholeImage(url: url, onRatio: onRatio);
+        }
+        return Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const DecoratedBox(
+            decoration: BoxDecoration(gradient: kBannerFallback),
+          ),
+        );
+      },
+    );
+  }
+
+  /// «/courses» and friends open inside the app; the panel's own links open in
+  /// the browser. Nothing is invented for a link the panel does not set.
+  void _open(BannerAd ad) {
+    final url = ad.buttonUrl.trim();
+    if (url.isEmpty) return;
+    if (url.startsWith('http')) {
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
+          .catchError((_) => false);
+      return;
+    }
+    final path = url.split('?').first.replaceAll('/', '').toLowerCase();
+    switch (path) {
+      case 'courses':
+      case 'dashboard':
+        goBottomTab(1);
+        break;
+      case 'exams':
+        goBottomTab(2);
+        break;
+      case 'library':
+      case 'store':
+      case 'books':
+        goBottomTab(3);
+        break;
+      case 'account':
+        goBottomTab(4);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+/// A poster shown whole: the picture is never cropped, and its own
+/// width-to-height ratio is reported so the banner can size itself to it.
+class _WholeImage extends StatefulWidget {
+  const _WholeImage({required this.url, this.onRatio});
+
+  final String url;
+  final ValueChanged<double>? onRatio;
+
+  @override
+  State<_WholeImage> createState() => _WholeImageState();
+}
+
+class _WholeImageState extends State<_WholeImage> {
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  ui.Image? _image;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _WholeImage old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _resolve();
+  }
+
+  void _resolve() {
+    final old = _stream;
+    if (old != null && _listener != null) old.removeListener(_listener!);
+    final stream = NetworkImage(widget.url).resolve(
+        createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) {
+      final w = info.image.width.toDouble();
+      final h = info.image.height.toDouble();
+      stream.removeListener(listener);
+      // The picture is often already in memory, so this can land in the middle
+      // of a build; both the size report and the swap wait for the frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (w > 0 && h > 0) widget.onRatio?.call(w / h);
+        setState(() => _image = info.image);
+      });
+    }, onError: (_, __) {});
+    _stream = stream;
+    _listener = listener;
+    stream.addListener(listener);
+  }
+
+  @override
+  void dispose() {
+    final s = _stream;
+    if (s != null && _listener != null) s.removeListener(_listener!);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _image;
+    if (img == null) return const SizedBox.shrink();
+    return RawImage(image: img, fit: BoxFit.contain);
+  }
+}
+
+/// The brand gradient used behind a banner with no picture yet.
+const kBannerFallback = LinearGradient(
+  begin: Alignment.topRight,
+  end: Alignment.bottomLeft,
+  colors: [Color(0xFFE02B54), Color(0xFF5B1240)],
+);

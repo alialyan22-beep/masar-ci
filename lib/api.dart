@@ -1,0 +1,261 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'i18n.dart';
+
+class ApiException implements Exception {
+  ApiException(this.message, [this.status = 0]);
+  final String message;
+  final int status;
+  @override
+  String toString() => message;
+}
+
+/// Client for the platform API, mirroring the iOS app's MasarKit/API.swift:
+/// a cookie session plus a persistent device cookie (mdv) and the MasarApp user agent.
+class Api {
+  static const String base = 'https://app-alielian.com';
+  static const String userAgent = 'MasarApp/2.0 (student)';
+
+  /// The HTTP client. Tests swap in a mock; the app uses the default.
+  static http.Client httpClient = http.Client();
+
+  static final Map<String, String> _cookies = <String, String>{};
+  static String deviceId = '';
+
+  /// The platform's public settings (branding, banners, contact…), as the owner
+  /// panel writes them. Loaded at start and refreshed with the dashboard.
+  static Map<String, dynamic> settings = <String, dynamic>{};
+
+  static Future<void> loadSettings() async {
+    try {
+      final l = await publicGet('/api/public/lookups');
+      final st = _asMap(l['settings']);
+      if (st.isNotEmpty) settings = st;
+    } catch (_) {}
+  }
+
+  static Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('masar.cookies.v1') ?? '';
+    if (raw.isNotEmpty) {
+      try {
+        final map = jsonDecode(raw);
+        if (map is Map) {
+          map.forEach((k, v) => _cookies['$k'] = '$v');
+        }
+      } catch (_) {}
+    }
+    deviceId = prefs.getString('masar.device.id') ?? '';
+    if (deviceId.isEmpty) {
+      final rnd = Random.secure();
+      final sb = StringBuffer();
+      for (var i = 0; i < 32; i++) {
+        sb.write('0123456789abcdef'[rnd.nextInt(16)]);
+      }
+      deviceId = sb.toString();
+      await prefs.setString('masar.device.id', deviceId);
+    }
+  }
+
+  /// «تذكرني»: when it is off the session lives in memory only, so closing the
+  /// app asks for the password again (Ali, 25 Dec).
+  static bool persistCookies = true;
+
+  static Future<void> _saveCookies() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!persistCookies) {
+      await prefs.remove('masar.cookies.v1');
+      return;
+    }
+    await prefs.setString('masar.cookies.v1', jsonEncode(_cookies));
+  }
+
+  static Future<void> clearCookies() async {
+    _cookies.clear();
+    await _saveCookies();
+  }
+
+  static String get cookieHeader {
+    final parts = <String>['mdv=$deviceId'];
+    _cookies.forEach((k, v) => parts.add('$k=$v'));
+    return parts.join('; ');
+  }
+
+  static Map<String, String> _headers({bool json = false}) {
+    final h = <String, String>{
+      'accept': 'application/json',
+      'accept-language': 'ar',
+      'user-agent': userAgent,
+      'cookie': cookieHeader,
+    };
+    if (json) h['content-type'] = 'application/json';
+    return h;
+  }
+
+  static void _capture(http.Response r) {
+    final raw = r.headers['set-cookie'];
+    if (raw == null || raw.isEmpty) return;
+    for (final chunk in raw.split(RegExp(r',(?=[^;,]+=)'))) {
+      final pair = chunk.split(';').first.trim();
+      final eq = pair.indexOf('=');
+      if (eq <= 0) continue;
+      final name = pair.substring(0, eq).trim();
+      final value = pair.substring(eq + 1).trim();
+      if (name.isEmpty) continue;
+      if (value.isEmpty || value == 'deleted') {
+        _cookies.remove(name);
+      } else {
+        _cookies[name] = value;
+      }
+    }
+    _saveCookies();
+  }
+
+  static Uri _uri(String path, [Map<String, String>? query]) {
+    final full = path.startsWith('http') ? path : base + path;
+    final u = Uri.parse(full);
+    if (query == null || query.isEmpty) return u;
+    return u.replace(queryParameters: query);
+  }
+
+  static dynamic _decode(http.Response r) {
+    final txt = utf8.decode(r.bodyBytes);
+    if (r.statusCode >= 400) {
+      var msg = tr('حصل خطأ في الاتصال بالمنصة (${r.statusCode})');
+      try {
+        final j = jsonDecode(txt);
+        if (j is Map) {
+          final m = (j['error'] ?? j['message'] ?? '').toString();
+          if (m.isNotEmpty) msg = m;
+        }
+      } catch (_) {}
+      throw ApiException(msg, r.statusCode);
+    }
+    if (txt.trim().isEmpty) return <String, dynamic>{};
+    try {
+      return jsonDecode(txt);
+    } catch (_) {
+      throw ApiException(tr('رد غير متوقع من المنصة'));
+    }
+  }
+
+  static Future<dynamic> raw(String path,
+      {String method = 'GET',
+      Map<String, String>? query,
+      Map<String, dynamic>? json,
+      bool anonymous = false,
+      Duration? timeout}) async {
+    final wait = timeout ?? const Duration(seconds: 30);
+    final uri = _uri(path, query);
+    final headers = _headers(json: json != null);
+    if (anonymous) headers.remove('cookie');
+    http.Response r;
+    try {
+      if (method == 'GET') {
+        r = await httpClient
+            .get(uri, headers: headers)
+            .timeout(wait);
+      } else if (method == 'PUT') {
+        r = await httpClient
+            .put(uri, headers: headers, body: jsonEncode(json ?? {}))
+            .timeout(wait);
+      } else {
+        r = await httpClient
+            .post(uri, headers: headers, body: jsonEncode(json ?? {}))
+            .timeout(wait);
+      }
+    } catch (e) {
+      throw ApiException(tr('مش قادر أوصل للمنصة. اتأكد من الإنترنت وجرب تاني.'));
+    }
+    if (!anonymous) _capture(r);
+    return _decode(r);
+  }
+
+  static Future<Map<String, dynamic>> get(String path,
+          {Map<String, String>? query, Duration? timeout}) async =>
+      _asMap(await raw(path, query: query, timeout: timeout));
+
+  static Future<Map<String, dynamic>> publicGet(String path,
+          {Map<String, String>? query}) async =>
+      _asMap(await raw(path, query: query, anonymous: true));
+
+  static Future<Map<String, dynamic>> post(String path,
+          [Map<String, dynamic>? body]) async =>
+      _asMap(await raw(path, method: 'POST', json: body));
+
+  static Future<Map<String, dynamic>> put(String path,
+          [Map<String, dynamic>? body]) async =>
+      _asMap(await raw(path, method: 'PUT', json: body));
+
+  static Map<String, dynamic> _asMap(dynamic v) =>
+      v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+
+  /// Downloads bytes through the authenticated session (media needs the cookie).
+  static Future<List<int>> download(String path) async {
+    final uri = _uri(path);
+    final r = await httpClient
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 60));
+    if (r.statusCode >= 400) {
+      throw ApiException(tr('تعذر تحميل الملف'), r.statusCode);
+    }
+    return r.bodyBytes;
+  }
+
+  static final Map<String, String> _mediaCache = {};
+
+  /// Signed /m/ links carry an expiry inside the token, so a cached link is
+  /// reused only while it is still valid.
+  static Future<String> mediaUrl(String path) async {
+    if (path.isEmpty) return '';
+    if (path.startsWith('http')) return path;
+    final hit = _mediaCache[path];
+    if (hit != null) {
+      final exp = _signedExpiry(hit);
+      if (exp == null ||
+          DateTime.now().isBefore(exp.subtract(const Duration(minutes: 2)))) {
+        return hit;
+      }
+      _mediaCache.remove(path);
+    }
+    final r = await post('/api/media/sign', {
+      'files': [path]
+    });
+    final map = r['map'];
+    if (map is! Map) return '';
+    final signed = (map[path] ?? '').toString();
+    if (signed.isEmpty) return '';
+    final full = signed.startsWith('http') ? signed : base + signed;
+    _mediaCache[path] = full;
+    return full;
+  }
+
+  /// Drops a cached signed link, e.g. after the player got a 403.
+  static void forgetMedia(String path) => _mediaCache.remove(path);
+
+  /// /m/<base64url("name|expiryMillis|sig")>.<sig>
+  static DateTime? _signedExpiry(String url) {
+    try {
+      final segs = Uri.parse(url).pathSegments;
+      if (segs.length < 2) return null;
+      final payload = segs[1].split('.').first;
+      final text = utf8.decode(base64Url.decode(base64Url.normalize(payload)));
+      final parts = text.split('|');
+      if (parts.length < 2) return null;
+      final ms = int.tryParse(parts[1]);
+      if (ms == null) return null;
+      return DateTime.fromMillisecondsSinceEpoch(ms);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String abs(String path) {
+    if (path.isEmpty) return '';
+    if (path.startsWith('http')) return path;
+    return base + path;
+  }
+}

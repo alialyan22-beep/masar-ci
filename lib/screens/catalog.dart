@@ -1,0 +1,804 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../main.dart' show openUrl;
+import '../platform.dart';
+import '../ui.dart';
+import 'books.dart';
+import 'contact.dart';
+import 'courses.dart' show CourseDetailView;
+import '../widgets/course_card.dart';
+import '../widgets/shell.dart';
+import '../i18n.dart';
+
+/// Ali's rule: no price is ever shown inside the app, on any platform. The
+/// API payload is untouched; only the display is off.
+bool get showCoursePrices => false;
+
+/// No price text anywhere in the app.
+String priceLabel(dynamic price, dynamic isFree) => '';
+
+/// The price line, or nothing at all on iOS.
+class CoursePrice extends StatelessWidget {
+  const CoursePrice(this.price,
+      {super.key, this.isFree, this.style = const TextStyle(fontSize: 13)});
+  final dynamic price;
+  final dynamic isFree;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = priceLabel(price, isFree);
+    if (label.isEmpty) return const SizedBox.shrink();
+    return Text(label, style: style);
+  }
+}
+
+class CatalogView extends StatefulWidget {
+  const CatalogView({super.key, this.startFree = false});
+
+  /// Open on the «الكورسات المجانية» branch straight away (the row Ali asked
+  /// for in «حسابي»).
+  final bool startFree;
+
+  @override
+  State<CatalogView> createState() => _CatalogViewState();
+}
+
+class _CatalogViewState extends State<CatalogView> {
+  List<dynamic> _courses = [];
+  List<dynamic> _categories = [];
+  List<dynamic> _years = [];
+  bool _loading = true;
+  String? _error;
+  String _query = '';
+  String _branch = '';
+  String _year = '';
+  final Map<String, GlobalKey> _chipKeys = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        Api.publicGet('/api/public/courses'),
+        Api.publicGet('/api/public/lookups'),
+      ]);
+      if (!mounted) return;
+      final courses = listOf(results[0]['courses'])
+          .map(mapOf)
+          .where((c) => c['active'] != false)
+          .toList();
+      final cats = listOf(results[1]['categories']).map(mapOf).toList();
+      final yrs = listOf(results[1]['years']).map(mapOf).toList();
+      cats.sort((a, b) => (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
+      setState(() {
+        _courses = courses;
+        _categories = cats;
+        _years = yrs;
+        if (_branch.isEmpty && cats.isNotEmpty) {
+          _branch = strOf(cats.first['id']);
+        }
+        if (widget.startFree && _branch.isEmpty) {
+          for (final c in cats) {
+            if (_isFreeBranch(c)) {
+              _branch = strOf(c['id']);
+              break;
+            }
+          }
+        }
+        _loading = false;
+      });
+      if (widget.startFree) _revealBranch();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('مش قادر أحمّل الكورسات');
+        _loading = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get _searched {
+    final q = _query.trim();
+    if (q.isEmpty) return const [];
+    return _courses.map(mapOf).where((c) {
+      if (!_matchYear(c)) return false;
+      final hay = '${strOf(c['title'])} ${strOf(c['description'])}';
+      return hay.toLowerCase().contains(q.toLowerCase());
+    }).toList();
+  }
+
+  /// The platform's «الكورسات المجانية» listing is by price, not by the
+  /// course's own branch: a free course shows there even when it sits in
+  /// another branch (the KG course does). Every other branch is the course's
+  /// categoryId, exactly like the platform.
+  bool _isFreeBranch(Map<String, dynamic> cat) =>
+      strOf(cat['name']).replaceAll(tr('ـ'), '').contains(tr('مجان'));
+
+  Map<String, dynamic> _category(String id) => _categories.firstWhere(
+      (c) => strOf(c['id']) == id,
+      orElse: () => <String, dynamic>{});
+
+  List<Map<String, dynamic>> _coursesIn(String categoryId) {
+    final cat = _category(categoryId);
+    final freeBranch = cat.isNotEmpty && _isFreeBranch(cat);
+    return _courses.map(mapOf).where((c) {
+      if (!_matchYear(c)) return false;
+      if (strOf(c['categoryId']) == categoryId) return true;
+      if (freeBranch) {
+        return boolOf(c['isFree']) == true || (numOf(c['price']) ?? 0) <= 0;
+      }
+      return false;
+    }).toList();
+  }
+
+  /// Bring the open branch into view: with seven branches the row scrolls,
+  /// and opening «كورساتي المجانية» onto a chip nobody can see would leave the
+  /// student without a highlighted tab.
+  void _revealBranch() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _chipKeys[_branch]?.currentContext;
+      if (ctx == null || !mounted) return;
+      final box = ctx.findRenderObject();
+      final scrollable = Scrollable.maybeOf(ctx);
+      if (box != null && scrollable != null) {
+        scrollable.position.ensureVisible(box,
+            alignment: 0.5, duration: const Duration(milliseconds: 250));
+      }
+    });
+  }
+
+  bool _matchYear(Map<String, dynamic> c) =>
+      _year.isEmpty || strOf(c['yearId']) == _year;
+
+  /// The years of the branch that is open; every year when «الكل» is on.
+  /// The platform filters its year chips by the chosen category the same way
+  /// (app-alielian.com: #hy is drawn from years where categoryId === cid).
+  List<Map<String, dynamic>> get _yearsForBranch {
+    final all = _years.map(mapOf).toList();
+    if (_branch.isEmpty) return all;
+    // The free branch gathers courses from every category, so it offers every
+    // year rather than the years of one category.
+    final cat = _category(_branch);
+    if (cat.isNotEmpty && _isFreeBranch(cat)) return all;
+    return all.where((y) => strOf(y['categoryId']) == _branch).toList();
+  }
+
+  /// The year filter: one small dropdown, so the year names never read as a
+  /// second row of branch tabs (the platform keeps them in a dropdown too).
+  Widget _yearTabs() {
+    final years = _yearsForBranch;
+    if (years.isEmpty) return const SizedBox.shrink();
+    final ids = {for (final y in years) strOf(y['id'])};
+    final value = ids.contains(_year) ? _year : '';
+    return Row(
+      children: [
+        Text(tr('السنة الدراسية'),
+            style: TextStyle(fontSize: 12, color: Theme2.muted)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Theme2.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Theme2.border),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: value,
+                isExpanded: true,
+                icon: const Icon(Icons.expand_more, size: 18),
+                style: TextStyle(
+                    fontFamily: 'Cairo', fontSize: 13, color: Theme2.text),
+                items: [
+                  DropdownMenuItem<String>(
+                      value: '', child: Text(tr('كل السنوات'))),
+                  for (final y in years)
+                    DropdownMenuItem<String>(
+                        value: strOf(y['id']), child: Text(strOf(y['name']))),
+                ],
+                onChanged: (v) => setState(() => _year = v ?? ''),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: tr('الكورسات'),
+      child: RefreshIndicator(
+        color: Theme2.primary,
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          children: [
+            if (_loading)
+              const LoadingBox()
+            else if (_error != null)
+              MessageView(
+                title: tr('مش قادر أحمّل الكورسات'),
+                detail: _error,
+                actionTitle: tr('جرب تاني'),
+                onAction: _load,
+              )
+            else ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+                decoration: BoxDecoration(
+                  gradient: Theme2.heroGradient,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('كل الكورسات'),
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                    SizedBox(height: 4),
+                    Text(tr('اختار الكورس اللي يناسبك وابدأ من أول درس.'),
+                        style: TextStyle(
+                            fontSize: 12.5, color: Color(0xE6FFFFFF))),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Theme2.card,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search, size: 18, color: Theme2.muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        enableInteractiveSelection: false,
+                        onChanged: (v) => setState(() => _query = v),
+                        decoration: InputDecoration(
+                          hintText: tr('دوّر على كورس أو كتاب'),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              _branchTabs(),
+              const SizedBox(height: 8),
+              _yearTabs(),
+              const SizedBox(height: 12),
+              if (_query.trim().isNotEmpty)
+                if (_searched.isEmpty)
+                  MessageView(
+                    icon: '🔍',
+                    title: tr('مفيش كورسات بالبحث ده'),
+                    detail: tr('جرب كلمة تانية.'),
+                  )
+                else
+                  for (final c in _searched)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _courseRow(c),
+                    )
+              else if (_branch.isNotEmpty) ...[
+                if (_coursesIn(_branch).isEmpty)
+                  MessageView(
+                    icon: '📚',
+                    title: tr('مفيش كورسات'),
+                    detail: tr('لسه مفيش كورسات في الفرع ده.'),
+                  )
+                else
+                  for (final c in _coursesIn(_branch))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _courseRow(c),
+                    ),
+                const SizedBox(height: 6),
+                _booksCard(),
+              ] else ...[
+                for (final cat in _categories)
+                  if (!_isFreeBranch(cat) &&
+                      _coursesIn(strOf(cat['id'])).isNotEmpty)
+                    _categorySection(cat),
+                const SizedBox(height: 6),
+                _booksCard(),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Branch tabs: النيل / IGCSE / البكالوريا / American Diploma …
+  /// Picking one lists every course the platform has in that branch,
+  /// whether the student is enrolled or not.
+  Widget _branchTabs() {
+    // Every branch the platform has gets a tab, even before it has courses,
+    // so the row does not change shape when a branch is filled later.
+    final branches = [for (final c in _categories) c];
+    return SizedBox(
+      height: 38,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final c in branches)
+              _branchChip(strOf(c['id']), strOf(c['name'])),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _branchChip(String id, String label) {
+    final selected = _branch == id;
+    return Padding(
+      key: ValueKey('branch-$id'),
+      padding: const EdgeInsets.only(left: 8),
+      child: Builder(
+        key: _chipKeys.putIfAbsent(id, () => GlobalKey()),
+        builder: (chipContext) => InkWell(
+        onTap: () => setState(() {
+          _branch = id;
+          if (id.isNotEmpty && _year.isNotEmpty) {
+            final ok = _years.map(mapOf).any((y) =>
+                strOf(y['id']) == _year && strOf(y['categoryId']) == id);
+            if (!ok) _year = '';
+          }
+        }),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? Theme2.primary : Theme2.card,
+            borderRadius: BorderRadius.circular(20),
+            border:
+                Border.all(color: selected ? Theme2.primary : Theme2.border),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : Theme2.text)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _categorySection(Map<String, dynamic> cat) {
+    final items = _coursesIn(strOf(cat['id']));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CategoryCoursesView(
+                  category: strOf(cat['name']),
+                  courses: items,
+                ),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.chevron_left, size: 16, color: Theme2.muted),
+                Text(tr('${items.length} كورس'),
+                    style: TextStyle(fontSize: 12, color: Theme2.muted)),
+                const Spacer(),
+                Text(strOf(cat['name']),
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                children: [
+                  for (final c in items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _rowCard(c),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _rowCard(Map<String, dynamic> c) {
+    return MasarCourseTile(
+      course: c,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => CatalogCourseView(course: c)),
+      ),
+      info: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (strOf(c['description']).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(strOf(c['description']),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: Theme2.muted)),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: CoursePrice(c['price'],
+                isFree: c['isFree'],
+                style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _courseRow(Map<String, dynamic> c) {
+    return MasarCourseTile(
+      course: c,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => CatalogCourseView(course: c)),
+      ),
+      info: CoursePrice(c['price'],
+          isFree: c['isFree'],
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+    );
+  }
+
+
+  Widget _booksCard() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(tr('الكتب والملازم')),
+        CardBox(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('الكتب والملازم جوه التطبيق'),
+                  style:
+                      TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(
+                  kIsIOS
+                      ? tr('شوف أغلفة الكتب والملازم وتفاصيلها هنا. للاستفسار عن توفر الكتب، كلّم الدعم.')
+                      : tr('شوف أغلفة الكتب والملازم وتفاصيلها هنا، ولو محتاج حاجة كلّمنا.'),
+                  style: TextStyle(fontSize: 12, color: Theme2.muted)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 40,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const BooksView())),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme2.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(tr('افتح الكتب والملازم'),
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 40,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ContactView())),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme2.primary,
+                    side: BorderSide(color: Theme2.primary),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(tr('تواصل معنا'),
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+}
+
+class CategoryCoursesView extends StatelessWidget {
+  const CategoryCoursesView(
+      {super.key, required this.category, required this.courses});
+  final String category;
+  final List<Map<String, dynamic>> courses;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: category,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: courses.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (_, i) {
+          final c = courses[i];
+          return MasarCourseTile(
+            course: c,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => CatalogCourseView(course: c)),
+            ),
+            info: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (strOf(c['description']).isNotEmpty)
+                  Text(strOf(c['description']),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(fontSize: 12, color: Theme2.muted)),
+                CoursePrice(c['price'],
+                    isFree: c['isFree'],
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class CatalogCourseView extends StatefulWidget {
+  const CatalogCourseView({super.key, required this.course});
+  final Map<String, dynamic> course;
+
+  @override
+  State<CatalogCourseView> createState() => _CatalogCourseViewState();
+}
+
+class _CatalogCourseViewState extends State<CatalogCourseView> {
+  bool _busy = false;
+  bool _enrolled = false;
+
+  Map<String, dynamic> get course => widget.course;
+
+  bool get _isFree =>
+      boolOf(course['isFree']) == true || (intOf(course['price']) ?? -1) == 0;
+
+  /// The platform lets a student join a free course in one tap
+  /// (POST /api/student/free-enroll). Paid courses are not sold in the app.
+  Future<void> _enrollFree() async {
+    setState(() => _busy = true);
+    try {
+      await Api.post('/api/student/free-enroll', {'courseId': strOf(course['id'])});
+      if (!mounted) return;
+      setState(() => _enrolled = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('تم تسجيلك في الكورس، هتلاقيه في كورساتي'))));
+      _openCourse();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _openCourse() {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => CourseDetailView(
+            courseId: strOf(course['id']), title: strOf(course['title']))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: strOf(course['title']),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          MasarCourseCard(course: course),
+          const SizedBox(height: 14),
+          Text(strOf(course['title']),
+              style:
+                  const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          if (strOf(course['description']).isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(strOf(course['description']),
+                style: TextStyle(
+                    fontSize: 14, color: Theme2.muted, height: 1.8)),
+          ],
+          const SizedBox(height: 12),
+          CoursePrice(course['price'],
+              isFree: course['isFree'],
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Theme2.primary)),
+          const SizedBox(height: 14),
+          if (_enrolled || boolOf(course['enrolled']) == true)
+            PrimaryButton(tr('افتح الكورس'), onTap: _openCourse)
+          else if (_isFree)
+            PrimaryButton(
+                _busy ? '...' : (kIsIOS ? tr('سجّل مجاناً') : tr('اشترك مجاناً')),
+                onTap: _busy ? null : _enrollFree)
+          else if (kIsIOS)
+            // App Review 3.1.1: the iOS build never offers a way to buy a paid
+            // course, not even an «ask about subscribing» button.
+            PrimaryButton(
+              tr('الدعم الفني'),
+              onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ContactView())),
+            )
+          else
+            PrimaryButton(
+              tr('اسأل عن الاشتراك'),
+              onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ContactView())),
+            ),
+          const SizedBox(height: 10),
+          Text(
+              _isFree && !_enrolled
+                  ? (kIsIOS
+                      ? tr('الكورس مجاني — التسجيل بيتم من هنا وبيظهر فوراً في كورساتي.')
+                      : tr('الكورس مجاني — الاشتراك بيتم من هنا وبيظهر فوراً في كورساتي.'))
+                  : kIsIOS
+                      ? tr('الكورس ده مش متاح على حسابك.')
+                      : tr('للاشتراك كلّمنا من داخل التطبيق.'),
+              style: TextStyle(fontSize: 11, color: Theme2.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// «الكورسات المجانية» — exactly the courses whose price is zero on the
+/// platform, nothing else. Opens from the side menu.
+class FreeCoursesView extends StatefulWidget {
+  const FreeCoursesView({super.key});
+
+  @override
+  State<FreeCoursesView> createState() => _FreeCoursesViewState();
+}
+
+class _FreeCoursesViewState extends State<FreeCoursesView> {
+  List<Map<String, dynamic>> _courses = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = await Api.publicGet('/api/public/courses');
+      if (!mounted) return;
+      setState(() {
+        _courses = listOf(d['courses'])
+            .map(mapOf)
+            .where((c) => c['active'] != false)
+            .where((c) =>
+                boolOf(c['isFree']) == true || (numOf(c['price']) ?? 0) <= 0)
+            .toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('مش قادر أحمّل الكورسات');
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: tr('الكورسات المجانية'),
+      child: RefreshIndicator(
+        color: Theme2.primary,
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          children: [
+            PageHeader(
+              icon: '\u{1F381}',
+              title: tr('الكورسات المجانية'),
+              subtitle: kIsIOS
+                  ? tr('كل الكورسات المجانية على المنصة')
+                  : tr('كل الكورسات اللي سعرها صفر على المنصة'),
+            ),
+            const SizedBox(height: 14),
+            if (_loading)
+              const LoadingBox()
+            else if (_error != null)
+              MessageView(
+                title: tr('مش قادر أحمّل الكورسات'),
+                detail: _error,
+                actionTitle: tr('جرب تاني'),
+                onAction: _load,
+              )
+            else if (_courses.isEmpty)
+              MessageView(
+                icon: '🎁',
+                title: tr('مفيش كورسات مجانية دلوقتي'),
+                detail: tr('لما ينزل كورس مجاني هتلاقيه هنا.'),
+              )
+            else
+              for (final c in _courses)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: MasarCourseTile(
+                    course: c,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => CatalogCourseView(course: c))),
+                    info: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Theme2.softOk,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Theme2.softOk),
+                      ),
+                      child: Text(tr('مجاني'),
+                          style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Theme2.ok)),
+                    ),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}

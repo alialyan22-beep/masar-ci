@@ -1,0 +1,100 @@
+# Builds for the three desktop/mobile targets from one Flutter project.
+# Nothing here needs Ali's accounts: GitHub's own runners are free for public
+# repositories (and come with free monthly minutes for private ones).
+#
+# The Android job builds an unsigned release here; signing with the upload key
+# happens on the machine that holds it. macOS/iOS run on GitHub's own macOS
+# runner: no Mac needed and nothing to pay.
+name: builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  android:
+    name: Android (APK + AAB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - name: Throwaway signing key for CI
+        run: |
+          keytool -genkeypair -v -keystore android/app/ali-release.jks \
+            -storepass ci-ci-ci -keypass ci-ci-ci -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Masar CI"
+          printf 'storeFile=ali-release.jks\nstorePassword=ci-ci-ci\nkeyPassword=ci-ci-ci\nkeyAlias=ci\n' > android/key.properties
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
+
+  windows:
+    name: Windows (exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+      # The local media_kit_video patch exists only because this project builds
+      # on Flutter 3.24; the published package is correct on 3.29.
+      - name: Drop the 3.24-only plugin override
+        shell: bash
+        run: sed -i '/^dependency_overrides:/,$d' pubspec.yaml
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/windows/x64/runner/Release/
+
+  ios:
+    name: iOS (unsigned app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Zip the app
+        run: |
+          cd build/ios/iphoneos
+          ditto -c -k --sequesterRsrc --keepParent Runner.app masar-ios-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: build/ios/iphoneos/masar-ios-unsigned.zip
+
+  macos:
+    name: macOS (app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Zip the app
+        run: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent *.app masar-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/macos/Build/Products/Release/masar-macos.zip

@@ -1,0 +1,116 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../platform.dart';
+import '../widgets/shell.dart';
+import '../widgets/contact_fab.dart';
+import '../widgets/top_bar.dart';
+import 'account.dart';
+import 'courses.dart';
+import 'exams.dart';
+import 'home.dart';
+import 'messages.dart';
+
+/// The five tabs of the app: لوحة التحكم، كورساتي، امتحاناتي، محادثاتي، حسابي.
+class MainTabs extends StatefulWidget {
+  const MainTabs({super.key});
+
+  @override
+  State<MainTabs> createState() => _MainTabsState();
+}
+
+class _MainTabsState extends State<MainTabs> {
+  int _index = 0;
+  Timer? _fabTimer;
+
+  /// Scrolling down tucks the contact button away; it comes back when the page
+  /// stops or the student scrolls back up.
+  bool _onScroll(ScrollNotification n) {
+    if (n is ScrollUpdateNotification) {
+      final d = n.scrollDelta ?? 0;
+      if (d > 2) {
+        _fabTimer?.cancel();
+        fabHidden.value = true;
+      } else if (d < -2) {
+        _fabTimer?.cancel();
+        fabHidden.value = false;
+      }
+    } else if (n is ScrollEndNotification) {
+      _fabTimer?.cancel();
+      _fabTimer = Timer(const Duration(milliseconds: 450), () {
+        fabHidden.value = false;
+      });
+    }
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _index = appBottomTab.value;
+    appBottomTab.addListener(_sync);
+  }
+
+  @override
+  void dispose() {
+    _fabTimer?.cancel();
+    appBottomTab.removeListener(_sync);
+    super.dispose();
+  }
+
+  void _sync() {
+    if (mounted) setState(() => _index = appBottomTab.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // The phone bottom bar is phone chrome: the desktop build navigates from
+      // the top bar and the side menu, like the platform's own desktop layout.
+      bottomNavigationBar: kIsDesktop ? null : const AppBottomBar(),
+      body: Column(
+        children: [
+          MasarTopBar(
+            onNotifications: () => openNotifications(context),
+            onDashboard: () => goBottomTab(0),
+            onCourses: () => goBottomTab(1),
+            onExams: () => goBottomTab(2),
+            onAccount: () => goBottomTab(4),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: ShellHost(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: _onScroll,
+                        child: IndexedStack(
+                          index: _index,
+                          children: const [
+                            HomeView(),
+                            CoursesView(),
+                            ExamsView(),
+                            MessagesView(activeTab: 3),
+                            AccountView(),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Only on the dashboard: on other tabs it sat over the
+                    // content (the exam buttons, the last course row).
+                    if (_index == 0)
+                      const Positioned(
+                          right: 16, bottom: 12, child: ContactFab()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

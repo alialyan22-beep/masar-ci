@@ -1,0 +1,1775 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+import '../api.dart';
+import '../widgets/search_box.dart';
+import '../session.dart';
+import '../platform.dart';
+import '../main.dart' show openUrl;
+import '../ui.dart';
+import 'catalog.dart';
+import 'exams.dart';
+import 'pdf_view.dart';
+import '../widgets/course_card.dart';
+import '../widgets/shell.dart';
+import '../i18n.dart';
+
+class CoursesView extends StatefulWidget {
+  const CoursesView({super.key});
+
+  @override
+  State<CoursesView> createState() => _CoursesViewState();
+}
+
+class _CoursesViewState extends State<CoursesView> {
+  List<dynamic> _courses = [];
+
+  /// Every active course on the platform. «كورساتي» shows the ones in the
+  /// student's own stage whether he joined them or not, so he can see them and
+  /// subscribe; the joined ones open the course page.
+  List<Map<String, dynamic>> _allCourses = [];
+  List<dynamic> _years = [];
+  List<dynamic> _categories = [];
+
+  /// id → {pct, done, total} from /api/student/home, so «كورساتي» and the
+  /// dashboard never disagree about a course's progress.
+  Map<String, Map<String, dynamic>> _progress = {};
+  String? _selected;
+
+  /// «بحث» inside the app: filters the courses by name, teacher or subject.
+  String _q = '';
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Api.get('/api/student/courses');
+      final courses = listOf(r['courses']);
+      final progress = <String, Map<String, dynamic>>{};
+      try {
+        final home = await Api.get('/api/student/home');
+        for (final c in listOf(home['courses'])) {
+          final m = mapOf(c);
+          final id = strOf(m['id']);
+          if (id.isNotEmpty) progress[id] = m;
+        }
+      } catch (_) {}
+      List<dynamic> years = [];
+      List<dynamic> categories = [];
+      try {
+        final l = await Api.publicGet('/api/public/lookups');
+        years = listOf(l['years']);
+        categories = listOf(l['categories']);
+      } catch (_) {}
+      List<Map<String, dynamic>> all = [];
+      try {
+        final pub = await Api.publicGet('/api/public/courses');
+        all = listOf(pub['courses'])
+            .map(mapOf)
+            .where((c) => c['active'] != false)
+            .toList();
+      } catch (_) {}
+      final ordered = categories.map(mapOf).toList()
+        ..sort((a, b) =>
+            (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0));
+      final withCourses = ordered
+          .where((c) =>
+              courses.any(
+                  (k) => strOf(mapOf(k)['categoryId']) == strOf(c['id'])) ||
+              all.any((k) => strOf(k['categoryId']) == strOf(c['id'])))
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _courses = courses;
+        _progress = progress;
+        _allCourses = all;
+        _years = years;
+        _categories = ordered;
+        final mine = strOf((Session.i.user ?? {})['categoryId']);
+        _selected ??= (mine.isNotEmpty &&
+                ordered.any((c) => strOf(c['id']) == mine)
+            ? mine
+            : (withCourses.isNotEmpty
+                ? strOf(withCourses.first['id'])
+                : (ordered.isNotEmpty ? strOf(ordered.first['id']) : null)));
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('مش قادر أحمّل الكورسات');
+        _loading = false;
+      });
+    }
+  }
+
+  String? _name(String id, List<dynamic> list) {
+    if (id.isEmpty) return null;
+    for (final item in list) {
+      final m = mapOf(item);
+      if (strOf(m['id']) == id) return strOf(m['name']);
+    }
+    return null;
+  }
+
+  /// The student's own grade. When the account has none, the grade most of his
+  /// courses belong to is used, so the list still means something.
+  String get _myYear {
+    final y = strOf((Session.i.user ?? {})['yearId']);
+    if (y.isNotEmpty) return y;
+    final counts = <String, int>{};
+    for (final c in _courses.map(mapOf)) {
+      final id = strOf(c['yearId']);
+      if (id.isNotEmpty) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return '';
+    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+  }
+
+  bool _isEnrolled(String id) =>
+      _courses.any((c) => strOf(mapOf(c)['id']) == id);
+
+  /// «كورساتي» = every course of the student's own stage in the selected
+  /// track (نحو، منهج، ميجا كويز…), joined or not, plus anything he joined
+  /// from another stage. Ali (25 Dec): it used to show the joined ones only,
+  /// so a stage with a single subscription looked like a Mega Quiz page.
+  List<Map<String, dynamic>> get _inSelected {
+    final out = <String, Map<String, dynamic>>{};
+    for (final c in _allCourses) {
+      out[strOf(c['id'])] = Map<String, dynamic>.from(c);
+    }
+    // The enrolled copy is the richer one (progress, download switch), but it
+    // can arrive without the cover, so keep the public image when it is empty.
+    for (final c in _courses.map(mapOf)) {
+      final id = strOf(c['id']);
+      final base = out[id] ?? <String, dynamic>{};
+      final merged = Map<String, dynamic>.from(base)..addAll(c);
+      if (strOf(merged['image']).isEmpty) merged['image'] = base['image'];
+      if (strOf(merged['title']).isEmpty) merged['title'] = base['title'];
+      // The student payload carries the course without the card fields, so an
+      // empty value there must not wipe the ones the catalogue has.
+      for (final k in const [
+        'cardMode',
+        'cardPreset',
+        'cardC1',
+        'cardC2',
+        'cardBadge',
+        'cardTitle',
+        'cardSubject',
+        'cardTeacher',
+        'cardTeacherDesc',
+        'cardTeacherImg',
+      ]) {
+        if (strOf(merged[k]).isEmpty) merged[k] = base[k];
+      }
+      out[id] = merged;
+    }
+    final myYear = _myYear;
+    final list = out.values.where((c) {
+      if (strOf(c['categoryId']) != _selected) return false;
+      // Anything he is joined in stays, whatever grade it belongs to.
+      if (_isEnrolled(strOf(c['id']))) return true;
+      // No grade on the account: never fall back to the whole catalogue.
+      if (myYear.isEmpty) return false;
+      return strOf(c['yearId']) == myYear;
+    }).toList();
+    final q = _q.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      list.retainWhere((c) {
+        final hay = [
+          strOf(c['title']),
+          strOf(c['cardTitle']),
+          strOf(c['cardTeacher']),
+          strOf(c['cardSubject']),
+          strOf(c['teacherName']),
+        ].join(' ').toLowerCase();
+        return hay.contains(q);
+      });
+    }
+    // Joined courses first, then the platform's own order.
+    list.sort((a, b) {
+      final ea = _isEnrolled(strOf(a['id'])) ? 0 : 1;
+      final eb = _isEnrolled(strOf(b['id'])) ? 0 : 1;
+      if (ea != eb) return ea.compareTo(eb);
+      return (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0);
+    });
+    return list;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: RefreshIndicator(
+        color: Theme2.primary,
+        onRefresh: _load,
+        child: _loading
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+                children: const [LoadingBox()],
+              )
+            : _error != null
+                ? ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+                    children: [
+                      MessageView(
+                        title: tr('مش قادر أحمّل الكورسات'),
+                        detail: _error,
+                        actionTitle: tr('جرب تاني'),
+                        onAction: _load,
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: PageHeader(
+                          glyph: Icons.menu_book_outlined,
+                          title: tr('كورساتي'),
+                          subtitle: tr('كل كورسات مرحلتك، المشترك والمتاح'),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                        child: SearchBox(
+                          hint: tr('دوّر على كورس'),
+                          onChanged: (v) => setState(() => _q = v),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _trackTabs(),
+                      Expanded(child: _trackBody()),
+                    ],
+                  ),
+      ),
+    );
+  }
+
+  /// The platform's «المسارات التعليمية» row: same colours and order as
+  /// app-alielian.com (active tab is a rose-to-navy gradient, the rest are
+  /// white with a rose border).
+  /// Only the tracks that actually have courses: the lookups also list
+  /// sections (الكتب، أبناؤنا في الخارج…) that are not study tracks, and they
+  /// made the row three lines tall.
+  List<Map<String, dynamic>> get _tracks {
+    final withCourses = _categories
+        .map(mapOf)
+        .where((c) =>
+            _allCourses.any((k) => strOf(k['categoryId']) == strOf(c['id'])))
+        .toList();
+    return withCourses.isEmpty ? _categories.map(mapOf).toList() : withCourses;
+  }
+
+  Widget _trackTabs() {
+    final tracks = _tracks;
+    if (tracks.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme2.card,
+        border: Border(bottom: BorderSide(color: Theme2.border)),
+      ),
+      // A wrap, not a scroller: every track shows in full, so no chip is ever
+      // cut at the edge of the screen.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.end,
+          children: [
+            for (final c in tracks)
+              _trackChip(
+                label: strOf(c['name']),
+                active: strOf(c['id']) == _selected,
+                onTap: () => setState(() => _selected = strOf(c['id'])),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _trackChip(
+      {required String label,
+      required bool active,
+      required VoidCallback onTap}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: active ? Theme2.primary : Theme2.card,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+                color: active ? Theme2.primary : Theme2.border, width: 1.2),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: active ? Colors.white : Theme2.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _trackBody() {
+    final courses = _inSelected;
+    if (courses.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          MessageView(
+            icon: '📚',
+            title: tr('مفيش كورسات ليك دلوقتي'),
+            detail: kIsIOS
+                ? tr('شوف كل الكورسات على المنصة.')
+                : tr('شوف كل الكورسات على المنصة واشترك في اللي تحبه.'),
+            actionTitle: tr('شوف كل الكورسات'),
+            onAction: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const CatalogView())),
+          ),
+        ],
+      );
+    }
+    final trackName = _name(_selected ?? '', _categories) ?? '';
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
+      children: [
+        if (trackName.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(tr('${courses.length} كورسات في مسار $trackName'),
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Theme2.muted)),
+          ),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              children: [
+                for (final c in courses)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _courseCard(c),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The light row from Ali's reference: the book in a soft rose square, the
+  /// course name and its grade and subject, the badge, the percentage and a
+  /// thin progress bar. Same data as before, only lighter to look at.
+  Widget _courseCard(Map<String, dynamic> c) {
+    final enrolled = _isEnrolled(strOf(c['id']));
+    final prog = _progress[strOf(c['id'])];
+    final pct = numOf(prog?['pct']) ?? numOf(c['pct']);
+    final grade = _name(strOf(c['yearId']), _years) ?? '';
+    final subject = strOf(c['subject']).trim();
+    final line = [grade, subject].where((e) => e.isNotEmpty).join(' · ');
+    final free = numOf(c['price']) == 0 && strOf(c['price']).isNotEmpty;
+    final badge = enrolled
+        ? tr('مشترك')
+        : free
+            ? tr('مجاني')
+            : tr('متاح للاشتراك');
+    final badgeColor = enrolled || free ? Theme2.ok : Theme2.primary;
+    final badgeBg = enrolled || free ? Theme2.softOk : Theme2.softBrand;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => enrolled
+              ? CourseDetailView(
+                  courseId: strOf(c['id']),
+                  title: strOf(c['title']),
+                )
+              : CatalogCourseView(course: c),
+        ),
+      ),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Theme2.card,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+                color: Theme2.shadow,
+                blurRadius: 10,
+                offset: const Offset(0, 3)),
+          ],
+        ),
+        child: Row(
+          children: [
+            // The platform's own picture for the course, when it has one.
+            if (strOf(c['image']).isNotEmpty)
+              RemoteImage(strOf(c['image']),
+                  height: 44, width: 66, corner: 10)
+            else
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Theme2.softBrand,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.menu_book, size: 22, color: Theme2.primary),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(strOf(c['title']),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Theme2.text)),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: badgeBg,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(badge,
+                            style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: badgeColor)),
+                      ),
+                    ],
+                  ),
+                  if (line.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: Theme2.muted)),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Text('${pct == null ? 0 : pct.round()}%',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Theme2.primary)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value:
+                                pct == null ? 0 : (pct / 100).clamp(0.0, 1.0),
+                            minHeight: 4,
+                            backgroundColor: Theme2.border,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Theme2.primary),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CourseDetailView extends StatelessWidget {
+  const CourseDetailView(
+      {super.key, required this.courseId, required this.title});
+  final String courseId;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: title,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          Loader(
+            errorTitle: tr('مش قادر أفتح الكورس'),
+            load: () => Api.get('/api/student/course/$courseId'),
+            builder: (context, d) {
+              final c = mapOf(d['course']);
+              final sections = listOf(d['sections']);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CardBox(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        MasarCourseCard(
+                          course: c,
+                          yearName: strOf(c['year']),
+                        ),
+                        // The platform's picture already carries the title and
+                        // the subject, so they are not written twice.
+                        if (strOf(c['image']).isEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                              strOf(c['title']).isEmpty
+                                  ? title
+                                  : strOf(c['title']),
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700)),
+                          Text(
+                            [strOf(c['subject']), strOf(c['year'])]
+                                .where((x) => x.isNotEmpty)
+                                .join(' - '),
+                            style: TextStyle(fontSize: 12, color: Theme2.muted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  for (final section in sections) ...[
+                    const SizedBox(height: 14),
+                    SectionTitle(_sectionLabel(mapOf(section))),
+                    for (final lesson in listOf(mapOf(section)['items']))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _lessonTile(mapOf(lesson)),
+                      ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The platform names its sections in English («Block 1»). The API carries
+  /// the Arabic spelling for some courses, so it is written the platform's way.
+  String _sectionLabel(Map<String, dynamic> section) {
+    for (final k in const ['name', 'titleEn', 'title_en', 'en']) {
+      final v = strOf(section[k]);
+      if (v.isNotEmpty) return v;
+    }
+    var t = strOf(section['title']);
+    if (!t.contains('بلوك')) return t;
+    t = t.replaceAll('بلوك', 'Block');
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    final sb = StringBuffer();
+    for (final ch in t.split('')) {
+      final i = ar.indexOf(ch);
+      sb.write(i >= 0 ? '$i' : ch);
+    }
+    return sb.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  Widget _lessonTile(Map<String, dynamic> lesson) {
+    final type = strOf(lesson['type']);
+    IconData icon;
+    switch (type) {
+      case 'video':
+        icon = Icons.ondemand_video;
+        break;
+      case 'exam':
+        icon = Icons.description;
+        break;
+      case 'file':
+        icon = Icons.insert_drive_file;
+        break;
+      default:
+        icon = Icons.format_align_right;
+    }
+    return Builder(
+      builder: (context) => CardBox(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => LessonView(
+              lessonId: strOf(lesson['id']),
+              courseId: courseId,
+              title: strOf(lesson['title']),
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: Theme2.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(strOf(lesson['title']),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w500)),
+                  if (strOf(lesson['duration']).isNotEmpty)
+                    Text(strOf(lesson['duration']),
+                        style: TextStyle(fontSize: 11, color: Theme2.muted)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_left, size: 16, color: Theme2.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class LessonView extends StatelessWidget {
+  const LessonView({super.key, this.lessonId, this.courseId, this.title});
+  final String? lessonId;
+  final String? courseId;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: title ?? tr('الدرس'),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          Loader(
+            errorTitle: tr('مش قادر أفتح الدرس'),
+            load: () => Api.get('/api/student/lesson/${lessonId ?? ''}'),
+            builder: (context, d) {
+              final lesson = mapOf(d['lesson']);
+              final exam = d['exam'] == null ? null : mapOf(d['exam']);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  VideoBox(
+                    videoUrl: strOf(lesson['videoUrl']),
+                    videoFile: strOf(lesson['videoFile']),
+                    resumeKey: lessonId ?? strOf(lesson['id']),
+                  ),
+                  if (strOf(lesson['pdfUrl']).isNotEmpty ||
+                      _pagePaths(lesson).isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    LessonFileRow(
+                      pdfPath: strOf(lesson['pdfUrl']),
+                      pages: _pagePaths(lesson),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  MegaQuizDownload(
+                    courseId: courseId ?? '',
+                    lesson: lesson,
+                  ),
+                  if (strOf(lesson['notes']).isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    CardBox(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SectionTitle(tr('ملاحظات')),
+                          Text(strOf(lesson['notes']),
+                              style:
+                                  const TextStyle(fontSize: 14, height: 1.8)),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (exam != null) ...[
+                    const SizedBox(height: 12),
+                    CardBox(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ExamRouteView(
+                            examId: strOf(exam['id']),
+                            kind: 'electronic',
+                            title: strOf(exam['title']),
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.description,
+                              color: Theme2.danger, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                    strOf(exam['title']).isEmpty
+                                        ? tr('امتحان الدرس')
+                                        : strOf(exam['title']),
+                                    style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600)),
+                                Text(tr('${intOf(exam['count']) ?? 0} سؤال'),
+                                    style: TextStyle(
+                                        fontSize: 12, color: Theme2.muted)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «تحميل الملف PDF» on the lesson page, the same button the platform shows for
+/// the Mega Quiz grades: it opens the exam Drive folder of the lesson's grade
+/// when the platform has one for this course (`/api/public/exam-drive`), and
+/// otherwise downloads the lesson PDF from `/api/student/file/<name>/download`.
+/// Nothing is shown when neither exists.
+class MegaQuizDownload extends StatefulWidget {
+  const MegaQuizDownload(
+      {super.key, required this.courseId, required this.lesson});
+  final String courseId;
+  final Map<String, dynamic> lesson;
+
+  @override
+  State<MegaQuizDownload> createState() => _MegaQuizDownloadState();
+}
+
+/// The platform's per-course switch for the Mega Quiz download button: the
+/// course object carries `download` (true/false). The button shows only when
+/// that field is true for the lesson's course, and is hidden when it is false
+/// or missing. Nothing global, nothing in the code.
+class CourseDownload {
+  static final Map<String, bool> _flags = {};
+  static bool _loaded = false;
+
+  @visibleForTesting
+  static void reset() {
+    _flags.clear();
+    _fromStudent.clear();
+    _loaded = false;
+  }
+
+  /// The student's own course list is the source of truth; the public
+  /// catalogue only fills in courses it did not mention.
+  static final Set<String> _fromStudent = {};
+
+  static void _take(dynamic payload, {required bool student}) {
+    for (final c in listOf(mapOf(payload)['courses'])) {
+      final m = mapOf(c);
+      final id = strOf(m['id']);
+      if (id.isEmpty) continue;
+      if (student) {
+        _flags[id] = boolOf(m['download']) ?? false;
+        _fromStudent.add(id);
+      } else if (!_fromStudent.contains(id) && !_flags.containsKey(id)) {
+        _flags[id] = boolOf(m['download']) ?? false;
+      }
+    }
+  }
+
+  static Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      _take(await Api.get('/api/student/courses'), student: true);
+    } catch (_) {}
+    try {
+      _take(await Api.publicGet('/api/public/courses'), student: false);
+    } catch (_) {}
+  }
+
+  static bool of(String courseId) => _flags[courseId] == true;
+}
+
+class _MegaQuizDownloadState extends State<MegaQuizDownload> {
+  String _drive = '';
+  bool _busy = false;
+  bool _allowed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await CourseDownload.load();
+    if (!mounted) return;
+    if (!CourseDownload.of(widget.courseId)) {
+      setState(() => _allowed = false);
+      return;
+    }
+    await _loadDrive();
+  }
+
+  Future<void> _loadDrive() async {
+    if (widget.courseId.isEmpty) return;
+    try {
+      final d = await Api.publicGet(
+          '/api/public/exam-drive?course=${widget.courseId}');
+      final url = strOf(d['url']).trim();
+      if (!mounted || url.isEmpty) return;
+      setState(() => _drive = url);
+    } catch (_) {}
+  }
+
+  /// `/uploads/name.pdf` → `/api/student/file/name.pdf/download`
+  String get _filePath {
+    final raw = strOf(widget.lesson['pdfUrl']).trim();
+    if (raw.isEmpty) return '';
+    final name = raw.split('/').where((p) => p.isNotEmpty).last;
+    if (name.isEmpty) return '';
+    return '/api/student/file/${Uri.encodeComponent(name)}/download';
+  }
+
+  Future<void> _run() async {
+    if (_drive.isNotEmpty) {
+      await openUrl(_drive);
+      return;
+    }
+    final path = _filePath;
+    if (path.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await Api.download(path);
+      final dir = await getTemporaryDirectory();
+      final raw = strOf(widget.lesson['pdfUrl']).split('/').last;
+      final file = File('${dir.path}/${raw.isEmpty ? 'lesson.pdf' : raw}');
+      await file.writeAsBytes(bytes, flush: true);
+      await OpenFilex.open(file.path);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('تعذر تحميل الملف'))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_allowed) return const SizedBox.shrink();
+    final has = _drive.isNotEmpty || _filePath.isNotEmpty;
+    if (!has) return const SizedBox.shrink();
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: ElevatedButton.icon(
+        onPressed: _busy ? null : _run,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF16A34A),
+          disabledBackgroundColor: const Color(0xFF86EFAC),
+          elevation: 0,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        icon: _busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white))
+            : const Icon(Icons.download, color: Colors.white, size: 20),
+        label: Text(tr('تحميل الملف PDF'),
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Colors.white)),
+      ),
+    );
+  }
+}
+
+/// Some lessons have no video and no PDF, only the pages as images
+/// (`pdfPages`): a newline-separated list of image paths on the platform.
+List<String> _pagePaths(Map<String, dynamic> lesson) =>
+    strOf(lesson['pdfPages'])
+        .split(RegExp(r'[\r\n]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+/// «ملف الدرس»: one button for the lesson material. Ali (25 Dec) asked for the
+/// two dead icons («افتح ملف الدرس» said تعذر الفتح، «صفحات الدرس» opened white)
+/// to become a single one: the PDF opens full screen inside the app, and a
+/// lesson that only has pages opens them full screen as images.
+class LessonFileRow extends StatefulWidget {
+  const LessonFileRow({super.key, required this.pdfPath, required this.pages});
+  final String pdfPath;
+  final List<String> pages;
+
+  @override
+  State<LessonFileRow> createState() => _LessonFileRowState();
+}
+
+class _LessonFileRowState extends State<LessonFileRow> {
+  bool _busy = false;
+
+  Future<void> _open() async {
+    if (_busy) return;
+    // A pages-only lesson opens the page viewer; everything else the PDF.
+    if (widget.pdfPath.isEmpty) {
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) =>
+              PdfPagesView(paths: widget.pages, title: tr('ملف الدرس'))));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final signed = await Api.mediaUrl(widget.pdfPath);
+      if (signed.isEmpty) throw ApiException(tr('تعذر تجهيز الملف'));
+      final bytes = await Api.download(signed);
+      if (!mounted) return;
+      await openPdfInApp(context, Uint8List.fromList(bytes));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('تعذر فتح الملف'))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CardBox(
+      onTap: _busy ? null : _open,
+      child: Row(
+        children: [
+          Icon(Icons.picture_as_pdf, color: Theme2.primary, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(tr('ملف الدرس'),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
+          _busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(Icons.visibility_outlined, size: 18, color: Theme2.muted),
+        ],
+      ),
+    );
+  }
+}
+
+/// One platform file shown inside the app. The bytes are fetched through the
+/// signed-in client (the /m/ link needs the session cookie), so an
+/// Image.network — which sends no cookie — would come out white.
+class SignedImage extends StatefulWidget {
+  const SignedImage({super.key, required this.path, this.fit = BoxFit.contain});
+  final String path;
+  final BoxFit fit;
+
+  @override
+  State<SignedImage> createState() => _SignedImageState();
+}
+
+class _SignedImageState extends State<SignedImage> {
+  Uint8List? _bytes;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final signed = await Api.mediaUrl(widget.path);
+      if (signed.isEmpty) throw ApiException(tr('تعذر تجهيز الصفحة'));
+      final bytes = await Api.download(signed);
+      if (!mounted) return;
+      setState(() => _bytes = Uint8List.fromList(bytes));
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+          () => _error = e is ApiException ? e.message : tr('تعذر عرض الصفحة'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return Center(
+        child: Text(_error!,
+            style: const TextStyle(color: Colors.white70, fontSize: 13)),
+      );
+    }
+    final bytes = _bytes;
+    if (bytes == null) {
+      return const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child:
+              CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+        ),
+      );
+    }
+    return Image.memory(bytes, fit: widget.fit, gaplessPlayback: true);
+  }
+}
+
+/// The lesson pages, full screen, one page at a time, with pinch to zoom and
+/// pan. Signed through /api/media/sign and shown from bytes, so no download,
+/// no share sheet and no cookie-less blank page.
+class PdfPagesView extends StatefulWidget {
+  const PdfPagesView({super.key, required this.paths, required this.title});
+  final List<String> paths;
+  final String title;
+
+  @override
+  State<PdfPagesView> createState() => _PdfPagesViewState();
+}
+
+class _PdfPagesViewState extends State<PdfPagesView> {
+  final _page = PageController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  void _go(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= widget.paths.length) return;
+    _page.animateToPage(next,
+        duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    setState(() => _index = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.paths.length;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: PageView.builder(
+                controller: _page,
+                itemCount: total,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (_, i) => InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 4,
+                  child: Center(child: SignedImage(path: widget.paths[i])),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: tr('إغلاق'),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 14,
+              left: 56,
+              right: 64,
+              child: Text(widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600)),
+            ),
+            if (total > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 12,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      onPressed: _index > 0 ? () => _go(-1) : null,
+                      icon: const Icon(Icons.chevron_right),
+                      color: Colors.white,
+                      disabledColor: Colors.white24,
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text('${_index + 1} / $total',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12)),
+                    ),
+                    IconButton(
+                      onPressed: _index < total - 1 ? () => _go(1) : null,
+                      icon: const Icon(Icons.chevron_left),
+                      color: Colors.white,
+                      disabledColor: Colors.white24,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class VideoBox extends StatefulWidget {
+  const VideoBox({
+    super.key,
+    this.videoUrl = '',
+    this.videoFile = '',
+    this.resumeKey = '',
+  });
+  final String videoUrl;
+  final String videoFile;
+
+  /// What the phone remembers the position by (the lesson's id). Empty means
+  /// this video is not remembered.
+  final String resumeKey;
+
+  @override
+  State<VideoBox> createState() => _VideoBoxState();
+}
+
+/// The lesson player, on media_kit so the same code runs on Android, iPhone,
+/// Windows and macOS. The lesson itself stays online: the phone keeps only
+/// where the student stopped and how fast they like to watch.
+class _VideoBoxState extends State<VideoBox> {
+  Player? _player;
+  VideoController? _controller;
+  String? _error;
+  bool _loading = false;
+  bool _playing = false;
+  Duration _pos = Duration.zero;
+  Duration _dur = Duration.zero;
+  final List<StreamSubscription<dynamic>> _subs = [];
+
+  static const String _speedPref = 'masar.video.speed';
+  double _speed = 1.0;
+  DateTime _lastSaved = DateTime.fromMillisecondsSinceEpoch(0);
+
+  String get _posPref => 'masar.video.pos.${widget.resumeKey}';
+
+  String get _speedLabel => _speed == 1.0
+      ? '1x'
+      : '${_speed.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}x';
+
+  @override
+  void initState() {
+    super.initState();
+    _setup();
+  }
+
+  Future<void> _setup() async {
+    String url = '';
+    try {
+      if (widget.videoFile.isNotEmpty) {
+        // The /m/ link is signed and expires, so never reuse a stale one.
+        Api.forgetMedia(widget.videoFile);
+        url = await Api.mediaUrl(widget.videoFile);
+      } else if (widget.videoUrl.isNotEmpty) {
+        url = Api.abs(widget.videoUrl);
+      }
+    } catch (_) {
+      url = '';
+    }
+    if (url.isEmpty) {
+      if (mounted &&
+          (widget.videoFile.isNotEmpty || widget.videoUrl.isNotEmpty)) {
+        setState(() =>
+            _error = tr('الدرس مش متحمّل على جهازك، ومحتاج إنترنت عشان يشتغل'));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      MediaKit.ensureInitialized();
+      final player = Player();
+      final controller = VideoController(player);
+      _subs.add(player.stream.position.listen((v) {
+        if (!mounted) return;
+        setState(() => _pos = v);
+        _maybeSave();
+      }));
+      _subs.add(player.stream.duration.listen((v) {
+        if (mounted) setState(() => _dur = v);
+      }));
+      _subs.add(player.stream.playing.listen((v) {
+        if (mounted) setState(() => _playing = v);
+      }));
+      _subs.add(player.stream.error.listen((_) {
+        if (mounted && _error == null) {
+          setState(() => _error = tr('الفيديو مش راضي يشتغل'));
+        }
+      }));
+      await player.open(
+        Media(url, httpHeaders: {
+          // /m/ answers 403 without the session cookie.
+          'cookie': Api.cookieHeader,
+          'user-agent': Api.userAgent,
+          'accept-language': 'ar',
+        }),
+        play: false,
+      );
+      await _restore(player);
+      if (!mounted) {
+        await player.dispose();
+        return;
+      }
+      setState(() {
+        _player = player;
+        _controller = controller;
+        _dur = player.state.duration;
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = tr('تعذر تشغيل الفيديو');
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  /// Puts the player back where the student stopped last time, and on the
+  /// speed they picked.
+  Future<void> _restore(Player p) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _speed = prefs.getDouble(_speedPref) ?? 1.0;
+      if (_speed != 1.0) await p.setRate(_speed);
+      if (widget.resumeKey.isEmpty) return;
+      final at = prefs.getDouble(_posPref) ?? 0;
+      final total = p.state.duration.inMilliseconds / 1000;
+      if (at > 3 && (total <= 0 || at < total - 5)) {
+        await p.seek(Duration(milliseconds: (at * 1000).round()));
+      }
+    } catch (_) {}
+  }
+
+  void _maybeSave() {
+    if (!_playing) return;
+    final now = DateTime.now();
+    if (now.difference(_lastSaved) <= const Duration(seconds: 3)) return;
+    _lastSaved = now;
+    _savePosition();
+  }
+
+  Future<void> _savePosition() async {
+    final p = _player;
+    if (p == null || widget.resumeKey.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final at = p.state.position.inMilliseconds / 1000;
+      final total = p.state.duration.inMilliseconds / 1000;
+      if (at <= 1) return;
+      if (total > 0 && at >= total - 3) {
+        // Watched to the end: the next visit starts from the beginning.
+        await prefs.remove(_posPref);
+      } else {
+        await prefs.setDouble(_posPref, at);
+      }
+    } catch (_) {}
+  }
+
+  /// 1x, 1.25x or 1.5x, remembered for every lesson.
+  Future<void> _pickSpeed() async {
+    final p = _player;
+    if (p == null) return;
+    final chosen = await showModalBottomSheet<double>(
+      context: context,
+      backgroundColor: Theme2.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(tr('سرعة التشغيل'),
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            for (final v in const [1.0, 1.25, 1.5])
+              ListTile(
+                title: Text(
+                  v == 1.0
+                      ? tr('عادي (1x)')
+                      : '${v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}x',
+                  style: const TextStyle(fontSize: 14),
+                ),
+                trailing: _speed == v
+                    ? Icon(Icons.check, size: 18, color: Theme2.primary)
+                    : null,
+                onTap: () => Navigator.of(ctx).pop(v),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    await p.setRate(chosen);
+    if (mounted) setState(() => _speed = chosen);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_speedPref, chosen);
+    } catch (_) {}
+  }
+
+  /// Full screen with the same player, so the video keeps its position.
+  Future<void> _openFullscreen() async {
+    final p = _player;
+    final c = _controller;
+    if (p == null || c == null) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => VideoFullscreenView(player: p, controller: c),
+    ));
+  }
+
+  Future<void> _retry() async {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+    await _player?.dispose();
+    _player = null;
+    _controller = null;
+    if (mounted) setState(() => _error = null);
+    await _setup();
+  }
+
+  @override
+  void dispose() {
+    _savePosition();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _player?.dispose();
+    super.dispose();
+  }
+
+  double get _aspect {
+    final p = _player;
+    if (p == null) return 16 / 9;
+    final w = p.state.width;
+    final h = p.state.height;
+    if (w == null || h == null || w <= 0 || h <= 0) return 16 / 9;
+    return w / h;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasVideo = widget.videoFile.isNotEmpty || widget.videoUrl.isNotEmpty;
+    if (!hasVideo) return const SizedBox.shrink();
+    final ready = _controller != null;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        color: Colors.black,
+        height: 210,
+        child: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: Colors.white))
+            : ready && _error == null
+                ? Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: _aspect,
+                        child: Video(
+                          controller: _controller!,
+                          controls: NoVideoControls,
+                          fill: Colors.black,
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => _player?.playOrPause(),
+                        child: AnimatedOpacity(
+                          opacity: _playing ? 0 : 1,
+                          duration: const Duration(milliseconds: 200),
+                          child: const Icon(Icons.play_circle_fill,
+                              size: 56, color: Colors.white70),
+                        ),
+                      ),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Material(
+                          color: Colors.black45,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: _pickSpeed,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              child: Text(_speedLabel,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: Material(
+                          color: Colors.black38,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: tr('ملء الشاشة'),
+                            iconSize: 20,
+                            icon: const Icon(Icons.fullscreen,
+                                color: Colors.white),
+                            onPressed: _openFullscreen,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: SeekBar(
+                          position: _pos,
+                          duration: _dur,
+                          onSeek: (at) => _player?.seek(at),
+                        ),
+                      ),
+                    ],
+                  )
+                : Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_error ?? tr('الفيديو مش متاح'),
+                            style: const TextStyle(color: Colors.white70)),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _retry,
+                          child: Text(tr('إعادة المحاولة'),
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                      ],
+                    ),
+                  ),
+      ),
+    );
+  }
+}
+
+/// A thin progress bar a finger can scrub, drawn the same on every platform.
+class SeekBar extends StatelessWidget {
+  const SeekBar({
+    super.key,
+    required this.position,
+    required this.duration,
+    required this.onSeek,
+  });
+
+  final Duration position;
+  final Duration duration;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = duration.inMilliseconds;
+    final done = total <= 0
+        ? 0.0
+        : (position.inMilliseconds / total).clamp(0.0, 1.0).toDouble();
+    return LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) {
+          if (total <= 0) return;
+          final f = (d.localPosition.dx / box.maxWidth).clamp(0.0, 1.0);
+          onSeek(Duration(milliseconds: (total * f).round()));
+        },
+        onHorizontalDragUpdate: (d) {
+          if (total <= 0) return;
+          final f = (d.localPosition.dx / box.maxWidth).clamp(0.0, 1.0);
+          onSeek(Duration(milliseconds: (total * f).round()));
+        },
+        child: Container(
+          height: 14,
+          alignment: Alignment.center,
+          color: Colors.transparent,
+          child: Stack(
+            children: [
+              Container(height: 3, color: Colors.white12),
+              FractionallySizedBox(
+                widthFactor: done,
+                child: Container(height: 3, color: Theme2.primary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen player: covers the whole page, follows the phone's rotation,
+/// keeps playing from the same second, and has its own close button.
+class VideoFullscreenView extends StatefulWidget {
+  const VideoFullscreenView({
+    super.key,
+    required this.player,
+    required this.controller,
+  });
+  final Player player;
+  final VideoController controller;
+
+  @override
+  State<VideoFullscreenView> createState() => _VideoFullscreenViewState();
+}
+
+class _VideoFullscreenViewState extends State<VideoFullscreenView> {
+  bool _playing = false;
+  Duration _pos = Duration.zero;
+  Duration _dur = Duration.zero;
+  final List<StreamSubscription<dynamic>> _subs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    _playing = widget.player.state.playing;
+    _pos = widget.player.state.position;
+    _dur = widget.player.state.duration;
+    _subs.add(widget.player.stream.playing.listen((v) {
+      if (mounted) setState(() => _playing = v);
+    }));
+    _subs.add(widget.player.stream.position.listen((v) {
+      if (mounted) setState(() => _pos = v);
+    }));
+    _subs.add(widget.player.stream.duration.listen((v) {
+      if (mounted) setState(() => _dur = v);
+    }));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+    super.dispose();
+  }
+
+  double get _aspect {
+    final w = widget.player.state.width;
+    final h = widget.player.state.height;
+    if (w == null || h == null || w <= 0 || h <= 0) return 16 / 9;
+    return w / h;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: _aspect,
+                  child: Video(
+                    controller: widget.controller,
+                    controls: NoVideoControls,
+                    fill: Colors.black,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: tr('إغلاق'),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+            ),
+            Center(
+              child: GestureDetector(
+                onTap: () => widget.player.playOrPause(),
+                child: AnimatedOpacity(
+                  opacity: _playing ? 0 : 1,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(Icons.play_circle_fill,
+                      size: 72, color: Colors.white70),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: _playing ? tr('إيقاف') : tr('تشغيل'),
+                    icon: Icon(_playing ? Icons.pause : Icons.play_arrow,
+                        color: Colors.white),
+                    onPressed: () => widget.player.playOrPause(),
+                  ),
+                  Expanded(
+                    child: SeekBar(
+                      position: _pos,
+                      duration: _dur,
+                      onSeek: (at) => widget.player.seek(at),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SignedFileRow extends StatefulWidget {
+  const SignedFileRow({super.key, required this.path, required this.title});
+  final String path;
+  final String title;
+
+  @override
+  State<SignedFileRow> createState() => _SignedFileRowState();
+}
+
+class _SignedFileRowState extends State<SignedFileRow> {
+  bool _busy = false;
+
+  Future<void> _open() async {
+    setState(() => _busy = true);
+    try {
+      final signed = await Api.mediaUrl(widget.path);
+      if (signed.isEmpty) throw ApiException(tr('تعذر تجهيز الملف'));
+      final bytes = await Api.download(signed);
+      if (!mounted) return;
+      await openPdfInApp(context, Uint8List.fromList(bytes));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('تعذر فتح الملف'))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CardBox(
+      onTap: _busy ? null : _open,
+      child: Row(
+        children: [
+          Icon(Icons.picture_as_pdf, color: Theme2.primary, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(widget.title,
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
+          _busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(Icons.visibility_outlined, size: 18, color: Theme2.muted),
+        ],
+      ),
+    );
+  }
+}

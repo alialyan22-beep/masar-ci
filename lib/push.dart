@@ -1,0 +1,229 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'ui.dart';
+import 'screens/certificates.dart';
+import 'screens/live.dart';
+import 'screens/notifications.dart';
+import 'screens/orders.dart';
+import 'screens/tools.dart';
+import 'widgets/shell.dart';
+import 'i18n.dart';
+
+/// Push notifications through Firebase Cloud Messaging.
+///
+/// The platform sends an FCM message to the device token this class registers
+/// for the signed-in student; the app shows it in the phone's notification
+/// tray when it is closed, and as a small banner when it is open. Tapping it
+/// opens the screen the notification points at.
+/// Runs when a message arrives while the app is closed. The system draws the
+/// notification itself; this handler only keeps the app's side ready.
+@pragma('vm:entry-point')
+Future<void> pushBackgroundHandler(RemoteMessage message) async {}
+
+class Push {
+  Push._();
+
+  /// Shown above every screen, so a foreground message can be announced.
+  static final GlobalKey<ScaffoldMessengerState> messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
+  static bool _ready = false;
+  static String? _token;
+
+  /// The one topic every student is subscribed to, so the platform can send an
+  /// announcement to all of them without knowing their tokens.
+  static const String generalTopic = 'masar_all';
+
+  static const String _askedKey = 'masar.push.asked';
+  static const String _topicKey = 'masar.push.topic';
+
+  /// Called as soon as the app is up. Never throws: a missing Firebase config
+  /// or a refused permission must not break the app.
+  static Future<void> init() async {
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
+      final messaging = FirebaseMessaging.instance;
+
+      await _askOnce(messaging);
+      await _subscribeOnce(messaging);
+
+      if (Platform.isAndroid) {
+        await FirebaseMessaging.instance
+            .setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      }
+
+      _token = await messaging.getToken();
+      await _register(_token);
+
+      messaging.onTokenRefresh.listen(_register);
+
+      // App open: show the message as a banner and refresh the bell list.
+      FirebaseMessaging.onMessage.listen(_onForeground);
+
+      // App opened by tapping a notification.
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data));
+      final initial = await messaging.getInitialMessage();
+      if (initial != null) {
+        // Let the first frame draw before navigating.
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        _open(initial.data);
+      }
+
+      _ready = true;
+    } catch (_) {
+      // No Firebase config on this build, or the device refused: the app keeps
+      // working without push.
+    }
+  }
+
+  static bool get ready => _ready;
+
+  static String? get token => _token;
+
+  /// One short explanation, then the system prompt, on the first launch only.
+  /// A refusal is remembered and never asked again; the student can still turn
+  /// notifications on from the phone's settings.
+  static Future<void> _askOnce(FirebaseMessaging messaging) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_askedKey) == true) {
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final ctx = appNavKey.currentContext;
+    if (ctx != null && ctx.mounted) {
+      await showDialog<void>(
+        context: ctx,
+        barrierDismissible: true,
+        builder: (c) => AlertDialog(
+          title: Text(tr('فعّل الإشعارات')),
+          content: Text(
+              tr('عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان أو رسالة من المدرس. '
+              'تقدر تقفلها في أي وقت من إعدادات الموبايل.'),
+              style: TextStyle(height: 1.7)),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(c).pop(),
+                child: Text(tr('مش دلوقتي'))),
+            TextButton(
+                onPressed: () => Navigator.of(c).pop(),
+                child: Text(tr('تمام'))),
+          ],
+        ),
+      );
+    }
+    await messaging.requestPermission(alert: true, badge: true, sound: true);
+    await prefs.setBool(_askedKey, true);
+  }
+
+  /// Subscribes to the general topic once per install.
+  static Future<void> _subscribeOnce(FirebaseMessaging messaging) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_topicKey) == true) return;
+    try {
+      await messaging.subscribeToTopic(generalTopic);
+      await prefs.setBool(_topicKey, true);
+    } catch (_) {}
+  }
+
+  /// Sends the device token again after a login, so the account and the device
+  /// are linked even when the app started before the student signed in.
+  static Future<void> registerToken() async {
+    if (!_ready) return;
+    final t = await FirebaseMessaging.instance.getToken();
+    _token = t;
+    await _register(t);
+  }
+
+  static Future<void> _register(String? token) async {
+    final t = (token ?? '').trim();
+    if (t.isEmpty) return;
+    try {
+      // The platform names the route; until it does, the documented default.
+      final path = '${Api.settings['pushTokenPath'] ?? ''}'.trim();
+      await Api.post(path.isEmpty ? '/api/me/push-token' : path, {
+        'token': t,
+        'fcmToken': t,
+        'platform': Platform.isIOS ? 'ios' : 'android',
+        'deviceId': Api.deviceId,
+      });
+    } catch (_) {
+      // The platform side of the token endpoint is not live yet; the token is
+      // kept in memory and re-sent on the next launch.
+    }
+  }
+
+  static void _onForeground(RemoteMessage m) {
+    final title = m.notification?.title ?? '';
+    final body = m.notification?.body ?? '';
+    if (title.isEmpty && body.isEmpty) return;
+    final messenger = messengerKey.currentState;
+    if (messenger == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        backgroundColor: Theme2.navy,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (title.isNotEmpty)
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w800)),
+            if (body.isNotEmpty)
+              Text(body, style: const TextStyle(fontSize: 12.5)),
+          ],
+        ),
+        action: SnackBarAction(
+          label: tr('فتح'),
+          textColor: Colors.white,
+          onPressed: () => _open(m.data),
+        ),
+      ),
+    );
+  }
+
+  /// Where a notification takes the student. The platform sends `link`
+  /// (/user/certificates, /user/courses, …).
+  static void _open(Map<String, dynamic> data) {
+    openLink('${data['link'] ?? ''}');
+  }
+
+  /// The same routing for a notification opened from the bell list, so a push
+  /// and the list item always land on the same screen.
+  static void openLink(String raw) {
+    final link = raw.toLowerCase();
+    final nav = appNavKey.currentState;
+    if (nav == null) return;
+    Widget page = const NotificationsView();
+    if (link.contains('certificate')) {
+      page = const CertificatesView();
+    } else if (link.contains('live')) {
+      page = const LiveListView();
+    } else if (link.contains('tool')) {
+      page = const ToolsView();
+    } else if (link.contains('order') || link.contains('store')) {
+      page = const OrdersView();
+    } else if (link.contains('course')) {
+      goBottomTab(1);
+      return;
+    } else if (link.contains('exam')) {
+      goBottomTab(2);
+      return;
+    }
+    nav.push(MaterialPageRoute(builder: (_) => page));
+  }
+}

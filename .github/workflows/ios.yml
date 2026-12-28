@@ -1,5 +1,10 @@
 # iOS only: an unsigned .ipa built from the current source, so the app can be
 # tried on a Mac-side simulator or re-signed later. No Apple account involved.
+#
+# GitHub's Apple-silicon macOS pool has been starved since Nov 2026 (jobs sit
+# queued and are cancelled after ~15 min with runner_id 0), so this builds on
+# the Intel macOS images, which draw from a separate pool and are still free
+# for public repositories.
 name: ios-ipa
 
 on:
@@ -7,8 +12,12 @@ on:
 
 jobs:
   ios:
-    name: iOS (unsigned ipa)
-    runs-on: macos-latest
+    name: iOS unsigned ipa
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -21,9 +30,10 @@ jobs:
         run: |
           mkdir -p build/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
-          cd build/ipa && zip -qry masar-unsigned.ipa Payload
+          cd build/ipa
+          zip -qry masar-unsigned.ipa Payload
           ls -l masar-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-ipa
+          name: ios-ipa-${{ matrix.os }}
           path: build/ipa/masar-unsigned.ipa

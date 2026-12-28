@@ -65,7 +65,7 @@ class _ExamsViewState extends State<ExamsView> {
         color: Theme2.primary,
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
             PageHeader(
               glyph: Icons.assignment_outlined,
@@ -628,7 +628,7 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
     return ShellScaffold(
       title: widget.title ?? tr('امتحان'),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           if (_loading)
             const LoadingBox()
@@ -1053,7 +1053,7 @@ class _EssayExamViewState extends State<EssayExamView> {
     return ShellScaffold(
       title: widget.title ?? tr('امتحان مقالي'),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           if (_loading)
             const LoadingBox()

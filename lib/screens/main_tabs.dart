@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../platform.dart';
+import '../ui.dart';
 import '../widgets/shell.dart';
 import '../widgets/contact_fab.dart';
 import '../widgets/top_bar.dart';
@@ -50,6 +52,20 @@ class _MainTabsState extends State<MainTabs> {
     super.initState();
     _index = appBottomTab.value;
     appBottomTab.addListener(_sync);
+    _loadExamBadge();
+  }
+
+  /// The «امتحاناتي» tab carries the number of exams still to sit: the ones
+  /// the platform returns without a result yet.
+  Future<void> _loadExamBadge() async {
+    try {
+      final r = await Api.get('/api/student/exams');
+      final list = listOf(r['exams']).map(mapOf).toList();
+      examBadge.value = list.where((e) => e['result'] == null).length;
+    } catch (_) {
+      // No badge rather than a wrong one.
+      examBadge.value = 0;
+    }
   }
 
   @override
@@ -103,7 +119,7 @@ class _MainTabsState extends State<MainTabs> {
                     // content (the exam buttons, the last course row).
                     if (_index == 0)
                       const Positioned(
-                          right: 16, bottom: 12, child: ContactFab()),
+                          right: 16, bottom: 20, child: ContactFab()),
                   ],
                 ),
               ),

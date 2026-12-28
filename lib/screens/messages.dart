@@ -133,7 +133,7 @@ class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver
     return ShellScaffold(
       title: tr('محادثاتي مع المعلمين'),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           PageHeader(
             icon: '\u{1F4AC}',
@@ -321,7 +321,7 @@ class _NewChatViewState extends State<NewChatView> {
                   onAction: _load,
                 )
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
                   children: [
                     PageHeader(
                       icon: '\u{1F4AC}',

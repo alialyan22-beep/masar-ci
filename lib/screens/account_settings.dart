@@ -86,7 +86,7 @@ class _AccountSettingsViewState extends State<AccountSettingsView> {
                 _field(tr('اسم العائلة'), _last),
                 _readonly(tr('رقم الموبايل'), strOf(u['phone'])),
                 if (strOf(u['email']).isNotEmpty)
-                  _readonly(tr('الإيميل'), strOf(u['email'])),
+                  _readonly(tr('الإيميل'), strOf(u['email']), ltr: true),
                 if (strOf(u['code']).isNotEmpty)
                   _readonly(tr('كود الطالب'), strOf(u['code'])),
                 if (_error != null)
@@ -178,7 +178,7 @@ class _AccountSettingsViewState extends State<AccountSettingsView> {
     );
   }
 
-  Widget _readonly(String label, String value) {
+  Widget _readonly(String label, String value, {bool ltr = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -187,7 +187,7 @@ class _AccountSettingsViewState extends State<AccountSettingsView> {
               style: TextStyle(fontSize: 13, color: Theme2.muted)),
           const Spacer(),
           Text(value,
-              textDirection: TextDirection.ltr,
+              textDirection: ltr ? TextDirection.ltr : null,
               style: const TextStyle(fontSize: 13)),
         ],
       ),

@@ -22,6 +22,8 @@ class AccountView extends StatefulWidget {
 }
 
 class _AccountViewState extends State<AccountView> {
+  final ScrollController _scrollCtl = ScrollController();
+  final GlobalKey _personalKey = GlobalKey();
   final _first = TextEditingController();
   final _last = TextEditingController();
   final _phone = TextEditingController();
@@ -49,6 +51,7 @@ class _AccountViewState extends State<AccountView> {
 
   @override
   void dispose() {
+    _scrollCtl.dispose();
     _first.dispose();
     _last.dispose();
     _phone.dispose();
@@ -122,15 +125,46 @@ class _AccountViewState extends State<AccountView> {
     final phone = strOf((Session.i.user ?? {})['phone']);
     return Scaffold(
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        controller: _scrollCtl,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           PageHeader(
             glyph: Icons.person_outline,
             title: tr('حسابي'),
             subtitle: '$name · $phone',
           ),
+          const SizedBox(height: 10),
+          // Ali (28 Dec): one obvious way into the form instead of a second
+          // settings screen. It scrolls to the same fields the platform edits.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(
+              height: 40,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final ctx = _personalKey.currentContext;
+                  if (ctx != null) {
+                    Scrollable.ensureVisible(ctx,
+                        duration: const Duration(milliseconds: 320),
+                        alignment: 0.02);
+                  }
+                },
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: Text(tr('تعديل البيانات'),
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme2.primary,
+                  side: BorderSide(color: Theme2.primary),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 14),
           CardBox(
+            key: _personalKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -145,7 +179,8 @@ class _AccountViewState extends State<AccountView> {
                 _field(tr('الهاتف'), _phone, keyboard: TextInputType.phone),
                 _field(tr('البريد الإلكتروني'), _email,
                     keyboard: TextInputType.emailAddress,
-                    hint: 'example@mail.com'),
+                    hint: 'example@mail.com',
+                    ltr: true),
                 _field(tr('رقم ولي الأمر'), _parentPhone,
                     keyboard: TextInputType.phone, hint: '01xxxxxxxxx'),
                 const SizedBox(height: 6),
@@ -442,7 +477,7 @@ class _AccountViewState extends State<AccountView> {
   }
 
   Widget _field(String label, TextEditingController c,
-      {TextInputType? keyboard, String? hint}) {
+      {TextInputType? keyboard, String? hint, bool ltr = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -458,6 +493,7 @@ class _AccountViewState extends State<AccountView> {
             enableInteractiveSelection: false,
             controller: c,
             keyboardType: keyboard,
+            textDirection: ltr ? TextDirection.ltr : null,
             textAlign: TextAlign.right,
             style: TextStyle(
                 fontSize: 14.5,

@@ -358,7 +358,7 @@ class _HomeViewState extends State<HomeView> {
         onRefresh: _load,
         child: ListView(
           controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
             if (_bannerShown) ...[
               BannerCarousel(

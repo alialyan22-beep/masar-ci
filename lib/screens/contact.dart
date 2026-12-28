@@ -112,7 +112,8 @@ class _ContactViewState extends State<ContactView> {
                 _field(tr('الاسم'), _name),
                 _field(tr('رقم الموبايل'), _phone,
                     keyboard: TextInputType.phone),
-                _field(tr('الإيميل'), _email, keyboard: TextInputType.emailAddress),
+                _field(tr('الإيميل'), _email,
+                    keyboard: TextInputType.emailAddress, ltr: true),
                 const SizedBox(height: 4),
                 Text(tr('رسالتك'),
                     style: TextStyle(
@@ -185,7 +186,7 @@ class _ContactViewState extends State<ContactView> {
   }
 
   Widget _field(String label, TextEditingController c,
-      {TextInputType? keyboard}) {
+      {TextInputType? keyboard, bool ltr = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -199,6 +200,7 @@ class _ContactViewState extends State<ContactView> {
             enableInteractiveSelection: false,
             controller: c,
             keyboardType: keyboard,
+            textDirection: ltr ? TextDirection.ltr : null,
             textAlign: TextAlign.right,
             style: const TextStyle(fontSize: 14),
             decoration: InputDecoration(

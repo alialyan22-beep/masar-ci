@@ -12,6 +12,9 @@ import 'library.dart';
 import 'live.dart';
 import 'contact.dart';
 import 'orders.dart';
+import 'search.dart';
+import 'calendar.dart';
+import 'leaderboard.dart';
 import '../i18n.dart';
 
 /// «القائمة الجانبية» — the same rows, in the same order, as the student menu
@@ -47,11 +50,19 @@ class MenuView extends StatelessWidget {
               goBottomTab(0);
             }
           }),
+          _row(context, Icons.search, tr('بحث'), () {
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SearchView()));
+          }),
           // الجلسات المباشرة وتواصل معنا were the second row of the old top
           // bar; the bar is one row now, so they live here.
           _row(context, Icons.videocam_outlined, tr('الجلسات المباشرة'), () {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const LiveListView(allPlatform: true)));
+          }),
+          _row(context, Icons.calendar_month, tr('التقويم'), () {
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const CalendarView()));
           }),
           _row(context, Icons.support_agent, tr('تواصل معنا'), () {
             Navigator.of(context)
@@ -76,6 +87,10 @@ class MenuView extends StatelessWidget {
           _row(context, Icons.assignment, tr('امتحاناتي'), () {
             Navigator.of(context).pop();
             goBottomTab(2);
+          }),
+          _row(context, Icons.leaderboard, tr('لوحة المتصدرين'), () {
+            Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LeaderboardView()));
           }),
           _row(context, Icons.forum, tr('محادثات المعلمين'), () {
             Navigator.of(context).pop();

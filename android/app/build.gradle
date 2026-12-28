@@ -60,9 +60,4 @@ flutter {
     source = "../.."
 }
 
-// Firebase push needs google-services.json. A build without it (the public CI
-// snapshot, where the file is kept out) still builds and runs; push simply
-// stays off, and the app already handles that.
-if (file('google-services.json').exists()) {
-    apply plugin: 'com.google.gms.google-services'
-}
+apply plugin: 'com.google.gms.google-services'

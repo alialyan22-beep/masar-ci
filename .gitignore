@@ -14,6 +14,6 @@ macos/Pods/
 *.iml
 .DS_Store
 
-# never in the public build snapshot
-android/app/google-services.json
+# Never published: local tests and the Firebase client config
 test/
+android/app/google-services.json

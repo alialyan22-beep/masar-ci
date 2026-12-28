@@ -223,12 +223,12 @@ class _CoursesViewState extends State<CoursesView> {
         onRefresh: _load,
         child: _loading
             ? ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
                 children: const [LoadingBox()],
               )
             : _error != null
                 ? ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
                     children: [
                       MessageView(
                         title: tr('مش قادر أحمّل الكورسات'),
@@ -344,7 +344,7 @@ class _CoursesViewState extends State<CoursesView> {
     final courses = _inSelected;
     if (courses.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           MessageView(
             icon: '📚',
@@ -361,7 +361,7 @@ class _CoursesViewState extends State<CoursesView> {
     }
     final trackName = _name(_selected ?? '', _categories) ?? '';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 140),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 190),
       children: [
         if (trackName.isNotEmpty)
           Padding(
@@ -534,7 +534,7 @@ class CourseDetailView extends StatelessWidget {
     return ShellScaffold(
       title: title,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           Loader(
             errorTitle: tr('مش قادر أفتح الكورس'),
@@ -675,7 +675,7 @@ class LessonView extends StatelessWidget {
     return ShellScaffold(
       title: title ?? tr('الدرس'),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           Loader(
             errorTitle: tr('مش قادر أفتح الدرس'),

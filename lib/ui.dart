@@ -516,3 +516,26 @@ class Fmt {
     return v.toStringAsFixed(1);
   }
 }
+
+
+/// A value that reads left to right — an email, a link, a code — sitting inside
+/// an Arabic line. Wrapping it keeps the characters in their own order instead
+/// of letting the right-to-left paragraph flip them.
+class LtrText extends StatelessWidget {
+  const LtrText(this.text, {super.key, this.style, this.maxLines});
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Text(
+          text,
+          style: style,
+          maxLines: maxLines,
+          overflow: maxLines == null ? null : TextOverflow.ellipsis,
+          textAlign: TextAlign.right,
+        ),
+      );
+}

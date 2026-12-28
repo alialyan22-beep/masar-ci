@@ -69,6 +69,10 @@ class ShellHost extends InheritedWidget {
 /// instead of the faded grey it used to be.
 final ValueNotifier<int> navStyle = ValueNotifier<int>(1);
 
+/// How many exams the student still has to sit; drives the badge on the
+/// «امتحاناتي» tab. Zero hides the badge.
+final ValueNotifier<int> examBadge = ValueNotifier<int>(0);
+
 /// The five bottom tabs, identical everywhere.
 class AppBottomBar extends StatelessWidget {
   const AppBottomBar({super.key, this.onTap});
@@ -213,8 +217,49 @@ class AppBottomBar extends StatelessWidget {
         );
     }
 
-    return InkWell(
-      onTap: () => (onTap ?? goBottomTab)(i),
+    Widget tap(Widget child) => InkWell(
+          onTap: () => (onTap ?? goBottomTab)(i),
+          child: child,
+        );
+
+    if (i != 2) return tap(body);
+    // «امتحاناتي» carries the count of exams still to sit, like the platform's
+    // own reminder. Nothing is drawn when the count is zero.
+    return ValueListenableBuilder<int>(
+      valueListenable: examBadge,
+      builder: (context, due, child) => tap(
+        due <= 0
+            ? child!
+            : Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  child!,
+                  Positioned(
+                    top: 6,
+                    right: 18,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      constraints:
+                          const BoxConstraints(minWidth: 16, minHeight: 16),
+                      decoration: BoxDecoration(
+                        color: Theme2.primary,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(
+                        '$due',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 10,
+                            height: 1.3,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
       child: body,
     );
   }

@@ -28,7 +28,7 @@ jobs:
             -storepass ci-ci-ci -keypass ci-ci-ci -alias ci \
             -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Masar CI"
           printf 'storeFile=ali-release.jks\nstorePassword=ci-ci-ci\nkeyPassword=ci-ci-ci\nkeyAlias=ci\n' > android/key.properties
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --split-per-abi --build-number=53
       - uses: actions/upload-artifact@v4
         with:
           name: apk-arm64

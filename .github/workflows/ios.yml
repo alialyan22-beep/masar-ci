@@ -1,0 +1,29 @@
+# iOS only: an unsigned .ipa built from the current source, so the app can be
+# tried on a Mac-side simulator or re-signed later. No Apple account involved.
+name: ios-ipa
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    name: iOS (unsigned ipa)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - name: Build without code signing
+        run: flutter build ios --release --no-codesign
+      - name: Wrap the app into an ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry masar-unsigned.ipa Payload
+          ls -l masar-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: build/ipa/masar-unsigned.ipa

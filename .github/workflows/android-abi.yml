@@ -20,12 +20,11 @@ jobs:
       - run: flutter pub get
       - name: Throwaway signing key for CI
         run: |
-          keytool -genkeypair -v -keystore ci.jks -storepass cipass123 -keypass cipass123 \
-            -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Masar CI, OU=CI, O=Masar, L=Cairo, C=EG"
+          keytool -genkeypair -v -keystore android/app/ali-release.jks \
+            -storepass ci-ci-ci -keypass ci-ci-ci -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Masar CI"
+          printf 'storeFile=ali-release.jks\nstorePassword=ci-ci-ci\nkeyPassword=ci-ci-ci\nkeyAlias=ci\n' > android/key.properties
       - run: flutter build apk --release --split-per-abi
-        env:
-          MASAR_CI_STORE: ci.jks
       - uses: actions/upload-artifact@v4
         with:
           name: apk-arm64

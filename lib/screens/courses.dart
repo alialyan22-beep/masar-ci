@@ -36,6 +36,7 @@ class _CoursesViewState extends State<CoursesView> {
   /// fields (cover, teacher, subject) the student payload does not carry.
   List<Map<String, dynamic>> _allCourses = [];
   List<dynamic> _years = [];
+  List<dynamic> _cats = [];
 
   /// id → {pct, done, total} from /api/student/home, so «كورساتي» and the
   /// dashboard never disagree about a course's progress.
@@ -67,9 +68,11 @@ class _CoursesViewState extends State<CoursesView> {
         }
       } catch (_) {}
       List<dynamic> years = [];
+      List<dynamic> cats = [];
       try {
         final l = await Api.publicGet('/api/public/lookups');
         years = listOf(l['years']);
+        cats = listOf(l['categories']);
       } catch (_) {}
       List<Map<String, dynamic>> all = [];
       try {
@@ -85,6 +88,7 @@ class _CoursesViewState extends State<CoursesView> {
         _progress = progress;
         _allCourses = all;
         _years = years;
+        _cats = cats;
         _loading = false;
       });
     } catch (e) {
@@ -227,16 +231,15 @@ class _CoursesViewState extends State<CoursesView> {
     ];
   }
 
-  /// The light row from Ali's reference: the book in a soft rose square, the
-  /// course name and its grade and subject, the badge, the percentage and a
-  /// thin progress bar. Same data as before, only lighter to look at.
+  /// Ali's card (28 Dec): the course's own picture on top — the same one the
+  /// home page shows — then the name, the badge, the bordered chips (grade and
+  /// category) and the progress bar. The small book icon is gone.
   Widget _courseCard(Map<String, dynamic> c) {
     final enrolled = _isEnrolled(strOf(c['id']));
     final prog = _progress[strOf(c['id'])];
     final pct = numOf(prog?['pct']) ?? numOf(c['pct']);
     final grade = _name(strOf(c['yearId']), _years) ?? '';
-    final subject = strOf(c['subject']).trim();
-    final line = [grade, subject].where((e) => e.isNotEmpty).join(' · ');
+    final cat = _name(strOf(c['categoryId']), _cats) ?? '';
     final free = numOf(c['price']) == 0 && strOf(c['price']).isNotEmpty;
     final badge = enrolled
         ? tr('مشترك')
@@ -258,7 +261,7 @@ class _CoursesViewState extends State<CoursesView> {
       ),
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Theme2.card,
           borderRadius: BorderRadius.circular(16),
@@ -269,93 +272,98 @@ class _CoursesViewState extends State<CoursesView> {
                 offset: const Offset(0, 3)),
           ],
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The platform's own picture for the course, when it has one.
-            if (strOf(c['image']).isNotEmpty)
-              RemoteImage(strOf(c['image']),
-                  height: 44, width: 66, corner: 10)
-            else
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Theme2.softBrand,
-                  borderRadius: BorderRadius.circular(12),
+            // The course picture, cropped a little from the bottom so two
+            // cards fit on one screen (Ali, 28 Dec: الكارت كبير). The picture
+            // already carries the course name, so it is not written again.
+            MasarCourseCard(
+              course: c,
+              yearName: grade,
+              cacheWidth: 720,
+              ratio: 2.0,
+              pictureAlign: Alignment.topCenter,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(badge,
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: badgeColor)),
                 ),
-                child: Icon(Icons.menu_book, size: 22, color: Theme2.primary),
-              ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(strOf(c['title']),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: Theme2.text)),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: badgeBg,
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        child: Text(badge,
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: badgeColor)),
-                      ),
-                    ],
+                if (grade.isNotEmpty) _chip(grade, Theme2.navy),
+                if (cat.isNotEmpty) _chip(cat, _categoryColor(cat)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text('${pct == null ? 0 : pct.round()}%',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.primary)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: pct == null ? 0 : (pct / 100).clamp(0.0, 1.0),
+                      minHeight: 4,
+                      backgroundColor: Theme2.border,
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(Theme2.primary),
+                    ),
                   ),
-                  if (line.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(line,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: Theme2.muted)),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text('${pct == null ? 0 : pct.round()}%',
-                          style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Theme2.primary)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value:
-                                pct == null ? 0 : (pct / 100).clamp(0.0, 1.0),
-                            minHeight: 4,
-                            backgroundColor: Theme2.border,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Theme2.primary),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// The bordered chip from the exam-card proposal (version A).
+  Widget _chip(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.07),
+          border: Border.all(color: color.withOpacity(0.35)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+      );
+
+  /// The platform gives each category a colour on the site; the API only gives
+  /// the order, so the palette follows it.
+  Color _categoryColor(String name) {
+    const palette = [
+      Color(0xFF0E7490), // النيل
+      Color(0xFF1E1B4B),
+      Color(0xFFB45309),
+      Color(0xFFBE123C),
+      Color(0xFF0F766E),
+      Color(0xFF6D28D9),
+      Color(0xFF334155),
+    ];
+    final i = _cats.indexWhere((e) => strOf(mapOf(e)['name']) == name);
+    return palette[(i < 0 ? 0 : i) % palette.length];
   }
 }
 
@@ -374,7 +382,29 @@ class CourseDetailView extends StatelessWidget {
         children: [
           Loader(
             errorTitle: tr('مش قادر أفتح الكورس'),
-            load: () => Api.get('/api/student/course/$courseId'),
+            load: () async {
+              final d = await Api.get('/api/student/course/$courseId');
+              // The detail endpoint still hands back the old generated card
+              // (/img/card-new-…webp); the course lists carry the new picture
+              // (/uploads/…png) for the same id. Prefer the new one.
+              String fresh = '';
+              try {
+                final pub = await Api.publicGet('/api/public/courses');
+                for (final x in listOf(pub['courses'])) {
+                  final m = mapOf(x);
+                  if (strOf(m['id']) == courseId) {
+                    fresh = strOf(m['image']);
+                    break;
+                  }
+                }
+              } catch (_) {}
+              if (fresh.isNotEmpty) {
+                final course = Map<String, dynamic>.from(mapOf(d['course']));
+                course['image'] = fresh;
+                return {...d, 'course': course};
+              }
+              return d;
+            },
             builder: (context, d) {
               final c = mapOf(d['course']);
               final sections = listOf(d['sections']);

@@ -232,42 +232,48 @@ class AppBottomBar extends StatelessWidget {
 
     if (i != 2) return tap(body);
     // «امتحاناتي» carries the count of exams still to sit, like the platform's
-    // own reminder. Nothing is drawn when the count is zero.
+    // own reminder. Nothing is drawn when the count is zero. The badge hangs
+    // on the icon itself, not on the tab's edge, so the five tabs keep exactly
+    // the same space between them (Ali, 28 Dec).
     return ValueListenableBuilder<int>(
       valueListenable: examBadge,
-      builder: (context, due, child) => tap(
-        due <= 0
-            ? child!
-            : Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  child!,
-                  Positioned(
-                    top: 6,
-                    right: 18,
-                    child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      constraints:
-                          const BoxConstraints(minWidth: 16, minHeight: 16),
-                      decoration: BoxDecoration(
-                        color: Theme2.primary,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Text(
-                        '$due',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 10,
-                            height: 1.3,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white),
-                      ),
+      builder: (context, due, child) {
+        if (due <= 0) return tap(child!);
+        return tap(
+          Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              child!,
+              Positioned(
+                top: 2,
+                child: FractionalTranslation(
+                  translation: const Offset(0.95, -0.15),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    constraints:
+                        const BoxConstraints(minWidth: 16, minHeight: 16),
+                    decoration: BoxDecoration(
+                      color: Theme2.primary,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text(
+                      '$due',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 10,
+                          height: 1.3,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white),
                     ),
                   ),
-                ],
+                ),
               ),
-      ),
+            ],
+          ),
+        );
+      },
       child: body,
     );
   }

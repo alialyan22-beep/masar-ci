@@ -12,9 +12,26 @@ import '../i18n.dart';
 /// Everything is sized in "card units": 1 unit = 1% of the card width, which is
 /// what the platform's CSS calls 1cqw.
 class MasarCourseCard extends StatelessWidget {
-  const MasarCourseCard({super.key, required this.course, this.yearName = ''});
+  const MasarCourseCard(
+      {super.key,
+      required this.course,
+      this.yearName = '',
+      this.cacheWidth,
+      this.ratio = 3 / 2,
+      this.pictureAlign = Alignment.center});
+
+  /// The picture's width/height. «كورساتي» uses a flatter one so two cards fit
+  /// on a screen (Ali, 28 Dec).
+  final double ratio;
+
+  /// Where the picture sits when that ratio crops it.
+  final Alignment pictureAlign;
 
   final Map<String, dynamic> course;
+
+  /// Decode width for the course picture: a small list thumbnail does not need
+  /// the full-size file in memory.
+  final int? cacheWidth;
 
   /// Used for the pill when the course has no cardBadge, like the platform's
   /// `c.cardBadge || ctx.year`.
@@ -82,11 +99,14 @@ class MasarCourseCard extends StatelessWidget {
     // drawn card below is only for a course that has no picture at all.
     if (strOf(course['image']).isNotEmpty) {
       return AspectRatio(
-        aspectRatio: 3 / 2,
+        aspectRatio: ratio,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: RemoteImage(strOf(course['image']),
-              height: double.infinity, fit: BoxFit.cover),
+              height: double.infinity,
+              fit: BoxFit.cover,
+              align: pictureAlign,
+              cacheWidth: cacheWidth),
         ),
       );
     }

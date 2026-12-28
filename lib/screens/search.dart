@@ -121,7 +121,7 @@ class _SearchViewState extends State<SearchView> {
                     children: [
                       SizedBox(
                         width: 117,
-                        child: MasarCourseCard(course: c),
+                        child: MasarCourseCard(course: c, cacheWidth: 360),
                       ),
                       const SizedBox(width: 10),
                       Expanded(

@@ -319,12 +319,21 @@ class RemoteImage extends StatelessWidget {
       this.height = 100,
       this.width,
       this.corner = 12,
-      this.fit = BoxFit.cover});
+      this.fit = BoxFit.cover,
+      this.align = Alignment.center,
+      this.cacheWidth});
   final String path;
   final double height;
   final double? width;
   final double corner;
   final BoxFit fit;
+
+  /// Where the picture sits when `fit` crops it.
+  final Alignment align;
+
+  /// The width the picture is decoded at. A list thumbnail does not need the
+  /// full-size file in memory, so callers pass their own width here.
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -339,6 +348,32 @@ class RemoteImage extends StatelessWidget {
       child: Icon(Icons.image_outlined, color: Theme2.muted),
     );
     if (url.isEmpty) return fallback;
+    // A soft skeleton until the picture arrives, so a slow connection shows a
+    // quiet block instead of an empty hole (Ali, 28 Dec).
+    Widget skeleton(BuildContext context, Widget child, int? frame,
+        bool wasSynchronouslyLoaded) {
+      if (frame != null) return child;
+      return Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: Theme2.cardAlt,
+          borderRadius: BorderRadius.circular(corner),
+        ),
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.6,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                  Theme2.muted.withOpacity(0.35)),
+            ),
+          ),
+        ),
+      );
+    }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(corner),
       child: Image.network(
@@ -346,6 +381,9 @@ class RemoteImage extends StatelessWidget {
         height: height,
         width: width,
         fit: fit,
+        alignment: align,
+        cacheWidth: cacheWidth,
+        frameBuilder: skeleton,
         errorBuilder: (_, __, ___) => fallback,
       ),
     );

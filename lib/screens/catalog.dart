@@ -638,7 +638,7 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
         children: [
-          MasarCourseCard(course: course),
+          MasarCourseCard(course: course, cacheWidth: 720),
           const SizedBox(height: 14),
           Text(strOf(course['title']),
               style:

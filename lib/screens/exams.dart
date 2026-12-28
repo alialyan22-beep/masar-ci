@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../api.dart';
+import '../session.dart';
 import '../widgets/search_box.dart';
 import '../ui.dart';
 import 'courses.dart' show VideoBox;
@@ -25,6 +26,9 @@ class ExamsView extends StatefulWidget {
 
 class _ExamsViewState extends State<ExamsView> {
   List<dynamic> _exams = [];
+
+  /// The student's own category («النيـــل» …), the first chip on every card.
+  String _category = '';
 
   /// «بحث» inside the app: filters the exams by name.
   String _q = '';
@@ -44,9 +48,19 @@ class _ExamsViewState extends State<ExamsView> {
     });
     try {
       final r = await Api.get('/api/student/exams');
+      var category = _category;
+      try {
+        final l = await Api.publicGet('/api/public/lookups');
+        final mine = strOf((Session.i.user ?? const {})['categoryId']);
+        for (final c in listOf(l['categories'])) {
+          final m = mapOf(c);
+          if (strOf(m['id']) == mine) category = strOf(m['name']);
+        }
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _exams = listOf(r['exams']);
+        _category = category;
         _loading = false;
       });
     } catch (e) {
@@ -120,16 +134,20 @@ class _ExamsViewState extends State<ExamsView> {
     }).toList();
   }
 
+  /// Ali's pick (28 Dec): the title, then one row of bordered chips — the
+  /// student's category, the grade, the question count, the kind — then the
+  /// last result with the attempt beside it, then the button.
   Widget _examCard(Map<String, dynamic> exam) {
     final isEssay = strOf(exam['kind']) == 'essay';
     final result = exam['result'] == null ? null : mapOf(exam['result']);
     final essay = exam['essay'] == null ? null : mapOf(exam['essay']);
-    // Same attempt rules as the platform: a fixed number of tries, the ones
-    // used shown as a bar, and no start button once they are gone.
     final maxAttempts = intOf(exam['maxAttempts']) ?? 0;
     final used = intOf(exam['used']) ?? 0;
     final attempts = listOf(exam['attempts']);
     final exhausted = maxAttempts > 0 && used >= maxAttempts;
+    final grade = strOf(exam['category']);
+    final count = intOf(exam['count']) ?? 0;
+    final minutes = intOf(exam['duration']) ?? 0;
     void open() => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => ExamRouteView(
@@ -144,52 +162,58 @@ class _ExamsViewState extends State<ExamsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(strOf(exam['title']),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600)),
-              ),
-              Pill(isEssay ? tr('مقالي') : tr('إلكتروني')),
-            ],
-          ),
-          const SizedBox(height: 6),
+          Text(strOf(exam['title']),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
           Wrap(
-            spacing: 10,
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              if ((intOf(exam['count']) ?? 0) > 0)
-                Text(tr('${intOf(exam['count'])} سؤال'),
-                    style: TextStyle(fontSize: 11, color: Theme2.muted)),
-              if ((intOf(exam['duration']) ?? 0) > 0)
-                Text(tr('${intOf(exam['duration'])} دقيقة'),
-                    style: TextStyle(fontSize: 11, color: Theme2.muted)),
-              if (strOf(exam['category']).isNotEmpty)
-                Text(strOf(exam['category']),
-                    style: TextStyle(fontSize: 11, color: Theme2.muted)),
+              if (_category.isNotEmpty)
+                _chip(_category, const Color(0xFF0E7490)),
+              if (grade.isNotEmpty) _chip(grade, Theme2.navy),
+              if (count > 0) _chip(tr('$count سؤال'), Theme2.muted),
+              if (minutes > 0) _chip(tr('$minutes دقيقة'), Theme2.muted),
+              _chip(isEssay ? tr('مقالي') : tr('إلكتروني'), Theme2.primary),
             ],
           ),
-          if (result != null)
-            Text(tr('آخر نتيجة: ${Fmt.number(numOf(result['score']))} من ${Fmt.number(numOf(result['outOf']))}'),
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Theme2.ok))
-          else if (essay != null && boolOf(essay['submitted']) == true)
-            Text(
-                boolOf(essay['graded']) == true
-                    ? tr('تم التصحيح')
-                    : tr('تم التسليم - مستني التصحيح'),
-                style: TextStyle(fontSize: 12, color: Theme2.muted)),
-          const SizedBox(height: 6),
-          Text(
-              maxAttempts > 0
-                  ? tr(
-                      'المحاولات المتبقية: ${maxAttempts - used < 0 ? 0 : maxAttempts - used} من $maxAttempts')
-                  : tr('محاولات غير محدودة'),
-              style: TextStyle(fontSize: 11, color: Theme2.muted)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (result != null)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.check_circle_outline, size: 15, color: Theme2.ok),
+                  const SizedBox(width: 6),
+                  Text(
+                      tr('آخر نتيجة '
+                          '${Fmt.number(numOf(result['score']))}/'
+                          '${Fmt.number(numOf(result['outOf']))}'),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Theme2.ok)),
+                ])
+              else if (essay != null && boolOf(essay['submitted']) == true)
+                Text(
+                    boolOf(essay['graded']) == true
+                        ? tr('تم التصحيح')
+                        : tr('تم التسليم - مستني التصحيح'),
+                    style: TextStyle(fontSize: 12, color: Theme2.muted)),
+              if (used > 0)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.replay, size: 14, color: Theme2.muted),
+                  const SizedBox(width: 4),
+                  Text(tr('المحاولة $used'),
+                      style: TextStyle(fontSize: 12, color: Theme2.muted)),
+                ]),
+            ],
+          ),
           if (exhausted)
             Padding(
               padding: EdgeInsets.only(top: 4),
@@ -201,7 +225,7 @@ class _ExamsViewState extends State<ExamsView> {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 10),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: PrimaryButton(
@@ -210,7 +234,7 @@ class _ExamsViewState extends State<ExamsView> {
                 ),
               ),
             ),
-          if (attempts.isNotEmpty)
+          if (attempts.length > 1)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Wrap(
@@ -238,6 +262,20 @@ class _ExamsViewState extends State<ExamsView> {
       ),
     );
   }
+
+  /// The bordered chip from the exam-card proposal (version A).
+  Widget _chip(String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.07),
+          border: Border.all(color: color.withOpacity(0.35)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+      );
+
 }
 
 class ExamRouteView extends StatelessWidget {

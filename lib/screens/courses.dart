@@ -11,7 +11,6 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../api.dart';
-import '../widgets/search_box.dart';
 import '../session.dart';
 import '../platform.dart';
 import '../main.dart' show openUrl;
@@ -33,20 +32,14 @@ class CoursesView extends StatefulWidget {
 class _CoursesViewState extends State<CoursesView> {
   List<dynamic> _courses = [];
 
-  /// Every active course on the platform. «كورساتي» shows the ones in the
-  /// student's own stage whether he joined them or not, so he can see them and
-  /// subscribe; the joined ones open the course page.
+  /// Every active course on the platform, used only to fill in the card
+  /// fields (cover, teacher, subject) the student payload does not carry.
   List<Map<String, dynamic>> _allCourses = [];
   List<dynamic> _years = [];
-  List<dynamic> _categories = [];
 
   /// id → {pct, done, total} from /api/student/home, so «كورساتي» and the
   /// dashboard never disagree about a course's progress.
   Map<String, Map<String, dynamic>> _progress = {};
-  String? _selected;
-
-  /// «بحث» inside the app: filters the courses by name, teacher or subject.
-  String _q = '';
   bool _loading = true;
   String? _error;
 
@@ -74,11 +67,9 @@ class _CoursesViewState extends State<CoursesView> {
         }
       } catch (_) {}
       List<dynamic> years = [];
-      List<dynamic> categories = [];
       try {
         final l = await Api.publicGet('/api/public/lookups');
         years = listOf(l['years']);
-        categories = listOf(l['categories']);
       } catch (_) {}
       List<Map<String, dynamic>> all = [];
       try {
@@ -88,29 +79,12 @@ class _CoursesViewState extends State<CoursesView> {
             .where((c) => c['active'] != false)
             .toList();
       } catch (_) {}
-      final ordered = categories.map(mapOf).toList()
-        ..sort((a, b) =>
-            (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0));
-      final withCourses = ordered
-          .where((c) =>
-              courses.any(
-                  (k) => strOf(mapOf(k)['categoryId']) == strOf(c['id'])) ||
-              all.any((k) => strOf(k['categoryId']) == strOf(c['id'])))
-          .toList();
       if (!mounted) return;
       setState(() {
         _courses = courses;
         _progress = progress;
         _allCourses = all;
         _years = years;
-        _categories = ordered;
-        final mine = strOf((Session.i.user ?? {})['categoryId']);
-        _selected ??= (mine.isNotEmpty &&
-                ordered.any((c) => strOf(c['id']) == mine)
-            ? mine
-            : (withCourses.isNotEmpty
-                ? strOf(withCourses.first['id'])
-                : (ordered.isNotEmpty ? strOf(ordered.first['id']) : null)));
         _loading = false;
       });
     } catch (e) {
@@ -131,27 +105,12 @@ class _CoursesViewState extends State<CoursesView> {
     return null;
   }
 
-  /// The student's own grade. When the account has none, the grade most of his
-  /// courses belong to is used, so the list still means something.
-  String get _myYear {
-    final y = strOf((Session.i.user ?? {})['yearId']);
-    if (y.isNotEmpty) return y;
-    final counts = <String, int>{};
-    for (final c in _courses.map(mapOf)) {
-      final id = strOf(c['yearId']);
-      if (id.isNotEmpty) counts[id] = (counts[id] ?? 0) + 1;
-    }
-    if (counts.isEmpty) return '';
-    return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
-  }
-
   bool _isEnrolled(String id) =>
       _courses.any((c) => strOf(mapOf(c)['id']) == id);
 
-  /// «كورساتي» = every course of the student's own stage in the selected
-  /// track (نحو، منهج، ميجا كويز…), joined or not, plus anything he joined
-  /// from another stage. Ali (25 Dec): it used to show the joined ones only,
-  /// so a stage with a single subscription looked like a Mega Quiz page.
+  /// «كورساتي» = the courses the student is actually in, nothing else.
+  /// The platform's whole catalogue with every category lives in «الرئيسية»
+  /// (Ali, 28 Dec).
   List<Map<String, dynamic>> get _inSelected {
     final out = <String, Map<String, dynamic>>{};
     for (final c in _allCourses) {
@@ -183,35 +142,15 @@ class _CoursesViewState extends State<CoursesView> {
       }
       out[id] = merged;
     }
-    final myYear = _myYear;
-    final list = out.values.where((c) {
-      if (strOf(c['categoryId']) != _selected) return false;
-      // Anything he is joined in stays, whatever grade it belongs to.
-      if (_isEnrolled(strOf(c['id']))) return true;
-      // No grade on the account: never fall back to the whole catalogue.
-      if (myYear.isEmpty) return false;
-      return strOf(c['yearId']) == myYear;
-    }).toList();
-    final q = _q.trim().toLowerCase();
-    if (q.isNotEmpty) {
-      list.retainWhere((c) {
-        final hay = [
-          strOf(c['title']),
-          strOf(c['cardTitle']),
-          strOf(c['cardTeacher']),
-          strOf(c['cardSubject']),
-          strOf(c['teacherName']),
-        ].join(' ').toLowerCase();
-        return hay.contains(q);
-      });
+    final list = <Map<String, dynamic>>[];
+    for (final c in _courses.map(mapOf)) {
+      final id = strOf(c['id']);
+      final merged = out[id];
+      if (merged != null) list.add(merged);
     }
-    // Joined courses first, then the platform's own order.
-    list.sort((a, b) {
-      final ea = _isEnrolled(strOf(a['id'])) ? 0 : 1;
-      final eb = _isEnrolled(strOf(b['id'])) ? 0 : 1;
-      if (ea != eb) return ea.compareTo(eb);
-      return (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0);
-    });
+    // The platform's own order.
+    list.sort(
+        (a, b) => (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0));
     return list;
   }
 
@@ -239,102 +178,17 @@ class _CoursesViewState extends State<CoursesView> {
                     ],
                   )
                 : ListView(
-                    padding: const EdgeInsets.only(top: 16, bottom: 190),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: PageHeader(
-                          glyph: Icons.menu_book_outlined,
-                          title: tr('كورساتي'),
-                          subtitle: tr('كل كورسات مرحلتك، المشترك والمتاح'),
-                        ),
+                      PageHeader(
+                        glyph: Icons.menu_book_outlined,
+                        title: tr('كورساتي'),
+                        subtitle: tr('الكورسات اللي أنت مشترك فيها'),
                       ),
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: SearchBox(
-                          hint: tr('دوّر على كورس'),
-                          onChanged: (v) => setState(() => _q = v),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _trackTabs(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                        child: Column(children: _trackBodyChildren()),
-                      ),
+                      const SizedBox(height: 14),
+                      ..._trackBodyChildren(),
                     ],
                   ),
-      ),
-    );
-  }
-
-  /// The platform's «المسارات التعليمية» row: same colours and order as
-  /// app-alielian.com (active tab is a rose-to-navy gradient, the rest are
-  /// white with a rose border).
-  /// Every category the platform has, in the platform's own order, even the
-  /// ones with no courses yet: nothing is filtered out here and nothing is
-  /// hard-coded in the app. A category with no courses opens on the
-  /// «مفيش كورسات» message.
-  List<Map<String, dynamic>> get _tracks => _categories.map(mapOf).toList();
-
-  Widget _trackTabs() {
-    final tracks = _tracks;
-    if (tracks.isEmpty) return const SizedBox.shrink();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme2.card,
-        border: Border(bottom: BorderSide(color: Theme2.border)),
-      ),
-      // A wrap, not a scroller: every track shows in full, so no chip is ever
-      // cut at the edge of the screen.
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.end,
-          children: [
-            for (final c in tracks)
-              _trackChip(
-                label: strOf(c['name']),
-                active: strOf(c['id']) == _selected,
-                onTap: () => setState(() => _selected = strOf(c['id'])),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _trackChip(
-      {required String label,
-      required bool active,
-      required VoidCallback onTap}) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: active ? Theme2.primary : Theme2.card,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-                color: active ? Theme2.primary : Theme2.border, width: 1.2),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: active ? Colors.white : Theme2.text,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -355,18 +209,7 @@ class _CoursesViewState extends State<CoursesView> {
         ),
       ];
     }
-    final trackName = _name(_selected ?? '', _categories) ?? '';
     return [
-        if (trackName.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(tr('${courses.length} كورسات في مسار $trackName'),
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Theme2.muted)),
-          ),
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),

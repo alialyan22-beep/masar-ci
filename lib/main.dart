@@ -224,36 +224,54 @@ class _RootViewState extends State<RootView> {
     super.dispose();
   }
 
+  /// The platform's own name for this build, the key it uses in `links` and
+  /// `minVersions`: android, ios, mac, windows.
+  static String get _platformKey => Platform.isWindows
+      ? 'windows'
+      : Platform.isMacOS
+          ? 'mac'
+          : Platform.isIOS
+              ? 'ios'
+              : 'android';
+
   Future<void> _checkUpdateGate() async {
     var minVersion = '';
     var forced = false;
     var storeUrl = '';
     var message = '';
+    final key = _platformKey;
+    final mobile = key == 'android' || key == 'ios';
     try {
       final config = await Api.get('/api/public/app-config',
           timeout: const Duration(seconds: 5));
-      minVersion = strOf(config['minVersion']).trim();
+      Api.appConfig = Map<String, dynamic>.from(config);
+      // Each platform has its own floor: Windows is told 1.4.6 while Android
+      // is told 1.5.9, and neither may hold the other back.
+      minVersion = strOf(mapOf(config['minVersions'])[key]).trim();
+      if (minVersion.isEmpty && mobile) {
+        minVersion = strOf(config['minVersion']).trim();
+      }
       forced = boolOf(config['forceUpdate']) ?? false;
-      final links = mapOf(config['links']);
-      storeUrl =
-          (Platform.isIOS ? strOf(links['ios']) : strOf(links['android']))
-              .trim();
+      storeUrl = strOf(mapOf(config['links'])[key]).trim();
     } catch (_) {}
     try {
       final l = await Api.publicGet('/api/public/lookups');
       final st = mapOf(l['settings']);
-      final platMin =
-          (Platform.isIOS ? strOf(st['minVerIos']) : strOf(st['minVerAndroid']))
-              .trim();
-      if (platMin.isNotEmpty &&
-          (minVersion.isEmpty || _compareVersions(platMin, minVersion) > 0)) {
-        minVersion = platMin;
+      // The older settings keys only ever described the two phone stores.
+      if (mobile) {
+        final platMin =
+            (key == 'ios' ? strOf(st['minVerIos']) : strOf(st['minVerAndroid']))
+                .trim();
+        if (platMin.isNotEmpty &&
+            (minVersion.isEmpty || _compareVersions(platMin, minVersion) > 0)) {
+          minVersion = platMin;
+        }
       }
       if (boolOf(st['appForce']) == true) forced = true;
       final msg = strOf(st['appUpdateMsg']).trim();
       if (msg.isNotEmpty) message = msg;
       final play = strOf(st['googlePlayUrl']).trim();
-      if (!Platform.isIOS && play.isNotEmpty) storeUrl = play;
+      if (key == 'android' && play.isNotEmpty) storeUrl = play;
     } catch (_) {}
     final older =
         minVersion.isNotEmpty && _compareVersions(kAppVersion, minVersion) < 0;

@@ -156,7 +156,13 @@ class Push {
       await Api.post(path.isEmpty ? '/api/me/push-token' : path, {
         'token': t,
         'fcmToken': t,
-        'platform': Platform.isIOS ? 'ios' : 'android',
+        'platform': Platform.isWindows
+            ? 'windows'
+            : Platform.isMacOS
+                ? 'mac'
+                : Platform.isIOS
+                    ? 'ios'
+                    : 'android',
         'deviceId': Api.deviceId,
       });
     } catch (_) {

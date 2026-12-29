@@ -90,11 +90,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.alielian" "\0"
-            VALUE "FileDescription", "ali_student" "\0"
+            VALUE "FileDescription", "منصة علي عليان الدولية" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "ali_student" "\0"
+            VALUE "InternalName", "masar" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.alielian. All rights reserved." "\0"
-            VALUE "OriginalFilename", "ali_student.exe" "\0"
+            VALUE "OriginalFilename", "masar.exe" "\0"
             VALUE "ProductName", "علي عليان" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

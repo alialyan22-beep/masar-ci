@@ -85,8 +85,14 @@ class _MainTabsState extends State<MainTabs> {
       // The phone bottom bar is phone chrome: the desktop build navigates from
       // the top bar and the side menu, like the platform's own desktop layout.
       bottomNavigationBar: kIsDesktop ? null : const AppBottomBar(),
-      body: Column(
+      body: Row(
         children: [
+          // Desktop keeps the phone's five tabs, but on a rail down the side
+          // instead of a bar across the bottom of a 1280-wide window.
+          if (kIsDesktop) _desktopRail(context),
+          Expanded(
+            child: Column(
+              children: [
           MasarTopBar(
             onNotifications: () => openNotifications(context),
             onDashboard: () => goBottomTab(4),
@@ -103,7 +109,13 @@ class _MainTabsState extends State<MainTabs> {
                     Positioned.fill(
                       child: NotificationListener<ScrollNotification>(
                         onNotification: _onScroll,
-                        child: IndexedStack(
+                        child: Center(
+                          child: ConstrainedBox(
+                            // A 1280 window keeps the reading column narrow:
+                            // the same page, not a stretched phone.
+                            constraints: BoxConstraints(
+                                maxWidth: kIsDesktop ? 980 : double.infinity),
+                            child: IndexedStack(
                           index: _index,
                           children: const [
                             PlatformHomeView(),
@@ -112,6 +124,8 @@ class _MainTabsState extends State<MainTabs> {
                             MessagesView(activeTab: 3),
                             HomeView(),
                           ],
+                        ),
+                          ),
                         ),
                       ),
                     ),
@@ -125,7 +139,57 @@ class _MainTabsState extends State<MainTabs> {
               ),
             ),
           ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  /// The side rail: the same five tabs as the phone's bottom bar, with the
+  /// same words and icons, so nothing moves between the two builds.
+  Widget _desktopRail(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 1180;
+    return ValueListenableBuilder<int>(
+      valueListenable: appBottomTab,
+      builder: (context, index, _) => Container(
+        decoration: BoxDecoration(
+          color: Theme2.card,
+          border: Border(left: BorderSide(color: Theme2.border)),
+        ),
+        child: NavigationRail(
+          selectedIndex: index,
+          onDestinationSelected: goBottomTab,
+          extended: wide,
+          minExtendedWidth: 220,
+          labelType:
+              wide ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+          backgroundColor: Colors.transparent,
+          indicatorColor: Theme2.primary.withOpacity(0.10),
+          selectedIconTheme: IconThemeData(color: Theme2.primary),
+          unselectedIconTheme:
+              IconThemeData(color: Theme2.navy.withOpacity(0.66)),
+          // The labels keep the app's own font: only the weight changes, so
+          // the rail and the phone bar never drift apart.
+          selectedLabelTextStyle: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Theme2.primary,
+              fontFamily: 'Cairo'),
+          unselectedLabelTextStyle: TextStyle(
+              fontSize: 13,
+              color: Theme2.navy.withOpacity(0.66),
+              fontFamily: 'Cairo'),
+          destinations: [
+            for (var i = 0; i < kBottomLabels.length; i++)
+              NavigationRailDestination(
+                icon: Icon(kBottomIcons[i][0]),
+                selectedIcon: Icon(kBottomIcons[i][1]),
+                label: Text(kBottomLabels[i]),
+              ),
+          ],
+        ),
       ),
     );
   }

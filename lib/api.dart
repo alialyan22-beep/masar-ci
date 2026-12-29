@@ -17,6 +17,11 @@ class ApiException implements Exception {
 /// a cookie session plus a persistent device cookie (mdv) and the MasarApp user agent.
 class Api {
   static const String base = 'https://app-alielian.com';
+
+  /// The last /api/public/app-config the update gate read. The platform keeps
+  /// its own per-platform links and minimum versions there, so the share
+  /// button and the gate both use this one copy.
+  static Map<String, dynamic> appConfig = const {};
   static const String userAgent = 'MasarApp/2.0 (student)';
 
   /// The HTTP client. Tests swap in a mock; the app uses the default.

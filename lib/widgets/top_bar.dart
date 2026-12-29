@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -239,11 +241,26 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   void _share() {
-    // App Review 2.3.10: the iOS build never points at another platform's
-    // store, so it shares the platform's own site instead.
-    final link = kIsIOS
-        ? kSiteUrl
-        : 'https://play.google.com/store/apps/details?id=com.alielian.app';
+    // Each store gets its own link, straight from the platform's app-config:
+    // Android → Play, Windows → Microsoft Store, mac → its own link. The iOS
+    // build never points at another platform's store (App Review 2.3.10), and
+    // a platform with no link yet shares the platform's own site.
+    final links = mapOf(Api.appConfig['links']);
+    String link;
+    if (kIsIOS) {
+      link = kSiteUrl;
+    } else if (Platform.isWindows) {
+      link = strOf(links['windows']).trim();
+    } else if (Platform.isMacOS) {
+      link = strOf(links['mac']).trim();
+    } else {
+      link = strOf(links['android']).trim();
+    }
+    if (link.isEmpty) {
+      link = Platform.isAndroid
+          ? 'https://play.google.com/store/apps/details?id=com.alielian.app'
+          : kSiteUrl;
+    }
     Share.share(
       tr('تطبيق منصة علي عليان الدولية — اللغة العربية للمناهج الدولية\n$link'),
       subject: tr('منصة علي عليان الدولية'),

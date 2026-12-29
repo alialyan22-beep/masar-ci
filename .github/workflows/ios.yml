@@ -30,24 +30,26 @@ jobs:
         run: |
           set -o pipefail
           flutter build ios --release --no-codesign 2>&1 | tee /tmp/build.log
-      - name: Report the failure so it can be read without the log
+      - name: Report the failure on a ci-logs branch
         if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "run ${{ github.run_id }} on ${{ matrix.os }}"
-            echo
-            echo '```'
+            echo "run ${{ github.run_id }} on ${{ matrix.os }} at $(date -u)"
             echo "--- disk ---"; df -h / | tail -1
             echo "--- xcode ---"; xcodebuild -version 2>&1 | head -2
             echo "--- cocoapods ---"; pod --version 2>&1 | head -2
             echo "--- flutter ---"; flutter --version 2>&1 | head -2
             echo "--- build log tail ---"
-            tail -c 4000 /tmp/build.log 2>/dev/null || echo "no build log captured"
-            echo '```'
-          } > /tmp/body.md
-          gh issue create --repo "${{ github.repository }}" --title "ios build failed: ${{ matrix.os }} (run ${{ github.run_id }})" --body-file /tmp/body.md || true
+            tail -c 6000 /tmp/build.log 2>/dev/null || echo "no build log captured"
+          } > /tmp/ios-fail.txt
+          git config user.email ci@local
+          git config user.name ci
+          git checkout -q -B ci-logs
+          mkdir -p ci-logs
+          cp /tmp/ios-fail.txt "ci-logs/${{ matrix.os }}.txt"
+          git add ci-logs
+          git commit -q -m "ci: ios build log (${{ matrix.os }})" || true
+          git push -q -f origin ci-logs || true
       - name: Wrap the app into an ipa
         run: |
           mkdir -p build/ipa/Payload

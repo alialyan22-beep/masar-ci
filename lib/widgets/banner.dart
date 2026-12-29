@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import '../i18n.dart';
 import '../screens/blog.dart';
 import '../screens/books.dart';
 import '../screens/certificates.dart';
@@ -361,28 +362,9 @@ class _BannerCarouselState extends State<BannerCarousel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (!ad.isPoster && ad.badge.isNotEmpty) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: widget.compact ? 10 : 12,
-                            vertical: widget.compact ? 3 : 5),
-                        decoration: BoxDecoration(
-                          color: Theme2.accent,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(ad.badge,
-                            style: TextStyle(
-                                fontSize: widget.compact ? 10.5 : 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF3B2A00))),
-                      ),
-                    ),
-                    SizedBox(height: widget.compact ? 5 : 10),
-                  ],
+                  // No badge and no «إعلان» pill on the banner: the stores
+                  // read that as an advertisement (Ali, 29 Dec). The panel's
+                  // badge text is read but never drawn.
                   if (!ad.isPoster && ad.title.isNotEmpty)
                     Text(ad.title,
                         textAlign: TextAlign.start,
@@ -402,14 +384,23 @@ class _BannerCarouselState extends State<BannerCarousel> {
                         style: const TextStyle(
                             fontSize: 13.5, color: Color(0xEBFFFFFF))),
                   ],
-                  if (ad.buttonText.isNotEmpty) ...[
+                  ...[
                     SizedBox(height: widget.compact ? 6 : 12),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       widthFactor: 1,
                       heightFactor: 1,
                       child: GestureDetector(
-                        onTap: () => _open(context, ad),
+                        onTap: () {
+                          if (ad.buttonUrl.trim().isEmpty) {
+                            // «تواصل مع الدعم» with no link of its own goes to
+                            // the contact screen.
+                            Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => const ContactView()));
+                            return;
+                          }
+                          _open(context, ad);
+                        },
                         child: Container(
                           height: widget.compact ? 32 : 40,
                           padding: EdgeInsets.symmetric(
@@ -421,7 +412,10 @@ class _BannerCarouselState extends State<BannerCarousel> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(ad.buttonText,
+                              Text(
+                                  ad.buttonText.trim().isEmpty
+                                      ? tr('تواصل مع الدعم')
+                                      : ad.buttonText,
                                   maxLines: 1,
                                   style: TextStyle(
                                       fontSize: widget.compact ? 12.5 : 13.5,

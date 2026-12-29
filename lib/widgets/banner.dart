@@ -9,6 +9,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import '../screens/blog.dart';
+import '../screens/certificates.dart';
+import '../screens/contact.dart';
+import '../screens/live.dart';
+import '../screens/messages.dart';
+import '../screens/notifications.dart';
+import '../screens/tools.dart';
 import 'shell.dart';
 
 /// The banner in use: the short one. The tall shape stays behind this flag so
@@ -134,10 +141,30 @@ class _BannerCarouselState extends State<BannerCarousel> {
   Timer? _timer;
   int _page = 0;
 
+  /// The system's «reduce motion» switch. When it is on the banner stops
+  /// moving on its own and every change lands instantly: no slide, no fade.
+  bool _reduce = false;
+
+  Duration get _slide =>
+      _reduce ? Duration.zero : const Duration(milliseconds: 450);
+
+  Duration get _fade =>
+      _reduce ? Duration.zero : const Duration(milliseconds: 220);
+
   @override
   void initState() {
     super.initState();
     _start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduce != _reduce) {
+      _reduce = reduce;
+      _start();
+    }
   }
 
   @override
@@ -157,12 +184,11 @@ class _BannerCarouselState extends State<BannerCarousel> {
 
   void _start() {
     _timer?.cancel();
-    if (widget.ads.length < 2) return;
+    if (_reduce || widget.ads.length < 2) return;
     _timer = Timer.periodic(Duration(seconds: widget.seconds), (_) {
       if (!mounted || !_controller.hasClients) return;
       final next = (_page + 1) % widget.ads.length;
-      _controller.animateToPage(next,
-          duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+      _controller.animateToPage(next, duration: _slide, curve: Curves.easeOut);
     });
   }
 
@@ -171,13 +197,12 @@ class _BannerCarouselState extends State<BannerCarousel> {
   void _pause() => _timer?.cancel();
 
   void _resume() {
-    if (widget.ads.length < 2) return;
+    if (_reduce || widget.ads.length < 2) return;
     _timer?.cancel();
     _timer = Timer(Duration(seconds: widget.seconds + 4), () {
       if (!mounted || !_controller.hasClients) return;
       final next = (_page + 1) % widget.ads.length;
-      _controller.animateToPage(next,
-          duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
+      _controller.animateToPage(next, duration: _slide, curve: Curves.easeOut);
       _resume();
     });
   }
@@ -193,7 +218,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
     final ratio = _ratios[_page] ?? 16 / 9;
     final posterH = math.min(260.0, cons.maxWidth / (ratio <= 0 ? 16 / 9 : ratio));
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: _fade,
       height: poster ? posterH : (widget.compact ? 150 : 216),
       child: Stack(
         children: [
@@ -221,7 +246,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                 children: [
                   for (var i = 0; i < ads.length; i++)
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
+                      duration: _fade,
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       width: i == _page ? 18 : 6,
                       height: 6,
@@ -276,8 +301,10 @@ class _BannerCarouselState extends State<BannerCarousel> {
                 child: _image(ad),
               ),
             // The text stays readable over any photo Ali picks. A poster
-            // brings its own words, so nothing is laid over it.
-            if (!ad.isPoster)
+            // brings its own words, so nothing is laid over it, and an ad with
+            // no picture keeps the brand gradient clean instead of turning
+            // black.
+            if (!ad.isPoster && ad.image.isNotEmpty)
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -412,34 +439,79 @@ class _BannerCarouselState extends State<BannerCarousel> {
     );
   }
 
-  /// «/courses» and friends open inside the app; the panel's own links open in
-  /// the browser. Nothing is invented for a link the panel does not set.
+  /// The panel writes its links the way the website writes them, such as
+  /// «/user/exams». The last piece of the path is what names the screen, so
+  /// every one of those opens inside the app. A link to another site opens in
+  /// the browser, and a path the app does not know does nothing at all.
   void _open(BuildContext context, BannerAd ad) {
     final url = ad.buttonUrl.trim();
     if (url.isEmpty) return;
-    if (url.startsWith('http')) {
+    if (url.toLowerCase().startsWith('http')) {
       launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
           .catchError((_) => false);
       return;
     }
-    final path = url.split('?').first.replaceAll('/', '').toLowerCase();
-    switch (path) {
+    final parts = (Uri.tryParse(url)?.path ?? url)
+        .split('/')
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
+    final target = parts.isEmpty ? '' : parts.last.trim().toLowerCase();
+    switch (target) {
       case 'courses':
+      case 'catalog':
+      case 'course':
         goBottomTab(1);
         break;
-      case 'dashboard':
-        goBottomTab(4);
-        break;
       case 'exams':
+      case 'exam':
         goBottomTab(2);
         break;
       case 'library':
       case 'store':
       case 'books':
+      case 'book':
         goBottomTab(3);
         break;
+      case 'dashboard':
+        goBottomTab(4);
+        break;
+      case 'home':
+        goBottomTab(0);
+        break;
       case 'account':
+      case 'profile':
         openAccount(context);
+        break;
+      case 'live':
+      case 'sessions':
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const LiveListView()));
+        break;
+      case 'blog':
+      case 'magazine':
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const BlogView()));
+        break;
+      case 'tools':
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const ToolsView()));
+        break;
+      case 'messages':
+      case 'chats':
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const MessagesView()));
+        break;
+      case 'notifications':
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const NotificationsView()));
+        break;
+      case 'certificates':
+        Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const CertificatesView()));
+        break;
+      case 'contact':
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const ContactView()));
         break;
       default:
         break;

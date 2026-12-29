@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import '../widgets/banner.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import 'blog.dart';
@@ -41,6 +42,11 @@ class PlatformHomeView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
             children: [
+              // 0) إعلانات المنصة: the owner panel's own announcements, rotating
+              // above everything else. With nothing in the panel the strip is
+              // not there at all, so the page starts with the hero as before.
+              const _AdsStrip(),
+
               // 1) Hero: the platform's own title and description.
               Container(
                 width: double.infinity,
@@ -396,6 +402,48 @@ class PlatformHomeView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// «إعلانات المنصة» at the very top of الرئيسية: the same list the owner panel
+/// writes (settings.banners), rotating the way the dashboard's banner does.
+/// The list is read every time the page opens, so a new ad appears on
+/// pull-to-refresh without restarting the app.
+class _AdsStrip extends StatefulWidget {
+  const _AdsStrip();
+
+  @override
+  State<_AdsStrip> createState() => _AdsStripState();
+}
+
+class _AdsStripState extends State<_AdsStrip> {
+  List<BannerAd> _ads = const [];
+  int _seconds = 5;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<void> _read() async {
+    try {
+      await Api.loadSettings();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _ads = bannerAdsFromSettings(Api.settings);
+      _seconds = bannerIntervalFromSettings(Api.settings);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ads.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: BannerCarousel(ads: _ads, seconds: _seconds),
     );
   }
 }

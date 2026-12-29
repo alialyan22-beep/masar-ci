@@ -41,49 +41,13 @@ class PlatformHomeView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
             children: [
-              // 1) Hero: the platform's own title and description. It is the
-              // first thing on the page and it does not move.
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-                decoration: BoxDecoration(
-                  gradient: Theme2.heroGradient,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title.isEmpty ? tr('المنصة الدولية ( أونلاين )') : title,
-                      style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white),
-                    ),
-                    if (description.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(description,
-                          style: const TextStyle(
-                              fontSize: 12.5,
-                              height: 1.65,
-                              color: Color(0xE6FFFFFF))),
-                    ],
-                    if (welcomeLine.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(welcomeLine,
-                          style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFEBC57A))),
-                    ],
-                  ],
-                ),
+              // 1) البنر الوحيد في الرئيسية (Ali, 29 Dec): إعلانات البانل لو
+              // فيه إعلانات، وإلا كارت المنصة الثابت. مش الاتنين مع بعض.
+              _AdsStrip(
+                title: title,
+                description: description,
+                welcome: welcomeLine,
               ),
-
-              // 2) إعلانات المنصة: the owner panel's own announcements,
-              // rotating under the card. With nothing in the panel the strip is
-              // not there at all.
-              const _AdsStrip(),
 
               // 3) المسارات: every branch on the platform.
               if (categories.isNotEmpty) ...[
@@ -374,7 +338,16 @@ class PlatformHomeView extends StatelessWidget {
 /// The list is read every time the page opens, so a new ad appears on
 /// pull-to-refresh without restarting the app.
 class _AdsStrip extends StatefulWidget {
-  const _AdsStrip();
+  const _AdsStrip({
+    required this.title,
+    required this.description,
+    required this.welcome,
+  });
+
+  /// The platform's own card, drawn only when the panel has no ads.
+  final String title;
+  final String description;
+  final String welcome;
 
   @override
   State<_AdsStrip> createState() => _AdsStripState();
@@ -403,10 +376,49 @@ class _AdsStripState extends State<_AdsStrip> {
 
   @override
   Widget build(BuildContext context) {
-    if (_ads.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: BannerCarousel(ads: _ads, seconds: _seconds),
+    // One banner, never two: the panel's ads take the place of the card, and
+    // the card is what the page shows while the panel has nothing.
+    if (_ads.isEmpty) return _platformCard(context);
+    return BannerCarousel(ads: _ads, seconds: _seconds);
+  }
+
+  /// «المنصة الدولية»: the platform's title, description and welcome line.
+  Widget _platformCard(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+      decoration: BoxDecoration(
+        gradient: Theme2.heroGradient,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.title.isEmpty
+                ? tr('المنصة الدولية ( أونلاين )')
+                : widget.title,
+            style: const TextStyle(
+                fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white),
+          ),
+          if (widget.description.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(widget.description,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.65,
+                    color: Color(0xE6FFFFFF))),
+          ],
+          if (widget.welcome.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(widget.welcome,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFEBC57A))),
+          ],
+        ],
+      ),
     );
   }
 }

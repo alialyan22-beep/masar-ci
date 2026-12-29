@@ -383,6 +383,9 @@ class CourseDetailView extends StatelessWidget {
           Loader(
             errorTitle: tr('مش قادر أفتح الكورس'),
             load: () async {
+              // The lesson rows need the course's download switch and the
+              // student's own course list before they can decide what to show.
+              await CourseDownload.load();
               final d = await Api.get('/api/student/course/$courseId');
               // The detail endpoint still hands back the old generated card
               // (/img/card-new-…webp); the course lists carry the new picture
@@ -492,20 +495,31 @@ class CourseDetailView extends StatelessWidget {
       default:
         icon = Icons.format_align_right;
     }
+    final unlocked = CourseDownload.lessonUnlocked(courseId, lesson);
+    final canDownload = CourseDownload.canDownloadLesson(courseId, lesson);
     return Builder(
       builder: (context) => CardBox(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => LessonView(
-              lessonId: strOf(lesson['id']),
-              courseId: courseId,
-              title: strOf(lesson['title']),
+        onTap: () {
+          if (!unlocked) {
+            ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(tr('الدرس مقفول - اشترك في الكورس'))));
+            return;
+          }
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => LessonView(
+                lessonId: strOf(lesson['id']),
+                courseId: courseId,
+                title: strOf(lesson['title']),
+              ),
             ),
-          ),
-        ),
+          );
+        },
         child: Row(
           children: [
-            Icon(icon, size: 20, color: Theme2.primary),
+            Icon(unlocked ? icon : Icons.lock_outline,
+                size: 20,
+                color: unlocked ? Theme2.primary : Theme2.muted),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -514,19 +528,92 @@ class CourseDetailView extends StatelessWidget {
                   Text(strOf(lesson['title']),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w500)),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color:
+                              unlocked ? Theme2.text : Theme2.muted)),
                   if (strOf(lesson['duration']).isNotEmpty)
                     Text(strOf(lesson['duration']),
                         style: TextStyle(fontSize: 11, color: Theme2.muted)),
                 ],
               ),
             ),
+            if (canDownload) _lessonDownloadButton(context, lesson),
             Icon(Icons.chevron_left, size: 16, color: Theme2.muted),
           ],
         ),
       ),
     );
+  }
+
+  /// The platform's small download button on a lesson row: a 26×26 grey square
+  /// with a download arrow, the same one the web app puts beside every lesson
+  /// that has a PDF. It saves the file without opening the lesson or the
+  /// player.
+  Widget _lessonDownloadButton(
+      BuildContext context, Map<String, dynamic> lesson) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => _downloadLesson(context, lesson),
+        child: Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEEF2F7),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(Icons.download, size: 15, color: Theme2.navy),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadLesson(
+      BuildContext context, Map<String, dynamic> lesson) async {
+    final id = strOf(lesson['id']);
+    if (id.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await Api.download(CourseDownload.lessonDownloadPath(id));
+      final dir = await _pdfFolder();
+      final raw = strOf(lesson['pdfUrl']).split('/').where((p) => p.isNotEmpty);
+      final name = raw.isEmpty ? 'lesson-$id.pdf' : raw.last;
+      final file = File('${dir.path}/$name');
+      await file.writeAsBytes(bytes, flush: true);
+      messenger.showSnackBar(
+          SnackBar(content: Text(tr('تم تحميل الملف: $name'))));
+      try {
+        await OpenFilex.open(file.path);
+      } catch (_) {}
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          content: Text(
+              e is ApiException ? e.message : tr('تعذر تحميل الملف'))));
+    }
+  }
+
+  /// Where a downloaded lesson PDF goes: the phone's own «Masar» folder on
+  /// Android, the Downloads folder on a computer. Never the app's cache.
+  Future<Directory> _pdfFolder() async {
+    if (Platform.isAndroid) {
+      try {
+        final ext = await getExternalStorageDirectory();
+        if (ext != null) {
+          final dir = Directory('${ext.path}/Masar');
+          if (!dir.existsSync()) dir.createSync(recursive: true);
+          return dir;
+        }
+      } catch (_) {}
+      return getApplicationDocumentsDirectory();
+    }
+    try {
+      final d = await getDownloadsDirectory();
+      if (d != null) return d;
+    } catch (_) {}
+    return getApplicationDocumentsDirectory();
   }
 }
 
@@ -655,13 +742,16 @@ class MegaQuizDownload extends StatefulWidget {
 /// build, the platform decides whether it appears (Ali, 28 Dec).
 class CourseDownload {
   static final Map<String, bool> _flags = {};
+  static final Map<String, bool> _freeOpen = {};
   static bool _loaded = false;
 
   @visibleForTesting
   static void reset() {
     _flags.clear();
+    _freeOpen.clear();
     _fromStudent.clear();
     _loaded = false;
+    androidOverride = null;
   }
 
   /// The student's own course list is the source of truth; the public
@@ -672,17 +762,51 @@ class CourseDownload {
   /// list of courses he is enrolled in. The public catalogue never enables a
   /// button, so a course he is not in stays without one.
   static void _take(dynamic payload, {required bool student}) {
-    if (!student) return;
     for (final c in listOf(mapOf(payload)['courses'])) {
       final m = mapOf(c);
       final id = strOf(m['id']);
       if (id.isEmpty) continue;
+      if (boolOf(m['freeOpen']) == true) _freeOpen[id] = true;
+      if (!student) continue;
       _flags[id] = boolOf(m['downloadsEnabled']) ??
           boolOf(m['download']) ??
           false;
       _fromStudent.add(id);
     }
   }
+
+  /// The platform's own rule for a lesson that can be opened: a free preview,
+  /// a course the student is enrolled in, or a course the platform has opened
+  /// for everyone. Anything else is locked.
+  static bool lessonUnlocked(String courseId, Map<String, dynamic> lesson) {
+    if (boolOf(lesson['freePreview']) == true) return true;
+    if (_fromStudent.contains(courseId)) return true;
+    if (_freeOpen[courseId] == true) return true;
+    return false;
+  }
+
+  /// The small download button on a lesson row: Android only (the web shows it
+  /// on Android from 1.5.11 and never on iOS), the course's download switch
+  /// must be on, the lesson must not be locked, and there must be a PDF.
+  /// Android-only, like the platform. The tests set this so the row renders
+  /// the same way it does on a phone.
+  @visibleForTesting
+  static bool? androidOverride;
+
+  static bool get isAndroid => androidOverride ?? Platform.isAndroid;
+
+  static bool canDownloadLesson(
+      String courseId, Map<String, dynamic> lesson) {
+    if (!isAndroid) return false;
+    if (!of(courseId)) return false;
+    if (!lessonUnlocked(courseId, lesson)) return false;
+    return strOf(lesson['pdfUrl']).trim().isNotEmpty;
+  }
+
+  /// `/api/student/lesson/<id>/download` — the platform's own route, the same
+  /// one the web app opens for the small button.
+  static String lessonDownloadPath(String lessonId) =>
+      '/api/student/lesson/${Uri.encodeComponent(lessonId)}/download';
 
   static Future<void> load() async {
     if (_loaded) return;
@@ -712,7 +836,10 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
   Future<void> _load() async {
     await CourseDownload.load();
     if (!mounted) return;
-    if (!CourseDownload.of(widget.courseId)) {
+    // Android only, like the platform: the button is never shown on iOS.
+    if (!CourseDownload.isAndroid ||
+        !CourseDownload.of(widget.courseId) ||
+        !CourseDownload.lessonUnlocked(widget.courseId, widget.lesson)) {
       setState(() => _allowed = false);
       return;
     }
@@ -730,8 +857,12 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
     } catch (_) {}
   }
 
-  /// `/uploads/name.pdf` → `/api/student/file/name.pdf/download`
+  /// `/api/student/lesson/<id>/download` — the platform's own download route,
+  /// the one the web app opens. The old `/api/student/file/<name>/download`
+  /// stays as the fallback for a lesson the platform gives no id for.
   String get _filePath {
+    final id = strOf(widget.lesson['id']).trim();
+    if (id.isNotEmpty) return CourseDownload.lessonDownloadPath(id);
     final raw = strOf(widget.lesson['pdfUrl']).trim();
     if (raw.isEmpty) return '';
     final name = raw.split('/').where((p) => p.isNotEmpty).last;

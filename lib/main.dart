@@ -95,6 +95,28 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Ten minutes in the background and the student is signed out, the same
+  /// rule the platform's student pages follow on the web (Ali, 27 Dec). Coming
+  /// back before that keeps the session untouched.
+  static const Duration _idleLimit = Duration(minutes: 10);
+  DateTime? _leftAt;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _leftAt = DateTime.now();
+      return;
+    }
+    if (state != AppLifecycleState.resumed) return;
+    final left = _leftAt;
+    _leftAt = null;
+    if (left == null) return;
+    if (DateTime.now().difference(left) < _idleLimit) return;
+    if (Session.i.user == null) return;
+    Session.i.logout();
+  }
+
   /// «حسب النظام» follows the phone's own light/dark setting while the app runs.
   @override
   void didChangePlatformBrightness() {

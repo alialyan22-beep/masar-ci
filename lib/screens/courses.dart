@@ -128,19 +128,14 @@ class _CoursesViewState extends State<CoursesView> {
       final merged = Map<String, dynamic>.from(base)..addAll(c);
       if (strOf(merged['image']).isEmpty) merged['image'] = base['image'];
       if (strOf(merged['title']).isEmpty) merged['title'] = base['title'];
-      // The student payload carries the course without the card fields, so an
-      // empty value there must not wipe the ones the catalogue has.
+      // The student payload carries the course without the card's own text
+      // fields, so an empty value there must not wipe the catalogue's.
       for (final k in const [
-        'cardMode',
-        'cardPreset',
-        'cardC1',
-        'cardC2',
         'cardBadge',
         'cardTitle',
         'cardSubject',
         'cardTeacher',
         'cardTeacherDesc',
-        'cardTeacherImg',
       ]) {
         if (strOf(merged[k]).isEmpty) merged[k] = base[k];
       }
@@ -422,23 +417,8 @@ class CourseDetailView extends StatelessWidget {
                           course: c,
                           yearName: strOf(c['year']),
                         ),
-                        // The platform's picture already carries the title and
-                        // the subject, so they are not written twice.
-                        if (strOf(c['image']).isEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                              strOf(c['title']).isEmpty
-                                  ? title
-                                  : strOf(c['title']),
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w700)),
-                          Text(
-                            [strOf(c['subject']), strOf(c['year'])]
-                                .where((x) => x.isNotEmpty)
-                                .join(' - '),
-                            style: TextStyle(fontSize: 12, color: Theme2.muted),
-                          ),
-                        ],
+                        // The card carries the title, the subject and the
+                        // teacher already, so nothing is written twice here.
                       ],
                     ),
                   ),

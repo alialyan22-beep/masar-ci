@@ -79,6 +79,20 @@ class MenuView extends StatelessWidget {
             _row(context, Icons.privacy_tip_outlined, tr('سياسة الخصوصية'), () {
               openUrl(kPrivacyUrl);
             }),
+          // Arabic / English, one tap from anywhere: the same switch that
+          // lives in «حسابي», put where the student actually looks.
+          ValueListenableBuilder<String>(
+            valueListenable: I18n.lang,
+            builder: (context, lang, _) => _row(
+              context,
+              Icons.translate,
+              '${tr('اللغة')}: ${I18n.isEn ? tr('English') : tr('العربية')}',
+              () async {
+                await I18n.toggle();
+                if (context.mounted) Navigator.of(context).maybePop();
+              },
+            ),
+          ),
           _row(context, Icons.person, tr('حسابي'), () {
             final nav = Navigator.of(context);
             nav.pop();

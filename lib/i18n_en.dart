@@ -719,6 +719,33 @@ const Map<String, String> kEn = {
   '💪 محاولة حلوة، +2 نقطة': '💪 Good attempt, +2 points',
   '🎉 حققت هدف النهاردة، برافو!': '🎉 You hit today’s goal, well done!',
   'تطبيق منصة علي عليان الدولية — اللغة العربية للمناهج الدولية': 'Ali Alyan Platform app — Arabic for international curricula',
+  // Filled in when the language switch went in (29 Dec): the strings that had
+  // no English yet.
+  'مسح': 'Clear',
+  'تعذر حفظ الشهادة': 'Could not save the certificate',
+  'تنزيل الشهادة PDF': 'Download the certificate (PDF)',
+  'مشاركة الشهادة كصورة': 'Share the certificate as an image',
+  'الكورسات اللي أنت مشترك فيها': 'The courses you are enrolled in',
+  'الدرس مقفول - اشترك في الكورس': 'This lesson is locked - enroll in the course',
+  'الدرس مش متحمّل على جهازك، ومحتاج إنترنت عشان يشتغل':
+      'This lesson is not saved on your device and needs internet to play',
+  'سرعة التشغيل': 'Playback speed',
+  'عادي (1x)': 'Normal (1x)',
+  '0 يوم 0 ساعة 0 دقيقة': '0 days 0 hours 0 minutes',
+  'تعديل البيانات': 'Edit details',
+  'حجم الخط': 'Text size',
+  'عادي': 'Normal',
+  'كبير': 'Large',
+  'أكبر': 'Largest',
+  'دوّر على امتحان': 'Search for an exam',
+  'آخر نتيجة ': 'Last result ',
+  'دوّر على كورس أو امتحان': 'Search courses or exams',
+  'مواعيدك النهاردة': 'Your schedule today',
+  'كمّل من حيث وقفت': 'Pick up where you left off',
+  'تقدمك في الكورسات': 'Your progress in the courses',
+  'مفيش مواعيد جاية': 'No upcoming appointments',
+  'العربية': 'Arabic',
+  'English': 'English',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

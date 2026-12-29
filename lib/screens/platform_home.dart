@@ -50,7 +50,7 @@ class PlatformHomeView extends StatelessWidget {
               // 1) Hero: the platform's own title and description.
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
                 decoration: BoxDecoration(
                   gradient: Theme2.heroGradient,
                   borderRadius: BorderRadius.circular(20),
@@ -66,28 +66,30 @@ class PlatformHomeView extends StatelessWidget {
                           color: Colors.white),
                     ),
                     if (description.isNotEmpty) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Text(description,
                           style: const TextStyle(
                               fontSize: 12.5,
-                              height: 1.9,
+                              height: 1.65,
                               color: Color(0xE6FFFFFF))),
                     ],
                     if (welcomeLine.isNotEmpty) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Text(welcomeLine,
                           style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFFEBC57A))),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
-                        _heroButton(context, tr('تصفح الكورسات'), () {
-                          Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => const CatalogView()));
-                        }),
+                        Expanded(
+                          child: _heroButton(context, tr('تصفح الكورسات'), () {
+                            Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => const CatalogView()));
+                          }, wide: true),
+                        ),
                         const SizedBox(width: 10),
                         _heroButton(context, tr('تواصل معنا'), () {
                           Navigator.of(context).push(MaterialPageRoute(
@@ -168,12 +170,13 @@ class PlatformHomeView extends StatelessWidget {
   }
 
   Widget _heroButton(BuildContext context, String label, VoidCallback onTap,
-      {bool outlined = false}) {
+      {bool outlined = false, bool wide = false}) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        alignment: wide ? Alignment.center : null,
+        padding: EdgeInsets.symmetric(horizontal: wide ? 18 : 16, vertical: 9),
         decoration: BoxDecoration(
           color: outlined ? Colors.transparent : Colors.white,
           borderRadius: BorderRadius.circular(10),

@@ -273,12 +273,25 @@ class _CoursesViewState extends State<CoursesView> {
             // The course picture, cropped a little from the bottom so two
             // cards fit on one screen (Ali, 28 Dec: الكارت كبير). The picture
             // already carries the course name, so it is not written again.
-            MasarCourseCard(
-              course: c,
-              yearName: grade,
-              cacheWidth: 720,
-              ratio: 1.8,
-              pictureAlign: Alignment.topCenter,
+            Stack(
+              children: [
+                MasarCourseCard(
+                  course: c,
+                  yearName: grade,
+                  cacheWidth: 720,
+                  ratio: 1.8,
+                  pictureAlign: Alignment.topCenter,
+                ),
+                // Ali (29 Dec): the progress is a small ring on the picture
+                // itself, so the line under the card stays a quiet rule.
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: _ProgressRing(
+                      value: pct == null ? 0 : (pct / 100).clamp(0.0, 1.0),
+                      label: '${pct == null ? 0 : pct.round()}%'),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -303,28 +316,15 @@ class _CoursesViewState extends State<CoursesView> {
                 if (cat.isNotEmpty) _chip(cat, _categoryColor(cat)),
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Text('${pct == null ? 0 : pct.round()}%',
-                    style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: Theme2.primary)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: pct == null ? 0 : (pct / 100).clamp(0.0, 1.0),
-                      minHeight: 4,
-                      backgroundColor: Theme2.border,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(Theme2.primary),
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: pct == null ? 0 : (pct / 100).clamp(0.0, 1.0),
+                minHeight: 2,
+                backgroundColor: Theme2.border,
+                valueColor: AlwaysStoppedAnimation<Color>(Theme2.primary),
+              ),
             ),
           ],
         ),
@@ -1749,6 +1749,50 @@ class _SignedFileRowState extends State<SignedFileRow> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2))
               : Icon(Icons.visibility_outlined, size: 18, color: Theme2.muted),
+        ],
+      ),
+    );
+  }
+}
+
+/// «نسبة التقدّم» as a small ring on the course picture: the number inside a
+/// white disc so it stays readable over any photo, with the arc drawn round it.
+class _ProgressRing extends StatelessWidget {
+  const _ProgressRing({required this.value, required this.label});
+
+  final double value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: CircularProgressIndicator(
+              value: value,
+              strokeWidth: 3,
+              backgroundColor: Theme2.border,
+              valueColor: AlwaysStoppedAnimation<Color>(Theme2.primary),
+            ),
+          ),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  color: Theme2.primary)),
         ],
       ),
     );

@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'ui.dart';
+import 'screens/account.dart';
 import 'screens/certificates.dart';
+import 'screens/library.dart';
 import 'screens/live.dart';
 import 'screens/notifications.dart';
 import 'screens/orders.dart';
@@ -221,8 +223,13 @@ class Push {
       page = const LiveListView();
     } else if (link.contains('tool')) {
       page = const ToolsView();
-    } else if (link.contains('order') || link.contains('store')) {
+    } else if (link.contains('store') || link.contains('library')) {
+      // «كتبي» is the student's library (/api/student/library).
+      page = const LibraryView();
+    } else if (link.contains('order')) {
       page = const OrdersView();
+    } else if (link.contains('profile') || link.contains('account')) {
+      page = const AccountView();
     } else if (link.contains('course')) {
       goBottomTab(1);
       return;

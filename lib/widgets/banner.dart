@@ -10,11 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../ui.dart';
 import '../screens/blog.dart';
+import '../screens/books.dart';
 import '../screens/certificates.dart';
 import '../screens/contact.dart';
+import '../screens/library.dart';
 import '../screens/live.dart';
 import '../screens/messages.dart';
 import '../screens/notifications.dart';
+import '../screens/orders.dart';
 import '../screens/tools.dart';
 import 'shell.dart';
 
@@ -455,7 +458,11 @@ class _BannerCarouselState extends State<BannerCarousel> {
         .split('/')
         .where((s) => s.trim().isNotEmpty)
         .toList();
-    final target = parts.isEmpty ? '' : parts.last.trim().toLowerCase();
+    // «/user/checkout/store~7»: the item's id rides on the last piece, so the
+    // path still names the page it belongs to.
+    final target = parts.isEmpty
+        ? ''
+        : parts.last.trim().toLowerCase().split('~').first;
     switch (target) {
       case 'courses':
       case 'catalog':
@@ -467,10 +474,30 @@ class _BannerCarouselState extends State<BannerCarousel> {
         goBottomTab(2);
         break;
       case 'library':
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const LibraryView()));
+        break;
       case 'store':
       case 'books':
       case 'book':
-        goBottomTab(3);
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const BooksView()));
+        break;
+      case 'order':
+      case 'orders':
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const OrdersView()));
+        break;
+      case 'checkout':
+        // The platform's checkout page. Nothing is bought inside the app, so
+        // the student lands where the thing itself is: the books, or the
+        // course. A book checkout is «/user/checkout/store~<id>».
+        if (url.toLowerCase().contains('store')) {
+          Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const BooksView()));
+        } else {
+          goBottomTab(1);
+        }
         break;
       case 'dashboard':
         goBottomTab(4);
@@ -483,6 +510,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
         openAccount(context);
         break;
       case 'live':
+      case 'live-sessions':
       case 'sessions':
         Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const LiveListView()));

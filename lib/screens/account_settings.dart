@@ -84,7 +84,8 @@ class _AccountSettingsViewState extends State<AccountSettingsView> {
               children: [
                 _field(tr('الاسم الأول'), _first),
                 _field(tr('اسم العائلة'), _last),
-                _readonly(tr('رقم الموبايل'), strOf(u['phone'])),
+                // ltr: the number reads +201090872990, not 201090872990+.
+                _readonly(tr('رقم الموبايل'), strOf(u['phone']), ltr: true),
                 if (strOf(u['email']).isNotEmpty)
                   _readonly(tr('الإيميل'), strOf(u['email']), ltr: true),
                 if (strOf(u['code']).isNotEmpty)
@@ -179,16 +180,22 @@ class _AccountSettingsViewState extends State<AccountSettingsView> {
   }
 
   Widget _readonly(String label, String value, {bool ltr = false}) {
+    // A long email or a long code used to run off the right edge (77px on a
+    // 360-wide phone): the value now takes the room that is left and wraps.
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
               style: TextStyle(fontSize: 13, color: Theme2.muted)),
-          const Spacer(),
-          Text(value,
-              textDirection: ltr ? TextDirection.ltr : null,
-              style: const TextStyle(fontSize: 13)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(value,
+                textAlign: ltr ? TextAlign.start : TextAlign.end,
+                textDirection: ltr ? TextDirection.ltr : null,
+                style: const TextStyle(fontSize: 13)),
+          ),
         ],
       ),
     );

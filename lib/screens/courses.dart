@@ -41,6 +41,11 @@ class _CoursesViewState extends State<CoursesView> {
   /// id → {pct, done, total} from /api/student/home, so «كورساتي» and the
   /// dashboard never disagree about a course's progress.
   Map<String, Map<String, dynamic>> _progress = {};
+
+  /// Ali (29 Dec): الكل / مشترك / غير مشترك over the grade's courses, using
+  /// the `enrolled` the student payload already carries.
+  String _filter = 'all';
+
   bool _loading = true;
   String? _error;
 
@@ -112,24 +117,22 @@ class _CoursesViewState extends State<CoursesView> {
   bool _isEnrolled(String id) =>
       _courses.any((c) => strOf(mapOf(c)['id']) == id);
 
-  /// «كورساتي» = the courses the student is actually in, nothing else.
-  /// The platform's whole catalogue with every category lives in «الرئيسية»
-  /// (Ali, 28 Dec).
-  List<Map<String, dynamic>> get _inSelected {
+  /// Every course of the student's own grade: the catalogue's list, with the
+  /// student's copy merged in for the ones he is enrolled in. «كورساتي» then
+  /// filters this by the subscription chips.
+  List<Map<String, dynamic>> get _gradeCourses {
+    final myYear = strOf((Session.i.user ?? const {})['yearId']);
     final out = <String, Map<String, dynamic>>{};
     for (final c in _allCourses) {
+      if (myYear.isNotEmpty && strOf(c['yearId']) != myYear) continue;
       out[strOf(c['id'])] = Map<String, dynamic>.from(c);
     }
-    // The enrolled copy is the richer one (progress, download switch), but it
-    // can arrive without the cover, so keep the public image when it is empty.
     for (final c in _courses.map(mapOf)) {
       final id = strOf(c['id']);
       final base = out[id] ?? <String, dynamic>{};
       final merged = Map<String, dynamic>.from(base)..addAll(c);
       if (strOf(merged['image']).isEmpty) merged['image'] = base['image'];
       if (strOf(merged['title']).isEmpty) merged['title'] = base['title'];
-      // The student payload carries the course without the card's own text
-      // fields, so an empty value there must not wipe the catalogue's.
       for (final k in const [
         'cardBadge',
         'cardTitle',
@@ -141,16 +144,20 @@ class _CoursesViewState extends State<CoursesView> {
       }
       out[id] = merged;
     }
-    final list = <Map<String, dynamic>>[];
-    for (final c in _courses.map(mapOf)) {
-      final id = strOf(c['id']);
-      final merged = out[id];
-      if (merged != null) list.add(merged);
-    }
-    // The platform's own order.
-    list.sort(
-        (a, b) => (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0));
+    final list = out.values.toList()
+      ..sort((a, b) =>
+          (intOf(a['order']) ?? 0).compareTo(intOf(b['order']) ?? 0));
     return list;
+  }
+
+  /// What the chosen chip leaves on screen.
+  List<Map<String, dynamic>> get _shownCourses {
+    final all = _gradeCourses;
+    if (_filter == 'all') return all;
+    return all.where((c) {
+      final enrolled = _isEnrolled(strOf(c['id']));
+      return _filter == 'sub' ? enrolled : !enrolled;
+    }).toList();
   }
 
   @override
@@ -184,6 +191,16 @@ class _CoursesViewState extends State<CoursesView> {
                         title: tr('كورساتي'),
                         subtitle: tr('الكورسات اللي أنت مشترك فيها'),
                       ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _filterChip('all', tr('الكل'), Theme2.navy),
+                          _filterChip('sub', tr('مشترك'), Theme2.ok),
+                          _filterChip('not', tr('غير مشترك'), Theme2.primary),
+                        ],
+                      ),
                       const SizedBox(height: 14),
                       ..._trackBodyChildren(),
                     ],
@@ -192,8 +209,31 @@ class _CoursesViewState extends State<CoursesView> {
     );
   }
 
+  /// One of the three chips: the chosen one is filled with its own colour,
+  /// the others keep the bordered look of the cards.
+  Widget _filterChip(String key, String label, Color color) {
+    final on = _filter == key;
+    return GestureDetector(
+      onTap: () => setState(() => _filter = key),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? color : color.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: on ? color : color.withOpacity(0.35)),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: on ? Colors.white : color)),
+      ),
+    );
+  }
+
   List<Widget> _trackBodyChildren() {
-    final courses = _inSelected;
+    final courses = _shownCourses;
     if (courses.isEmpty) {
       return [
         MessageView(

@@ -61,6 +61,8 @@ const Map<String, String> kEn = {
   'مدفوعة': 'Paid',
   'مشترك': 'Enrolled',
   'مش مشترك': 'Not enrolled',
+  'غير مشترك': 'Not enrolled',
+  'الكل': 'All',
   'متاح للاشتراك': 'Available',
   'متاحة': 'Available',
   'مش متاحة': 'Not available',

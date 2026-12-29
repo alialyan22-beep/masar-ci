@@ -7,7 +7,6 @@ import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import 'blog.dart';
 import 'catalog.dart';
-import 'contact.dart';
 import 'courses.dart' show CourseDetailView;
 import '../i18n.dart';
 
@@ -42,12 +41,8 @@ class PlatformHomeView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
             children: [
-              // 0) إعلانات المنصة: the owner panel's own announcements, rotating
-              // above everything else. With nothing in the panel the strip is
-              // not there at all, so the page starts with the hero as before.
-              const _AdsStrip(),
-
-              // 1) Hero: the platform's own title and description.
+              // 1) Hero: the platform's own title and description. It is the
+              // first thing on the page and it does not move.
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
@@ -81,27 +76,16 @@ class PlatformHomeView extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               color: Color(0xFFEBC57A))),
                     ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _heroButton(context, tr('تصفح الكورسات'), () {
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => const CatalogView()));
-                          }, wide: true),
-                        ),
-                        const SizedBox(width: 10),
-                        _heroButton(context, tr('تواصل معنا'), () {
-                          Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => const ContactView()));
-                        }, outlined: true),
-                      ],
-                    ),
                   ],
                 ),
               ),
 
-              // 2) المسارات: every branch on the platform.
+              // 2) إعلانات المنصة: the owner panel's own announcements,
+              // rotating under the card. With nothing in the panel the strip is
+              // not there at all.
+              const _AdsStrip(),
+
+              // 3) المسارات: every branch on the platform.
               if (categories.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 SectionTitle(tr('المسارات التعليميـــــة')),
@@ -116,7 +100,7 @@ class PlatformHomeView extends StatelessWidget {
                 ),
               ],
 
-              // 3) كل كورسات المنصة.
+              // 4) كل كورسات المنصة.
               if (courses.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 SectionTitle(tr('كل الكورسات (${courses.length})'),
@@ -165,30 +149,6 @@ class PlatformHomeView extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _heroButton(BuildContext context, String label, VoidCallback onTap,
-      {bool outlined = false, bool wide = false}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        alignment: wide ? Alignment.center : null,
-        padding: EdgeInsets.symmetric(horizontal: wide ? 18 : 16, vertical: 9),
-        decoration: BoxDecoration(
-          color: outlined ? Colors.transparent : Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: outlined
-              ? Border.all(color: Colors.white.withOpacity(0.6))
-              : null,
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: outlined ? Colors.white : Theme2.primary)),
       ),
     );
   }
@@ -445,7 +405,7 @@ class _AdsStripState extends State<_AdsStrip> {
   Widget build(BuildContext context) {
     if (_ads.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(top: 12),
       child: BannerCarousel(ads: _ads, seconds: _seconds),
     );
   }

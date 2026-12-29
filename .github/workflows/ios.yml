@@ -9,8 +9,6 @@ name: ios-ipa
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '*/30 * * * *'
 
 permissions:
   contents: write
@@ -78,6 +76,16 @@ jobs:
           cd build/ipa
           zip -qry masar-unsigned.ipa Payload
           ls -l masar-unsigned.ipa
+      - name: Publish the ipa on the ci-ipa branch for pickup
+        run: |
+          git config user.email ci@local
+          git config user.name ci
+          git checkout -q -B ci-ipa
+          mkdir -p ipa
+          cp build/ipa/masar-unsigned.ipa "ipa/masar-unsigned-${{ matrix.os }}.ipa"
+          git add ipa
+          git commit -q -m "ci: ipa (${{ matrix.os }})"
+          git push -f origin ci-ipa
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa-${{ matrix.os }}

@@ -28,6 +28,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
+      - name: Raise the iOS deployment target (firebase_core needs 13.0)
+        run: |
+          sed -i '' "s/platform :ios, '12.0'/platform :ios, '13.0'/" ios/Podfile
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = 12.0/IPHONEOS_DEPLOYMENT_TARGET = 13.0/g" ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 13.0" ios/Flutter/AppFrameworkInfo.plist || true
+          grep -n "platform :ios" ios/Podfile
+          grep -c "IPHONEOS_DEPLOYMENT_TARGET = 13.0" ios/Runner.xcodeproj/project.pbxproj
       - run: flutter pub get
       - name: Build without code signing
         run: |

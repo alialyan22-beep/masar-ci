@@ -2,11 +2,9 @@
 # tried on a Mac-side simulator or re-signed later. No Apple account involved.
 #
 # GitHub's hosted macOS runners are capacity-starved since Nov 2026: a job can
-# sit queued and be cancelled after ~15 min with runner_id 0 ("The job was not
-# acquired by Runner of type hosted"). It hits the Apple-silicon pool and the
-# Intel pool, and it comes and goes through the day. So this workflow runs on a
-# schedule as well as on demand, across both pools and both images, and the
-# first job that gets a machine produces the ipa.
+# sit queued and be cancelled after ~15 min with runner_id 0. So this workflow
+# runs on a schedule as well as on demand, across both pools and both images,
+# and the first job that gets a machine produces the ipa.
 name: ios-ipa
 
 on:
@@ -29,7 +27,27 @@ jobs:
           flutter-version: '3.24.5'
       - run: flutter pub get
       - name: Build without code signing
-        run: flutter build ios --release --no-codesign
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign 2>&1 | tee /tmp/build.log
+      - name: Report the failure so it can be read without the log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "run ${{ github.run_id }} on ${{ matrix.os }}"
+            echo
+            echo '```'
+            echo "--- disk ---"; df -h / | tail -1
+            echo "--- xcode ---"; xcodebuild -version 2>&1 | head -2
+            echo "--- cocoapods ---"; pod --version 2>&1 | head -2
+            echo "--- flutter ---"; flutter --version 2>&1 | head -2
+            echo "--- build log tail ---"
+            tail -c 4000 /tmp/build.log 2>/dev/null || echo "no build log captured"
+            echo '```'
+          } > /tmp/body.md
+          gh issue create --repo "${{ github.repository }}" --title "ios build failed: ${{ matrix.os }} (run ${{ github.run_id }})" --body-file /tmp/body.md || true
       - name: Wrap the app into an ipa
         run: |
           mkdir -p build/ipa/Payload

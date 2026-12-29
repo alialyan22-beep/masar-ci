@@ -95,13 +95,29 @@ List<BannerAd> bannerAdsFromSettings(Map<String, dynamic> settings) {
       line: (m['line'] ?? m['subtitle'] ?? m['text'] ?? '').toString().trim(),
       image: (m['image'] ?? m['img'] ?? '').toString().trim(),
       buttonText: (m['btnText'] ?? m['buttonText'] ?? '').toString().trim(),
-      buttonUrl: (m['btnUrl'] ?? m['buttonUrl'] ?? '').toString().trim(),
-      order: int.tryParse('${m['order'] ?? i}') ?? i,
+      // The panel saves the link as «btnLink»; older ads carry «btnUrl».
+      buttonUrl: (m['btnUrl'] ??
+              m['buttonUrl'] ??
+              m['btnLink'] ??
+              m['buttonLink'] ??
+              '')
+          .toString()
+          .trim(),
+      // The panel numbers its ads with «order» (0-based, renumbered when the
+      // owner moves one up or down) and an ad with no number counts as 0, so
+      // the app reads the list exactly the way the owner's list reads.
+      order: int.tryParse('${m['order'] ?? 0}') ?? 0,
     );
     if (!ad.isEmpty) ads.add(ad);
   }
-  ads.sort((a, b) => a.order.compareTo(b.order));
-  return ads;
+  // Ascending by «order», and two ads with the same number keep the order the
+  // platform sent them in, so nothing is reshuffled on the way in.
+  final sorted = ads.asMap().entries.toList()
+    ..sort((a, b) {
+      final byOrder = a.value.order.compareTo(b.value.order);
+      return byOrder != 0 ? byOrder : a.key.compareTo(b.key);
+    });
+  return [for (final e in sorted) e.value];
 }
 
 /// The rotation speed set in the panel, in seconds (default 5).
@@ -136,7 +152,16 @@ class BannerCarousel extends StatefulWidget {
 }
 
 class _BannerCarouselState extends State<BannerCarousel> {
-  final _controller = PageController();
+  /// The pages run on forever and every page shows an ad taken modulo the
+  /// list, so «last → first» is one step forward like any other change: no
+  /// rewind back through every ad. Starting far from zero leaves room to
+  /// swipe backwards too.
+  static const int _loops = 1000;
+
+  late PageController _controller;
+
+  int get _firstPage =>
+      widget.ads.isEmpty ? 0 : widget.ads.length * _loops;
 
   /// A poster is shown whole, so its height comes from its own proportions
   /// (width / ratio), capped so it never eats the screen.
@@ -157,6 +182,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
   @override
   void initState() {
     super.initState();
+    _controller = PageController(initialPage: _firstPage);
     _start();
   }
 
@@ -174,6 +200,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
   void didUpdateWidget(covariant BannerCarousel old) {
     super.didUpdateWidget(old);
     if (old.ads.length != widget.ads.length || old.seconds != widget.seconds) {
+      if (widget.ads.isNotEmpty) _page = _page % widget.ads.length;
       _start();
     }
   }
@@ -188,11 +215,16 @@ class _BannerCarouselState extends State<BannerCarousel> {
   void _start() {
     _timer?.cancel();
     if (_reduce || widget.ads.length < 2) return;
-    _timer = Timer.periodic(Duration(seconds: widget.seconds), (_) {
-      if (!mounted || !_controller.hasClients) return;
-      final next = (_page + 1) % widget.ads.length;
-      _controller.animateToPage(next, duration: _slide, curve: Curves.easeOut);
-    });
+    _timer = Timer.periodic(
+        Duration(seconds: widget.seconds), (_) => _advance());
+  }
+
+  /// The next ad: always the page after the one on screen, never a jump back
+  /// to the start.
+  void _advance() {
+    if (!mounted || !_controller.hasClients) return;
+    final at = (_controller.page ?? _firstPage.toDouble()).round();
+    _controller.animateToPage(at + 1, duration: _slide, curve: Curves.easeOut);
   }
 
   /// A finger on the banner pauses the rotation so nobody loses the ad they
@@ -203,9 +235,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
     if (_reduce || widget.ads.length < 2) return;
     _timer?.cancel();
     _timer = Timer(Duration(seconds: widget.seconds + 4), () {
-      if (!mounted || !_controller.hasClients) return;
-      final next = (_page + 1) % widget.ads.length;
-      _controller.animateToPage(next, duration: _slide, curve: Curves.easeOut);
+      _advance();
       _resume();
     });
   }
@@ -222,7 +252,11 @@ class _BannerCarouselState extends State<BannerCarousel> {
     final posterH = math.min(260.0, cons.maxWidth / (ratio <= 0 ? 16 / 9 : ratio));
     return AnimatedContainer(
       duration: _fade,
-      height: poster ? posterH : (widget.compact ? 150 : 216),
+      // With more than one ad the dots take the bottom strip, and the short
+      // banner needs those few pixels back or the button is cut off.
+      height: poster
+          ? posterH
+          : (widget.compact ? (ads.length > 1 ? 158 : 150) : 216),
       child: Stack(
         children: [
           Positioned.fill(
@@ -231,9 +265,9 @@ class _BannerCarouselState extends State<BannerCarousel> {
               onPointerUp: (_) => _resume(),
               child: PageView.builder(
                 controller: _controller,
-                itemCount: ads.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) => _ad(ads[i]),
+                onPageChanged: (i) =>
+                    setState(() => _page = i % ads.length),
+                itemBuilder: (context, i) => _ad(ads[i % ads.length]),
               ),
             ),
           ),

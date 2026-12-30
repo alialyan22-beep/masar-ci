@@ -98,7 +98,8 @@ class _HomeViewState extends State<HomeView> {
   bool _bannerOn = false;
   final ScrollController _scroll = ScrollController();
 
-  bool get _bannerShown => _ads.isNotEmpty && (_bannerOn || kBannerAlwaysOn);
+  bool get _bannerShown =>
+      _ads.isNotEmpty && (_bannerOn || kBannerAlwaysOn) && _blockShown('banner');
 
   @override
   void initState() {
@@ -455,43 +456,69 @@ class _HomeViewState extends State<HomeView> {
               )
             else ...[
               SizedBox(height: _bannerShown ? 0 : 14),
-              // «كمّل درسك» sits over the bottom of the banner, like the
-              // reference: the rose card overlaps the photo a little. With more
-              // than one ad the dots sit under the banner, so the card steps
-              // back to leave them visible.
-              Transform.translate(
-                offset: Offset(
-                    0,
-                    _bannerShown
-                        ? (_ads.length > 1 ? 0 : (kBannerShort ? -10 : -26))
-                        : 0),
-                child: _continueBlock(),
-              ),
-              SizedBox(height: _bannerShown ? 0 : 14),
-              _achievementBlock(),
-              const SizedBox(height: 14),
-              _tasksBlock(),
-              const SizedBox(height: 14),
-              _examsBlock(),
-              const SizedBox(height: 14),
-              _nextLiveBlock(),
-              const SizedBox(height: 14),
-              _progressBlock(),
-              const SizedBox(height: 14),
-              _calendarBlock(),
-              const SizedBox(height: 14),
-              _badgesBlock(),
-              const SizedBox(height: 14),
-              _leaderboardBlock(),
-              const SizedBox(height: 14),
-              _statsGrid(),
-              const SizedBox(height: 14),
-              _suggestedBlock(),
+              // The blocks, their order and their wording come from the
+              // platform (app.homeBlocks).
+              ..._orderedBlocks(),
             ],
           ],
         ),
       ),
     );
+  }
+
+  /// app.homeBlocks: the dashboard's own blocks — their wording, their order
+  /// and whether they show. A key the platform does not send keeps the block
+  /// exactly as the app ships it.
+  Map<String, dynamic>? _blockDef(String key) {
+    for (final b in Api.appHomeBlocks) {
+      if (strOf(b['key']).trim() == key) return b;
+    }
+    return null;
+  }
+
+  bool _blockShown(String key) => boolOf(_blockDef(key)?['show']) != false;
+
+  String _blockLabel(String key, String fallback) {
+    final v = strOf(_blockDef(key)?['label']).trim();
+    return v.isEmpty ? fallback : v;
+  }
+
+  int _blockOrder(String key, int fallback) =>
+      intOf(_blockDef(key)?['order']) ?? fallback;
+
+  /// The body blocks in the platform's order, with «تقدمك في الكورسات»،
+  /// «التقويم» و«أرقامك» pinned where they always sit (the platform does not
+  /// control those three).
+  List<Widget> _orderedBlocks() {
+    final blocks = <String, Widget>{
+      'today': _tasksBlock(),
+      'exams': _examsBlock(),
+      'continue': _continueBlock(),
+      'achievement': _achievementBlock(),
+      'nextLive': _nextLiveBlock(),
+      'badges': _badgesBlock(),
+      'leaderboard': _leaderboardBlock(),
+      'suggested': _suggestedBlock(),
+    };
+    final keys = blocks.keys.where(_blockShown).toList()
+      ..sort((a, b) => _blockOrder(a, blocks.keys.toList().indexOf(a))
+          .compareTo(_blockOrder(b, blocks.keys.toList().indexOf(b))));
+    final out = <Widget>[];
+    for (final k in keys) {
+      out.add(blocks[k]!);
+      if (k == 'nextLive') {
+        out.add(const SizedBox(height: 14));
+        out.add(_progressBlock());
+        out.add(const SizedBox(height: 14));
+        out.add(_calendarBlock());
+      }
+      if (k == 'leaderboard') {
+        out.add(const SizedBox(height: 14));
+        out.add(_statsGrid());
+      }
+      out.add(const SizedBox(height: 14));
+    }
+    return out;
   }
 
   Widget _blockTitle(String title) => Padding(
@@ -588,7 +615,8 @@ class _HomeViewState extends State<HomeView> {
       ),
       child: Column(
         children: [
-          Text(tr('$greet يا $name 👋'),
+          if (_blockShown('greeting'))
+            Text(tr('$greet يا $name 👋'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                   fontSize: 24,
@@ -694,7 +722,7 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _blockTitle(tr('مواعيدك النهاردة')),
+          _blockTitle(_blockLabel('today', tr('مواعيدك النهاردة'))),
           if (rows.isEmpty)
             _emptyLine(tr('كل مهامك مكتملة حالياً'))
           else
@@ -766,7 +794,7 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _blockTitle(tr('امتحاناتك ودرجاتك')),
+          _blockTitle(_blockLabel('exams', tr('امتحاناتك ودرجاتك'))),
           if (latest == null)
             _emptyBox(Icons.assignment_outlined, tr('لسه مفيش امتحانات متصححة'),
                 action: tr('تصفح الكورسات'), onAction: () => goBottomTab(1))
@@ -810,7 +838,7 @@ class _HomeViewState extends State<HomeView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _blockTitle(tr('كمّل من حيث وقفت')),
+            _blockTitle(_blockLabel('continue', tr('كمّل من حيث وقفت'))),
             _emptyLine(tr(
                 'لسه مابدأتش أي درس. ابدأ أول درس وهتلاقي هنا كمّل من حيث وقفت.')),
             Align(
@@ -957,7 +985,7 @@ class _HomeViewState extends State<HomeView> {
         children: [
           Row(
             children: [
-              Expanded(child: _blockTitle(tr('إنجازك'))),
+              Expanded(child: _blockTitle(_blockLabel('achievement', tr('إنجازك')))),
               TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const CertificatesView())),
@@ -1085,7 +1113,7 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _blockTitle(tr('الجلسة القادمة')),
+          _blockTitle(_blockLabel('nextLive', tr('الجلسة القادمة'))),
           if (live == null) ...[
             _emptyBox(Icons.videocam_outlined,
                 tr('مفيش جلسات جاية دلوقتي، خد راحتك.'),
@@ -1421,7 +1449,7 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _blockTitle(tr('شاراتك وإنجازاتك')),
+          _blockTitle(_blockLabel('badges', tr('شاراتك وإنجازاتك'))),
           if (badges.isEmpty)
             _emptyLine(tr('لسه مفيش شارات'))
           else
@@ -1481,7 +1509,7 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _blockTitle(tr('لوحة المتصدرين')),
+          _blockTitle(_blockLabel('leaderboard', tr('لوحة المتصدرين'))),
           Text(tr('المشاركة اختيارية. عند الانضمام يظهر اسمك الأول وصورتك ونقاطك للطلاب المشاركين.'),
               style:
                   TextStyle(fontSize: 12.5, color: Theme2.muted, height: 1.6)),
@@ -1570,7 +1598,7 @@ class _HomeViewState extends State<HomeView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _blockTitle(tr('كورسات مقترحة')),
+        _blockTitle(_blockLabel('suggested', tr('كورسات مقترحة'))),
         for (final c in _suggested)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

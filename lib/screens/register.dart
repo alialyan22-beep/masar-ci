@@ -39,7 +39,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// (app.texts.consent / app.texts.terms), with the shipped wording as the
   /// fallback.
   String get _consentLabel {
-    final t = strOf(Api.appTexts['consent']).trim();
+    final line = strOf(Api.appTexts['termsLine']).trim();
+    final t = line.isEmpty ? strOf(Api.appTexts['consent']).trim() : line;
     return t.isEmpty ? tr('أوافق على الشروط والأحكام وسياسة الخصوصية') : t;
   }
 

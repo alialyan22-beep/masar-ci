@@ -211,9 +211,15 @@ class _CoursesViewState extends State<CoursesView> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          _filterChip('all', tr('الكل'), Theme2.navy),
-                          _filterChip('sub', tr('مشترك'), Theme2.ok),
-                          _filterChip('not', tr('غير مشترك'), Theme2.primary),
+                          _filterChip('all', _chipText('chipAll', tr('الكل')),
+                              Theme2.navy),
+                          _filterChip(
+                              'sub',
+                              _chipText('chipSubscribed', tr('مشترك')),
+                              Theme2.ok),
+                          _filterChip('not',
+                              _chipText('chipNotSubscribed', tr('غير مشترك')),
+                              Theme2.primary),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -222,6 +228,13 @@ class _CoursesViewState extends State<CoursesView> {
                   ),
       ),
     );
+  }
+
+  /// A chip label the platform controls (app.texts), with the app's own as
+  /// the fallback.
+  String _chipText(String key, String fallback) {
+    final v = strOf(Api.appTexts[key]).trim();
+    return v.isEmpty ? fallback : v;
   }
 
   /// One of the three chips: the chosen one is filled with its own colour,

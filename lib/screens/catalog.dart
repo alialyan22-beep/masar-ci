@@ -161,6 +161,13 @@ class _CatalogViewState extends State<CatalogView> {
   /// Ali (30 Dec): the grade decides the account. A course that carries a
   /// grade other than the student's is never listed, and only a course with no
   /// grade at all is open to everyone.
+  /// A wording the platform controls (app.texts), with the app's own as the
+  /// fallback.
+  String _t(String key, String fallback) {
+    final v = strOf(Api.appTexts[key]).trim();
+    return v.isEmpty ? fallback : v;
+  }
+
   bool _matchYear(Map<String, dynamic> c) {
     final cy = strOf(c['yearId']);
     final my = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
@@ -262,13 +269,15 @@ class _CatalogViewState extends State<CatalogView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr('كل الكورسات'),
+                    Text(_t('coursesTitle', tr('كل الكورسات')),
                         style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             color: Colors.white)),
                     SizedBox(height: 4),
-                    Text(tr('اختار الكورس اللي يناسبك وابدأ من أول درس.'),
+                    Text(
+                        _t('coursesSubtitle',
+                            tr('اختار الكورس اللي يناسبك وابدأ من أول درس.')),
                         style: TextStyle(
                             fontSize: 12.5, color: Color(0xE6FFFFFF))),
                   ],

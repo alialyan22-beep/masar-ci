@@ -90,9 +90,12 @@ class ToolDef {
 /// image and an order per id. Anything it does not send keeps the shipped
 /// wording, so a missing block changes nothing.
 List<ToolDef> studyTools() {
+  // Two of the platform's ids differ from the app's own names.
+  const alias = <String, String>{'cards': 'flashcards', 'streak': 'goals'};
   final remote = <String, Map<String, dynamic>>{
     for (final t in Api.appTools)
-      if (strOf(t['id']).isNotEmpty) strOf(t['id']): t
+      if (strOf(t['id']).isNotEmpty)
+        (alias[strOf(t['id'])] ?? strOf(t['id'])): t
   };
   final order = <String, int>{};
   for (var i = 0; i < kStudyTools.length; i++) {
@@ -103,11 +106,17 @@ List<ToolDef> studyTools() {
     final r = remote[base.id] ?? const <String, dynamic>{};
     if (boolOf(r['show']) == false) continue;
     final img = strOf(r['image']).trim();
+    final title = strOf(r['title']).trim().isEmpty
+        ? strOf(r['label']).trim()
+        : strOf(r['title']).trim();
+    final desc = strOf(r['desc']).trim().isEmpty
+        ? strOf(r['text']).trim()
+        : strOf(r['desc']).trim();
     list.add(ToolDef(
       base.id,
       img,
-      strOf(r['label']).trim().isEmpty ? base.title : strOf(r['label']),
-      strOf(r['text']).trim().isEmpty ? base.description : strOf(r['text']),
+      title.isEmpty ? base.title : title,
+      desc.isEmpty ? base.description : desc,
       base.open,
     ));
     final o = intOf(r['order']);

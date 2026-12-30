@@ -5,6 +5,7 @@ import '../platform.dart';
 import '../session.dart';
 import '../ui.dart';
 import '../widgets/shell.dart';
+import 'platform_home.dart';
 import 'account.dart';
 import 'blog.dart';
 import 'catalog.dart';
@@ -45,6 +46,12 @@ class MenuView extends StatelessWidget {
           // وحسابي ومحادثاتي والتقويم والبحث ولوحة المتصدرين are not here:
           // the first four live in the bottom bar, the calendar, the search
           // and the leaderboard live inside لوحة التحكم.
+          // «الرئيسية» moved here from the bottom bar (Ali, 30 Dec): the bar
+          // now carries لوحة التحكم، كورساتي، امتحاناتي، محادثاتي، حسابي.
+          _row(context, Icons.home_outlined, tr('الرئيسية'), () {
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const PlatformHomeView()));
+          }),
           _row(context, Icons.card_giftcard, tr('الكورسات المجانية'), () {
             Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => const FreeCoursesView()));

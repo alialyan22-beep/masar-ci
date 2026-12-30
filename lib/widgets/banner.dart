@@ -18,6 +18,7 @@ import '../screens/library.dart';
 import '../screens/live.dart';
 import '../screens/messages.dart';
 import '../screens/notifications.dart';
+import '../screens/platform_home.dart';
 import '../screens/orders.dart';
 import '../screens/tools.dart';
 import 'shell.dart';
@@ -528,14 +529,16 @@ class _BannerCarouselState extends State<BannerCarousel> {
         }
         break;
       case 'dashboard':
-        goBottomTab(4);
+        goBottomTab(0);
         break;
       case 'home':
-        goBottomTab(0);
+        // «الرئيسية» is a screen of its own now, opened from the side menu.
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const PlatformHomeView()));
         break;
       case 'account':
       case 'profile':
-        openAccount(context);
+        goBottomTab(4);
         break;
       case 'live':
       case 'live-sessions':

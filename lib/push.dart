@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'ui.dart';
-import 'screens/account.dart';
 import 'screens/certificates.dart';
 import 'screens/library.dart';
 import 'screens/live.dart';
@@ -229,7 +228,8 @@ class Push {
     } else if (link.contains('order')) {
       page = const OrdersView();
     } else if (link.contains('profile') || link.contains('account')) {
-      page = const AccountView();
+      goBottomTab(4);
+      return;
     } else if (link.contains('course')) {
       goBottomTab(1);
       return;

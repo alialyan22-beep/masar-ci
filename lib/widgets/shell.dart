@@ -13,29 +13,29 @@ final ValueNotifier<int> appBottomTab = ValueNotifier<int>(0);
 
 /// The five tabs. English uses the short forms so nothing is cut on the bar.
 const List<String> _enTabLabels = [
-  'Home',
+  'Dashboard',
   'Courses',
   'Exams',
   'Chats',
-  'Dashboard',
+  'Account',
 ];
 
 List<String> get kBottomLabels => I18n.isEn
     ? _enTabLabels
     : [
-        tr('الرئيسية'),
+        tr('لوحة التحكم'),
         tr('كورساتي'),
         tr('امتحاناتي'),
         tr('محادثاتي'),
-        tr('لوحة التحكم'),
+        tr('حسابي'),
       ];
 
 const List<List<IconData>> kBottomIcons = [
-  [Icons.home_outlined, Icons.home],
+  [Icons.dashboard_outlined, Icons.dashboard],
   [Icons.menu_book_outlined, Icons.menu_book],
   [Icons.assignment_outlined, Icons.assignment],
   [Icons.forum_outlined, Icons.forum],
-  [Icons.dashboard_outlined, Icons.dashboard],
+  [Icons.person_outline, Icons.person],
 ];
 
 /// «حسابي» is a page now, not a tab: the drawer row and the top-bar avatar
@@ -308,10 +308,10 @@ class ShellScaffold extends StatelessWidget {
             title: title,
             onBack: canPop ? () => Navigator.of(context).maybePop() : null,
             onNotifications: () => openNotifications(context),
-            onDashboard: () => goBottomTab(4),
+            onDashboard: () => goBottomTab(0),
             onCourses: () => goBottomTab(1),
             onExams: () => goBottomTab(2),
-            onAccount: () => openAccount(context),
+            onAccount: () => goBottomTab(4),
           ),
           // Breathing room so no screen's last row or button ends up flush
           // against the bottom bar.

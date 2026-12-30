@@ -1,8 +1,19 @@
-# Windows only, so it never waits behind the macOS queue.
+# Windows build on GitHub's own runner, so nobody has to install Flutter and
+# Visual Studio on a laptop. The runner image now ships Visual Studio 2026,
+# which the pinned Flutter does not know, so the 2022 C++ build tools are
+# installed first and Flutter finds them through vswhere.
 name: windows-build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'windows/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/windows.yml'
 
 jobs:
   guard:
@@ -14,24 +25,42 @@ jobs:
 
   windows:
     needs: guard
-    name: Windows (exe)
+    name: Windows (exe + zip)
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-      - name: What Visual Studio is on this runner
+
+      - name: Install the Visual Studio 2022 C++ build tools
         shell: pwsh
         run: |
+          choco install visualstudio2022buildtools --no-progress --limit-output `
+            --package-parameters "--quiet --wait --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" | Out-String | Write-Host
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          if (Test-Path $vswhere) {
-            & $vswhere -products * -format json | Out-String | Write-Host
-            & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Write-Host
-          } else { Write-Host "vswhere not found" }
+          & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
+
+      - run: flutter config --enable-windows-desktop
       - run: flutter pub get
       - run: flutter build windows --release
+
+      - name: Pack the release folder into one zip
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)' ).Matches[0].Groups[1].Value
+          $out = "masar-windows-$version.zip"
+          if (Test-Path "build\windows\x64\runner\Release") {
+            Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath $out -Force
+          } else {
+            Compress-Archive -Path "build\windows\runner\Release\*" -DestinationPath $out -Force
+          }
+          Write-Host "created $out"
+          Get-Item $out | Select-Object Name,Length | Format-List
+
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
-          path: build/windows/x64/runner/Release/
+          name: masar-windows
+          path: masar-windows-*.zip
+          if-no-files-found: error

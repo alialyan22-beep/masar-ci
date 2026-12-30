@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
-import '../main.dart' show openUrl;
+import '../main.dart' show openUrl, openWhatsApp;
 import '../platform.dart';
 import '../session.dart';
 import '../ui.dart';
@@ -687,11 +687,7 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
           else
             // Ali (30 Dec): the one approved wording for a paid course is
             // «اسأل عن الاشتراك» — no buy, pay or payment link anywhere.
-            PrimaryButton(
-              tr('اسأل عن الاشتراك'),
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ContactView())),
-            ),
+            PrimaryButton(tr('اسأل عن الاشتراك'), onTap: openWhatsApp),
           const SizedBox(height: 10),
           Text(
               _isFree && !_enrolled

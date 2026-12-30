@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../session.dart';
-import '../main.dart' show openUrl;
+import '../main.dart' show openUrl, openWhatsApp;
 import '../platform.dart';
 import '../ui.dart';
 import '../widgets/shell.dart';
@@ -158,6 +158,10 @@ class _LiveListViewState extends State<LiveListView> {
     );
   }
 
+  /// A session the student has to subscribe to before it opens.
+  bool _paid(Map<String, dynamic> s) =>
+      boolOf(s['free']) != true && (numOf(s['price']) ?? 0) > 0;
+
   /// الجريد · الفئة · المادة · المدرس, each one only when the platform has it.
   List<String> _sessionMeta(Map<String, dynamic> s) {
     final year = strOf(s['year']);
@@ -240,9 +244,13 @@ class _LiveListViewState extends State<LiveListView> {
               SizedBox(
                 height: 38,
                 child: ElevatedButton(
-                  onPressed: meeting.isNotEmpty
-                      ? () => openUrl(meeting)
-                      : (_joining == id ? null : () => _join(id)),
+                  // Ali (30 Dec): a paid session offers «اسأل عن الاشتراك», which
+                  // opens the academy's WhatsApp — never a payment link.
+                  onPressed: _paid(s)
+                      ? openWhatsApp
+                      : (meeting.isNotEmpty
+                          ? () => openUrl(meeting)
+                          : (_joining == id ? null : () => _join(id))),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Theme2.primary,
                     foregroundColor: Colors.white,
@@ -253,7 +261,11 @@ class _LiveListViewState extends State<LiveListView> {
                   child: Text(
                       _joining == id
                           ? tr('جاري…')
-                          : (meeting.isNotEmpty ? tr('افتح الجلسة') : tr('دخول الجلسة')),
+                          : (_paid(s)
+                              ? tr('اسأل عن الاشتراك')
+                              : (meeting.isNotEmpty
+                                  ? tr('افتح الجلسة')
+                                  : tr('دخول الجلسة'))),
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
@@ -351,6 +363,12 @@ void showSessionDetail(BuildContext context, Map<String, dynamic> s,
               child: ElevatedButton(
                 onPressed: () {
                   Navigator.of(ctx).pop();
+                  // Ali (30 Dec): «اسأل عن الاشتراك» opens the academy's
+                  // WhatsApp for a paid session.
+                  if (!free) {
+                    openWhatsApp();
+                    return;
+                  }
                   onJoin?.call();
                 },
                 style: ElevatedButton.styleFrom(

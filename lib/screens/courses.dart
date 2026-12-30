@@ -4,8 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -13,7 +11,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../api.dart';
 import '../session.dart';
 import '../platform.dart';
-import '../main.dart' show openUrl;
 import '../ui.dart';
 import 'catalog.dart';
 import 'exams.dart';
@@ -603,6 +600,8 @@ class CourseDetailView extends StatelessWidget {
     );
   }
 
+  /// Ali (30 Dec): the file opens inside the app. Nothing leaves it — no
+  /// external viewer, no browser.
   Future<void> _downloadLesson(
       BuildContext context, Map<String, dynamic> lesson) async {
     final id = strOf(lesson['id']);
@@ -610,42 +609,14 @@ class CourseDetailView extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final bytes = await Api.download(CourseDownload.lessonDownloadPath(id));
-      final dir = await _pdfFolder();
-      final raw = strOf(lesson['pdfUrl']).split('/').where((p) => p.isNotEmpty);
-      final name = raw.isEmpty ? 'lesson-$id.pdf' : raw.last;
-      final file = File('${dir.path}/$name');
-      await file.writeAsBytes(bytes, flush: true);
-      messenger.showSnackBar(
-          SnackBar(content: Text(tr('تم تحميل الملف: $name'))));
-      try {
-        await OpenFilex.open(file.path);
-      } catch (_) {}
+      if (!context.mounted) return;
+      await openPdfInApp(context, Uint8List.fromList(bytes),
+          title: 'ملف الدرس');
     } catch (e) {
       messenger.showSnackBar(SnackBar(
           content: Text(
               e is ApiException ? e.message : tr('تعذر تحميل الملف'))));
     }
-  }
-
-  /// Where a downloaded lesson PDF goes: the phone's own «Masar» folder on
-  /// Android, the Downloads folder on a computer. Never the app's cache.
-  Future<Directory> _pdfFolder() async {
-    if (Platform.isAndroid) {
-      try {
-        final ext = await getExternalStorageDirectory();
-        if (ext != null) {
-          final dir = Directory('${ext.path}/Masar');
-          if (!dir.existsSync()) dir.createSync(recursive: true);
-          return dir;
-        }
-      } catch (_) {}
-      return getApplicationDocumentsDirectory();
-    }
-    try {
-      final d = await getDownloadsDirectory();
-      if (d != null) return d;
-    } catch (_) {}
-    return getApplicationDocumentsDirectory();
   }
 }
 
@@ -1017,7 +988,6 @@ class CourseDownload {
 }
 
 class _MegaQuizDownloadState extends State<MegaQuizDownload> {
-  String _drive = '';
   bool _busy = false;
   bool _allowed = true;
 
@@ -1030,25 +1000,12 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
   Future<void> _load() async {
     await CourseDownload.load();
     if (!mounted) return;
-    // Android only, like the platform: the button is never shown on iOS.
-    if (!CourseDownload.isAndroid ||
-        !CourseDownload.of(widget.courseId) ||
-        !CourseDownload.lessonUnlocked(widget.courseId, widget.lesson)) {
+    // Android only, like the platform: the button is never shown on iOS. What
+    // the student may open is the server's call, not the «كورساتي» list.
+    if (!CourseDownload.isAndroid || !CourseDownload.of(widget.courseId)) {
       setState(() => _allowed = false);
       return;
     }
-    await _loadDrive();
-  }
-
-  Future<void> _loadDrive() async {
-    if (widget.courseId.isEmpty) return;
-    try {
-      final d = await Api.publicGet(
-          '/api/public/exam-drive?course=${widget.courseId}');
-      final url = strOf(d['url']).trim();
-      if (!mounted || url.isEmpty) return;
-      setState(() => _drive = url);
-    } catch (_) {}
   }
 
   /// `/api/student/lesson/<id>/download` — the platform's own download route,
@@ -1064,21 +1021,17 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
     return '/api/student/file/${Uri.encodeComponent(name)}/download';
   }
 
+  /// Ali (30 Dec): the file is downloaded from the platform and opened inside
+  /// the app — no browser, no Google Drive folder, no «open with».
   Future<void> _run() async {
-    if (_drive.isNotEmpty) {
-      await openUrl(_drive);
-      return;
-    }
     final path = _filePath;
     if (path.isEmpty) return;
     setState(() => _busy = true);
     try {
       final bytes = await Api.download(path);
-      final dir = await getTemporaryDirectory();
-      final raw = strOf(widget.lesson['pdfUrl']).split('/').last;
-      final file = File('${dir.path}/${raw.isEmpty ? 'lesson.pdf' : raw}');
-      await file.writeAsBytes(bytes, flush: true);
-      await OpenFilex.open(file.path);
+      if (!mounted) return;
+      await openPdfInApp(context, Uint8List.fromList(bytes),
+          title: 'ملف الدرس');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -1092,7 +1045,7 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
   @override
   Widget build(BuildContext context) {
     if (!_allowed) return const SizedBox.shrink();
-    final has = _drive.isNotEmpty || _filePath.isNotEmpty;
+    final has = _filePath.isNotEmpty;
     if (!has) return const SizedBox.shrink();
     return SizedBox(
       width: double.infinity,

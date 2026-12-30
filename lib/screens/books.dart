@@ -177,7 +177,7 @@ class BooksView extends StatelessWidget {
                     Icon(Icons.chat_bubble_outline,
                         size: 15, color: Color(0xFF128C4A)),
                     SizedBox(width: 6),
-                    Text(tr('تواصل معنا'),
+                    Text(tr('اسأل عن السعر'),
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

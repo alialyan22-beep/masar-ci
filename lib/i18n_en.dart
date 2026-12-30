@@ -628,6 +628,7 @@ const Map<String, String> kEn = {
   'ابعتلنا رسالة وهنرد عليك في أقرب وقت.': 'Send us a message and we will reply soon.',
   'استفسار': 'Enquiry',
   'اسأل عن الاشتراك': 'Ask about joining',
+  'اسأل عن السعر': 'Ask about the price',
   'تم إرسال رسالتك، شكرًا لك ✅': 'Your message was sent, thank you ✅',
   'كله من جوه التطبيق، من غير متصفح.': 'Everything inside the app, no browser.',
   'للاشتراك كلّمنا من داخل التطبيق.': 'To join, message us from inside the app.',

@@ -94,12 +94,13 @@ class _AccountViewState extends State<AccountView> {
       _saved = false;
     });
     try {
-      // Ali (30 Dec): only the name is written back. The phone is shown, not
-      // edited, and the academic fields (القسم / السنة / المحافظة) are never
-      // sent in the save.
+      // Ali (30 Dec): the name and the email are what is written back. The
+      // phone and the parent's number are shown, not edited, and the academic
+      // fields (القسم / السنة / المحافظة) are never sent in the save.
       await Api.put('/api/me', {
         'firstName': _first.text.trim(),
         'lastName': _last.text.trim(),
+        'email': _email.text.trim(),
       });
       await Session.i.refreshUser();
       if (!mounted) return;
@@ -173,14 +174,15 @@ class _AccountViewState extends State<AccountView> {
                 const SizedBox(height: 12),
                 _field(tr('الاسم الأول'), _first),
                 _field(tr('الاسم الأخير'), _last),
-                // Ali (30 Dec): the phone is locked for display, and only the
-                // name is editable.
+                // Ali (30 Dec): the phone and the parent's number are locked
+                // for display; the email and the name are the editable ones.
                 _locked(tr('الهاتف'), _phone.text.trim(), ltr: true),
-                if (_email.text.trim().isNotEmpty)
-                  _locked(tr('البريد الإلكتروني'), _email.text.trim(), ltr: true),
-                if (_parentPhone.text.trim().isNotEmpty)
-                  _locked(tr('رقم ولي الأمر'), _parentPhone.text.trim(),
-                      ltr: true),
+                _field(tr('البريد الإلكتروني'), _email,
+                    keyboard: TextInputType.emailAddress,
+                    hint: 'example@mail.com',
+                    ltr: true),
+                _locked(tr('رقم ولي الأمر'), _parentPhone.text.trim(),
+                    ltr: true),
                 const SizedBox(height: 6),
                 Text(tr('المعلومات الأكاديمية'),
                     style: TextStyle(

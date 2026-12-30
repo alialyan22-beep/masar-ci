@@ -16,8 +16,12 @@ class PdfViewScreen extends StatefulWidget {
 }
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
-  late final PdfControllerPinch _controller =
-      PdfControllerPinch(document: PdfDocument.openData(widget.bytes));
+  /// «بيفتح صغير وبعدين يكبر»: the pinch viewer laid the page out from a small
+  /// preview and then enlarged it, and it does not run on Windows at all
+  /// (pdfx throws there). This viewer fits the page to the screen from the
+  /// first frame and keeps pinch zoom.
+  late final PdfController _controller =
+      PdfController(document: PdfDocument.openData(widget.bytes));
   bool _failed = false;
 
   @override
@@ -40,8 +44,11 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                   ? Center(
                       child: Text(tr('تعذر عرض الملف'),
                           style: TextStyle(color: Colors.white70)))
-                  : PdfViewPinch(
+                  : PdfView(
                       controller: _controller,
+                      scrollDirection: Axis.vertical,
+                      backgroundDecoration:
+                          const BoxDecoration(color: Colors.black),
                       onDocumentError: (Object error) {
                         if (mounted) setState(() => _failed = true);
                       },

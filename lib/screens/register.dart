@@ -149,6 +149,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return ShellScaffold(
       title: tr('إنشاء حساب'),
+      // Ali (30 Dec): no bottom bar on the registration screen.
+      tabs: false,
       child: _loadingLists
           ? const LoadingBox()
           : ListView(

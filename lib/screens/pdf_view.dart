@@ -4,6 +4,66 @@ import 'package:flutter/material.dart';
 import 'package:pdfx/pdfx.dart';
 import '../i18n.dart';
 
+/// Pinch to zoom + double tap to zoom in and back, around the point that was
+/// tapped, for anything that is shown full screen (a PDF page or a page
+/// picture). Ali (30 Dec): the lesson file opens inside the app only, with the
+/// two fingers and the double tap.
+class ZoomBox extends StatefulWidget {
+  const ZoomBox({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<ZoomBox> createState() => _ZoomBoxState();
+}
+
+class _ZoomBoxState extends State<ZoomBox> {
+  final _ctl = TransformationController();
+  Offset _tap = Offset.zero;
+
+  static const double _zoomed = 2.5;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  bool get _isZoomed => _ctl.value.getMaxScaleOnAxis() > 1.05;
+
+  void _toggle() {
+    final box = context.findRenderObject() as RenderBox?;
+    final size = box?.size ?? Size.zero;
+    if (_isZoomed) {
+      _ctl.value = Matrix4.identity();
+      return;
+    }
+    // Zoom in around the tap, kept inside the page.
+    final p = Offset(
+      _tap.dx.clamp(0.0, size.width),
+      _tap.dy.clamp(0.0, size.height),
+    );
+    _ctl.value = Matrix4.identity()
+      ..translate(p.dx, p.dy)
+      ..scale(_zoomed)
+      ..translate(-p.dx, -p.dy);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onDoubleTapDown: (d) => _tap = d.localPosition,
+      onDoubleTap: _toggle,
+      child: InteractiveViewer(
+        transformationController: _ctl,
+        minScale: 1,
+        maxScale: 5,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// Shows a lesson file inside the app. The bytes stay in memory: nothing is
 /// written to the device and there is no save, share or "open with" action.
 class PdfViewScreen extends StatefulWidget {
@@ -16,12 +76,10 @@ class PdfViewScreen extends StatefulWidget {
 }
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
-  /// «بيفتح صغير وبعدين يكبر»: the pinch viewer laid the page out from a small
-  /// preview and then enlarged it, and it does not run on Windows at all
-  /// (pdfx throws there). This viewer fits the page to the screen from the
-  /// first frame and keeps pinch zoom.
-  late final PdfController _controller =
-      PdfController(document: PdfDocument.openData(widget.bytes));
+  /// The pinch viewer: every page fits the screen from the first frame, two
+  /// fingers zoom, and a double tap zooms in and back (photo_view underneath).
+  late final PdfControllerPinch _controller =
+      PdfControllerPinch(document: PdfDocument.openData(widget.bytes));
   bool _failed = false;
 
   @override
@@ -44,9 +102,10 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                   ? Center(
                       child: Text(tr('تعذر عرض الملف'),
                           style: TextStyle(color: Colors.white70)))
-                  : PdfView(
+                  : PdfViewPinch(
                       controller: _controller,
                       scrollDirection: Axis.vertical,
+                      padding: 0,
                       backgroundDecoration:
                           const BoxDecoration(color: Colors.black),
                       onDocumentError: (Object error) {

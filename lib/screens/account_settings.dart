@@ -51,7 +51,9 @@ class _AccountSettingsViewState extends State<AccountSettingsView> {
       'firstName': _first.text.trim(),
       'lastName': _last.text.trim(),
     };
-    for (final k in ['phone', 'email', 'parentPhone', 'yearId']) {
+    // Ali (30 Dec): the academic fields are never part of the save; the
+    // phone and email ride along unchanged only so the server keeps them.
+    for (final k in ['phone', 'email', 'parentPhone']) {
       final v = strOf(u[k]);
       if (v.isNotEmpty) body[k] = v;
     }

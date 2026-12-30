@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../session.dart';
 import '../ui.dart';
 import '../widgets/course_card.dart';
 import 'books.dart';
@@ -64,10 +65,16 @@ class _SearchViewState extends State<SearchView> {
       } catch (_) {}
       if (!mounted) return;
       setState(() {
+        // Ali (30 Dec): the grade decides the account, so another grade's
+        // courses never show up in search.
+        final my = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
         _courses = listOf(d['courses'])
             .map(mapOf)
             .where((c) => c['active'] != false)
-            .toList();
+            .where((c) {
+          final cy = strOf(c['yearId']);
+          return cy.isEmpty || my.isEmpty || cy == my;
+        }).toList();
         _exams = exams;
         _books = books;
         _loading = false;

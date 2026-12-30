@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../platform.dart';
 import '../ui.dart';
-import 'books.dart';
 import 'pdf_view.dart';
 import 'contact.dart';
 import '../widgets/shell.dart';
@@ -44,50 +43,23 @@ class LibraryView extends StatelessWidget {
                         : tr('لو محتاج كتاب أو ملزمة، كلّمنا ونقولك المتاح.'),
                     style: TextStyle(fontSize: 12, color: Theme2.muted)),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 42,
-                        child: ElevatedButton(
-                          onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const BooksView())),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme2.primary.withOpacity(0.10),
-                            foregroundColor: Theme2.primary,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: Text(kIsIOS ? tr('الكتب والملازم') : tr('الموقع'),
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600)),
-                        ),
-                      ),
+                SizedBox(
+                  height: 42,
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ContactView())),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme2.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 42,
-                        child: ElevatedButton(
-                          onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                  builder: (_) => const ContactView())),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme2.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: Text(tr('تواصل معنا'),
-                              style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600)),
-                        ),
-                      ),
-                    ),
-                  ],
+                    child: Text(tr('تواصل معنا'),
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
                 ),
               ],
             ),

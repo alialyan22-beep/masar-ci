@@ -439,6 +439,47 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
     _load();
   }
 
+  /// Ali (30 Dec): the exam's start time is kept on the server, so closing
+  /// the screen or the app does not restart the countdown. The platform keeps
+  /// it in the same place, `/api/student/tooldata/examprog`, under the exam id
+  /// as `end` (a millisecond timestamp), beside the answers it stores there.
+  Future<int> _serverDeadline(int durationMinutes) async {
+    final fresh = DateTime.now().millisecondsSinceEpoch + durationMinutes * 60000;
+    try {
+      final r = await Api.get('/api/student/tooldata/examprog');
+      final all = r['data'] is Map
+          ? Map<String, dynamic>.from(mapOf(r['data']))
+          : <String, dynamic>{};
+      final mine = all[widget.examId];
+      if (mine is Map) {
+        final end = intOf(mine['end']);
+        // A deadline already in the past stays in the past: the exam is over.
+        if (end != null && end > 0) return end;
+      }
+      all[widget.examId] = {
+        if (mine is Map) ...mapOf(mine),
+        'end': fresh,
+      };
+      await Api.put('/api/student/tooldata/examprog', {'data': all});
+      return fresh;
+    } catch (_) {
+      return fresh;
+    }
+  }
+
+  /// The deadline is dropped from the server once the exam is handed in, the
+  /// same way the platform clears its own copy.
+  Future<void> _clearDeadline() async {
+    try {
+      final r = await Api.get('/api/student/tooldata/examprog');
+      if (r['data'] is! Map) return;
+      final all = Map<String, dynamic>.from(mapOf(r['data']));
+      if (!all.containsKey(widget.examId)) return;
+      all.remove(widget.examId);
+      await Api.put('/api/student/tooldata/examprog', {'data': all});
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -449,11 +490,18 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
       if (!mounted) return;
       final exam = r['exam'] == null ? null : mapOf(r['exam']);
       final duration = intOf(exam?['duration']) ?? 0;
+      var left = 0;
+      if (duration > 0) {
+        final end = await _serverDeadline(duration);
+        left = ((end - DateTime.now().millisecondsSinceEpoch) / 1000).round();
+        if (left < 0) left = 0;
+      }
+      if (!mounted) return;
       setState(() {
         _exam = exam;
         _loading = false;
         if (duration > 0) {
-          _remaining = duration * 60;
+          _remaining = left;
           _started = true;
         }
       });
@@ -662,6 +710,8 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
       _timer?.cancel();
       final result =
           r['result'] == null ? <String, dynamic>{} : mapOf(r['result']);
+      _markSeen(strOf(result['id']));
+      _clearDeadline();
       setState(() {
         _result = result;
         _started = false;
@@ -728,6 +778,8 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
                 _resultCard(_result!),
               ],
             ),
+            const SizedBox(height: 12),
+            _reviewCard(_result!),
           ] else if (_exam != null) ...[
             if (_remaining > 0)
               Padding(
@@ -852,6 +904,131 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
         ],
       ),
     );
+  }
+
+  /// Remembers that this result was seen, so the celebration is not repeated
+  /// the next time the app opens.
+  Future<void> _markSeen(String id) async {
+    if (id.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('masar.seenResult.${widget.examId}', id);
+    } catch (_) {}
+  }
+
+  /// Ali (30 Dec): the result shows the student's own answer for every
+  /// question, whether it was right or wrong, and the right choice whenever it
+  /// was wrong. The server sends that as `details` with the submitted result.
+  Widget _reviewCard(Map<String, dynamic> r) {
+    final details = listOf(r['details']);
+    final qs = _questions;
+    if (details.isEmpty || qs.isEmpty) return const SizedBox.shrink();
+    final rows = <Widget>[];
+    for (var i = 0; i < qs.length; i++) {
+      final q = mapOf(qs[i]);
+      final d = details.length > i ? mapOf(details[i]) : <String, dynamic>{};
+      final manual = strOf(q['type']) == 'essay' || strOf(q['type']) == 'short';
+      final ok = boolOf(d['ok']) == true;
+      final mine = _givenAnswer(i, q);
+      final right = d['correct'];
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: manual
+                        ? const Color(0x1AF59E0B)
+                        : (ok
+                            ? const Color(0x1A16A34A)
+                            : const Color(0x1AF43F5E)),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                      manual
+                          ? tr('مقالي')
+                          : (ok ? tr('صح') : tr('غلط')),
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: manual
+                              ? const Color(0xFFB45309)
+                              : (ok ? Theme2.ok : Theme2.danger))),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${i + 1}. ${strOf(q['text'])}',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(tr('إجابتك: ') + mine,
+                style: TextStyle(fontSize: 13, color: Theme2.muted)),
+            if (!manual && !ok && right != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(tr('الإجابة الصح: ') + _answerText(q, right),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.ok)),
+              ),
+          ],
+        ),
+      ));
+    }
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionTitle(tr('مراجعة الأسئلة')),
+          const SizedBox(height: 8),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  /// What the student picked or wrote for question [i].
+  dynamic _givenAnswer(int i, Map<String, dynamic> q) {
+    final type = strOf(q['type']);
+    if (type == 'multi') return _multis[i] ?? const <int>[];
+    if (type == 'short' || type == 'essay') return _texts[i] ?? '';
+    return _picks[i] ?? -1;
+  }
+
+  /// An answer value (index, list of indexes, or text) as the words shown to
+  /// the student.
+  String _answerText(Map<String, dynamic> q, dynamic v) {
+    final type = strOf(q['type']);
+    final options = listOf(q['options']);
+    if (v is List) {
+      final parts = <String>[];
+      for (final k in v) {
+        final i = intOf(k);
+        if (i != null && i >= 0 && i < options.length) {
+          parts.add(_optionText(options[i]));
+        }
+      }
+      return parts.isEmpty ? tr('بدون إجابة') : parts.join('، ');
+    }
+    if (type == 'essay' || type == 'short') {
+      final t = strOf(v).trim();
+      return t.isEmpty ? tr('بدون إجابة') : t;
+    }
+    final i = intOf(v);
+    if (i == null || i < 0 || i >= options.length) return tr('بدون إجابة');
+    return _optionText(options[i]);
   }
 
   /// An option arrives either as a plain string or as {id, text}.
@@ -982,6 +1159,146 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
             Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Ali (30 Dec): a result the student never got to see — he closed the app
+/// before the result screen — is celebrated the first time he opens the app
+/// again, with its sound. Called once from the dashboard.
+Future<void> showUnseenResultIfAny(BuildContext context) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final r = await Api.get('/api/student/exams');
+    for (final e in listOf(r['exams'])) {
+      final m = mapOf(e);
+      final res = m['result'] == null ? null : mapOf(m['result']);
+      if (res == null) continue;
+      final examId = strOf(m['id']);
+      final rid = strOf(res['id']);
+      if (examId.isEmpty || rid.isEmpty) continue;
+      if (prefs.getString('masar.seenResult.$examId') == rid) continue;
+      await prefs.setString('masar.seenResult.$examId', rid);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (_) => _UnseenResultDialog(
+          title: strOf(m['title']),
+          score: numOf(res['score']) ?? 0,
+          outOf: numOf(res['outOf']) ?? 0,
+        ),
+      );
+      return;
+    }
+  } catch (_) {
+    // The celebration is a nicety: the dashboard stands without it.
+  }
+}
+
+class _UnseenResultDialog extends StatefulWidget {
+  const _UnseenResultDialog(
+      {required this.title, required this.score, required this.outOf});
+  final String title;
+  final num score;
+  final num outOf;
+
+  @override
+  State<_UnseenResultDialog> createState() => _UnseenResultDialogState();
+}
+
+class _UnseenResultDialogState extends State<_UnseenResultDialog> {
+  late final ConfettiController _confetti =
+      ConfettiController(duration: const Duration(seconds: 3));
+  Player? _applause;
+
+  bool get _full => widget.outOf > 0 && widget.score >= widget.outOf;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      _confetti.play();
+      if (!_full) return;
+      try {
+        MediaKit.ensureInitialized();
+        final p = Player();
+        await p.setVolume(1);
+        await p.open(Media('asset:///assets/applause.mp3'));
+        if (!mounted) {
+          await p.dispose();
+          return;
+        }
+        _applause = p;
+      } catch (_) {}
+    });
+  }
+
+  @override
+  void dispose() {
+    _confetti.dispose();
+    _applause?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(24),
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ConfettiWidget(
+                confettiController: _confetti,
+                blastDirectionality: BlastDirectionality.explosive,
+                numberOfParticles: _full ? 60 : 24,
+                gravity: 0.25,
+                emissionFrequency: 0.05,
+                maxBlastForce: 22,
+                minBlastForce: 6,
+                colors: [
+                  Theme2.secondary,
+                  Theme2.navy,
+                  Theme2.accent,
+                  const Color(0xFF25D366),
+                ],
+              ),
+            ),
+          ),
+          CardBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_full ? '🎉' : '👏', style: const TextStyle(fontSize: 44)),
+                const SizedBox(height: 6),
+                Text(
+                    _full
+                        ? tr('مبروك! نتيجة كاملة')
+                        : tr('ظهرت نتيجة امتحانك'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(widget.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Theme2.muted)),
+                const SizedBox(height: 10),
+                Text('${Fmt.number(widget.score)} / ${Fmt.number(widget.outOf)}',
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 14),
+                PrimaryButton(tr('تمام'),
+                    onTap: () => Navigator.of(context).maybePop()),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

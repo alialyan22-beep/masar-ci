@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart' show openUrl;
 import '../platform.dart';
+import '../session.dart';
 import '../ui.dart';
 import 'books.dart';
 import 'contact.dart';
-import 'courses.dart' show CourseDetailView;
+import 'courses.dart' show CourseDetailView, coursesRevision;
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import '../i18n.dart';
@@ -157,14 +158,27 @@ class _CatalogViewState extends State<CatalogView> {
     });
   }
 
-  bool _matchYear(Map<String, dynamic> c) =>
-      _year.isEmpty || strOf(c['yearId']) == _year;
+  /// Ali (30 Dec): the grade decides the account. A course that carries a
+  /// grade other than the student's is never listed, and only a course with no
+  /// grade at all is open to everyone.
+  bool _matchYear(Map<String, dynamic> c) {
+    final cy = strOf(c['yearId']);
+    final my = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
+    if (cy.isNotEmpty && my.isNotEmpty && cy != my) return false;
+    if (_year.isNotEmpty && cy.isNotEmpty && cy != _year) return false;
+    return true;
+  }
 
   /// The years of the branch that is open; every year when «الكل» is on.
   /// The platform filters its year chips by the chosen category the same way
   /// (app-alielian.com: #hy is drawn from years where categoryId === cid).
   List<Map<String, dynamic>> get _yearsForBranch {
-    final all = _years.map(mapOf).toList();
+    // Only the student's own grade is offered: the account is one grade.
+    final my = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
+    final all = _years
+        .map(mapOf)
+        .where((y) => my.isEmpty || strOf(y['id']) == my)
+        .toList();
     if (_branch.isEmpty) return all;
     // The free branch gathers courses from every category, so it offers every
     // year rather than the years of one category.
@@ -612,13 +626,20 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
       await Api.post('/api/student/free-enroll', {'courseId': strOf(course['id'])});
       if (!mounted) return;
       setState(() => _enrolled = true);
+      // «كورساتي» is a live tab: bump the revision so it reloads and shows the
+      // course the moment the student goes back to it.
+      coursesRevision.value++;
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('تم تسجيلك في الكورس، هتلاقيه في كورساتي'))));
       _openCourse();
     } catch (e) {
+      // Ali (30 Dec): a sentence the student understands, not the raw error.
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.toString())));
+        final msg = e is ApiException ? e.message.trim() : '';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(msg.isEmpty
+                ? tr('مش قادر أسجلك في الكورس دلوقتي، جرب تاني بعد شوية')
+                : msg)));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

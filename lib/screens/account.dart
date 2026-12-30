@@ -94,15 +94,12 @@ class _AccountViewState extends State<AccountView> {
       _saved = false;
     });
     try {
+      // Ali (30 Dec): only the name is written back. The phone is shown, not
+      // edited, and the academic fields (القسم / السنة / المحافظة) are never
+      // sent in the save.
       await Api.put('/api/me', {
         'firstName': _first.text.trim(),
         'lastName': _last.text.trim(),
-        'phone': _phone.text.trim(),
-        'email': _email.text.trim(),
-        'parentPhone': _parentPhone.text.trim(),
-        'categoryId': _categoryId,
-        'yearId': _yearId,
-        'governorateId': _governorateId,
       });
       await Session.i.refreshUser();
       if (!mounted) return;
@@ -176,13 +173,14 @@ class _AccountViewState extends State<AccountView> {
                 const SizedBox(height: 12),
                 _field(tr('الاسم الأول'), _first),
                 _field(tr('الاسم الأخير'), _last),
-                _field(tr('الهاتف'), _phone, keyboard: TextInputType.phone),
-                _field(tr('البريد الإلكتروني'), _email,
-                    keyboard: TextInputType.emailAddress,
-                    hint: 'example@mail.com',
-                    ltr: true),
-                _field(tr('رقم ولي الأمر'), _parentPhone,
-                    keyboard: TextInputType.phone, hint: '01xxxxxxxxx'),
+                // Ali (30 Dec): the phone is locked for display, and only the
+                // name is editable.
+                _locked(tr('الهاتف'), _phone.text.trim(), ltr: true),
+                if (_email.text.trim().isNotEmpty)
+                  _locked(tr('البريد الإلكتروني'), _email.text.trim(), ltr: true),
+                if (_parentPhone.text.trim().isNotEmpty)
+                  _locked(tr('رقم ولي الأمر'), _parentPhone.text.trim(),
+                      ltr: true),
                 const SizedBox(height: 6),
                 Text(tr('المعلومات الأكاديمية'),
                     style: TextStyle(
@@ -201,8 +199,10 @@ class _AccountViewState extends State<AccountView> {
                   _locked(tr('فئة السنة الدراسية'),
                       _nameOf(_categories, _categoryId)),
                   _locked(tr('السنة الدراسية'), _nameOf(_years, _yearId)),
-                  _dropdown(tr('المحافظة'), _governorateId, _governorates,
-                      (v) => setState(() => _governorateId = v)),
+                  // Ali (30 Dec): the governorate is shown only, like the
+                  // platform, and is not part of the save.
+                  _locked(tr('المحافظة'),
+                      _nameOf(_governorates, _governorateId)),
                 ],
                 const SizedBox(height: 6),
                 if (_error != null)
@@ -442,7 +442,7 @@ class _AccountViewState extends State<AccountView> {
   }
 
   /// A value the student can read but not change (locked academic fields).
-  Widget _locked(String label, String value) {
+  Widget _locked(String label, String value, {bool ltr = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -462,6 +462,8 @@ class _AccountViewState extends State<AccountView> {
               children: [
                 Expanded(
                   child: Text(value.isEmpty ? '—' : value,
+                      textDirection:
+                          ltr ? TextDirection.ltr : TextDirection.rtl,
                       style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,

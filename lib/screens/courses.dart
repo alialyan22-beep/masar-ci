@@ -22,6 +22,10 @@ import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import '../i18n.dart';
 
+/// Bumped when the student joins a course somewhere else in the app (the
+/// catalogue's «اشترك مجاناً»), so the live «كورساتي» tab reloads its list.
+final ValueNotifier<int> coursesRevision = ValueNotifier<int>(0);
+
 class CoursesView extends StatefulWidget {
   const CoursesView({super.key});
 
@@ -52,7 +56,18 @@ class _CoursesViewState extends State<CoursesView> {
   @override
   void initState() {
     super.initState();
+    coursesRevision.addListener(_reload);
     _load();
+  }
+
+  @override
+  void dispose() {
+    coursesRevision.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -124,7 +139,10 @@ class _CoursesViewState extends State<CoursesView> {
     final myYear = strOf((Session.i.user ?? const {})['yearId']);
     final out = <String, Map<String, dynamic>>{};
     for (final c in _allCourses) {
-      if (myYear.isNotEmpty && strOf(c['yearId']) != myYear) continue;
+      // Ali (30 Dec): a course with no grade is open to everyone; one with a
+      // grade other than the student's is never shown.
+      final cy = strOf(c['yearId']);
+      if (cy.isNotEmpty && myYear.isNotEmpty && cy != myYear) continue;
       out[strOf(c['id'])] = Map<String, dynamic>.from(c);
     }
     for (final c in _courses.map(mapOf)) {
@@ -515,16 +533,13 @@ class CourseDetailView extends StatelessWidget {
       default:
         icon = Icons.format_align_right;
     }
-    final unlocked = CourseDownload.lessonUnlocked(courseId, lesson);
     final canDownload = CourseDownload.canDownloadLesson(courseId, lesson);
     return Builder(
       builder: (context) => CardBox(
         onTap: () {
-          if (!unlocked) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(tr('الدرس مقفول - اشترك في الكورس'))));
-            return;
-          }
+          // Ali (30 Dec): opening a lesson follows the server's entitlement,
+          // not the «كورساتي» list, so the tap always goes through and the
+          // lesson screen shows whatever the server answers.
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => LessonView(
@@ -537,9 +552,7 @@ class CourseDetailView extends StatelessWidget {
         },
         child: Row(
           children: [
-            Icon(unlocked ? icon : Icons.lock_outline,
-                size: 20,
-                color: unlocked ? Theme2.primary : Theme2.muted),
+            Icon(icon, size: 20, color: Theme2.primary),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -551,8 +564,7 @@ class CourseDetailView extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color:
-                              unlocked ? Theme2.text : Theme2.muted)),
+                          color: Theme2.text)),
                   if (strOf(lesson['duration']).isNotEmpty)
                     Text(strOf(lesson['duration']),
                         style: TextStyle(fontSize: 11, color: Theme2.muted)),
@@ -1288,9 +1300,8 @@ class _PdfPagesViewState extends State<PdfPagesView> {
                 controller: _page,
                 itemCount: total,
                 onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (_, i) => InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 4,
+                // Pinch and double tap, the same as the PDF viewer.
+                itemBuilder: (_, i) => ZoomBox(
                   child: Center(child: SignedImage(path: widget.paths[i])),
                 ),
               ),

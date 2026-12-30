@@ -104,6 +104,11 @@ class _HomeViewState extends State<HomeView> {
   void initState() {
     super.initState();
     _load();
+    // Ali (30 Dec): an exam result he never saw is celebrated with its sound
+    // the first time the app opens again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showUnseenResultIfAny(context);
+    });
     _scroll.addListener(() {
       if (!_bannerOn && _scroll.hasClients && _scroll.offset > 24) {
         setState(() => _bannerOn = true);
@@ -167,8 +172,11 @@ class _HomeViewState extends State<HomeView> {
       final all = listOf(d['courses'])
           .map(mapOf)
           .where((c) => c['active'] != false)
-          .where((c) => !mine.contains(strOf(c['id'])))
-          .toList();
+          // Ali (30 Dec): another grade's course is never suggested.
+          .where((c) {
+        final cy = strOf(c['yearId']);
+        return cy.isEmpty || year.isEmpty || cy == year;
+      }).where((c) => !mine.contains(strOf(c['id']))).toList();
       final stage = all
           .where((c) =>
               (year.isEmpty || strOf(c['yearId']) == year) &&

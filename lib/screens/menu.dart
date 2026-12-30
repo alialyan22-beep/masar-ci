@@ -10,7 +10,7 @@ import 'account.dart';
 import 'blog.dart';
 import 'catalog.dart';
 import 'tools.dart';
-import 'library.dart';
+import 'books.dart';
 import 'live.dart';
 import 'contact.dart';
 import 'orders.dart';
@@ -64,9 +64,12 @@ class MenuView extends StatelessWidget {
             Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const OrdersView()));
           }),
+          // Ali (30 Dec): «كتبي» follows the platform's /store — الكتب
+          // والملازم plus the student's own library — not a library screen of
+          // its own.
           _row(context, Icons.storefront, tr('كتبي'), () {
             Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LibraryView()));
+                MaterialPageRoute(builder: (_) => const BooksView()));
           }),
           _row(context, Icons.handyman, tr('الأدوات'), () {
             Navigator.of(context).push(

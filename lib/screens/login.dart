@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'forgot_password.dart';
@@ -129,7 +130,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: Column(
         children: [
-          Image.asset('assets/ali_gray.png', height: 64, fit: BoxFit.contain),
+          // The platform's brand logo (app.brand.logo) when it sends one, the
+          // shipped drawing otherwise.
+          brandLogo(64),
           const SizedBox(height: 12),
           Text(tr('تسجيل الدخول'),
               style: TextStyle(

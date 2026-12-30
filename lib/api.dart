@@ -34,11 +34,45 @@ class Api {
   /// panel writes them. Loaded at start and refreshed with the dashboard.
   static Map<String, dynamic> settings = <String, dynamic>{};
 
+  /// The app-specific block the platform serves beside the flat settings:
+  /// `app.brand`, `app.contact`, `app.nav`, `app.homeBlocks`, `app.tools`,
+  /// `app.texts`. Every reader falls back to the value the app ships with, so
+  /// a missing or empty block changes nothing.
+  static Map<String, dynamic> get appSettings => _asMap(settings['app']);
+
+  static Map<String, dynamic> get appBrand => _asMap(appSettings['brand']);
+  static Map<String, dynamic> get appContact => _asMap(appSettings['contact']);
+  static Map<String, dynamic> get appTexts => _asMap(appSettings['texts']);
+
+  static List<Map<String, dynamic>> get appNav =>
+      _asList(appSettings['nav']);
+  static List<Map<String, dynamic>> get appTools =>
+      _asList(appSettings['tools']);
+  static List<Map<String, dynamic>> get appHomeBlocks =>
+      _asList(appSettings['homeBlocks']);
+
+  static List<Map<String, dynamic>> _asList(dynamic v) => v is List
+      ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+      : <Map<String, dynamic>>[];
+
+  /// One contact value: the app block first, then the platform's flat
+  /// settings, then whatever the caller passes as the shipped default.
+  static String contactValue(String key, String fallback) {
+    for (final v in [appContact[key], settings[key]]) {
+      final t = '${v ?? ''}'.trim();
+      if (t.isNotEmpty) return t;
+    }
+    return fallback;
+  }
+
   static Future<void> loadSettings() async {
     try {
       final l = await publicGet('/api/public/lookups');
       final st = _asMap(l['settings']);
       if (st.isNotEmpty) settings = st;
+      // The app block rides at the top level of the same answer.
+      final app = _asMap(l['app']);
+      if (app.isNotEmpty) settings['app'] = app;
     } catch (_) {}
   }
 

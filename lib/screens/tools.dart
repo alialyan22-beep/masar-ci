@@ -78,29 +78,61 @@ List<String> get toolWeekDays => [
 
 /// Same illustrations the platform puts on its tool cards (/img/tools/*.svg).
 class ToolDef {
-  const ToolDef(this.asset, this.title, this.description, this.open);
+  const ToolDef(this.id, this.asset, this.title, this.description, this.open);
+  final String id;
   final String asset;
   final String title;
   final String description;
   final WidgetBuilder open;
 }
 
+/// The tools the platform controls (app.tools): a title, a description, an
+/// image and an order per id. Anything it does not send keeps the shipped
+/// wording, so a missing block changes nothing.
+List<ToolDef> studyTools() {
+  final remote = <String, Map<String, dynamic>>{
+    for (final t in Api.appTools)
+      if (strOf(t['id']).isNotEmpty) strOf(t['id']): t
+  };
+  final order = <String, int>{};
+  for (var i = 0; i < kStudyTools.length; i++) {
+    order[kStudyTools[i].id] = i;
+  }
+  final list = <ToolDef>[];
+  for (final base in kStudyTools) {
+    final r = remote[base.id] ?? const <String, dynamic>{};
+    if (boolOf(r['show']) == false) continue;
+    final img = strOf(r['image']).trim();
+    list.add(ToolDef(
+      base.id,
+      img,
+      strOf(r['label']).trim().isEmpty ? base.title : strOf(r['label']),
+      strOf(r['text']).trim().isEmpty ? base.description : strOf(r['text']),
+      base.open,
+    ));
+    final o = intOf(r['order']);
+    if (o != null) order[base.id] = o;
+  }
+  list.sort((a, b) => (order[a.id] ?? 0).compareTo(order[b.id] ?? 0));
+  return list;
+}
+
 final List<ToolDef> kStudyTools = [
-  ToolDef('assets/tools/flashcards.png', tr('بطاقات الحفظ'),
+  ToolDef('flashcards', 'assets/tools/flashcards.png', tr('بطاقات الحفظ'),
       tr('احفظ بالبطاقات ومراجعة متباعدة تذكرك في الوقت المناسب'),
       (_) => const FlashcardsView()),
-  ToolDef('assets/tools/countdown.png', tr('العد التنازلي للامتحان'),
+  ToolDef('countdown', 'assets/tools/countdown.png', tr('العد التنازلي للامتحان'),
       tr('عدّاد للأيام والساعات المتبقية على امتحانك القادم'),
       (_) => const CountdownView()),
-  ToolDef('assets/tools/planner.png', tr('مخطط المذاكرة الأسبوعي'),
+  ToolDef('planner', 'assets/tools/planner.png', tr('مخطط المذاكرة الأسبوعي'),
       tr('وزّع مذاكرتك على أيام الأسبوع وتابع إنجازك'), (_) => const PlannerView()),
-  ToolDef('assets/tools/grades.png', tr('متتبع الدرجات'),
+  ToolDef('grades', 'assets/tools/grades.png', tr('متتبع الدرجات'),
       tr('سجّل درجاتك واعرف متوسطك في كل مادة'), (_) => const GradesView()),
-  ToolDef('assets/tools/notes.png', tr('الملاحظات السريعة'),
+  ToolDef('notes', 'assets/tools/notes.png', tr('الملاحظات السريعة'),
       tr('اكتب ملاحظاتك واربطها بالدرس اللي بتذاكره'), (_) => const NotesView()),
-  ToolDef('assets/tools/grammar.png', tr('تحدي النحو اليومي'),
+  ToolDef('grammar', 'assets/tools/grammar.png', tr('تحدي النحو اليومي'),
       tr('سؤال نحو كل يوم وتكسب نقاط'), (_) => const GrammarView()),
-  ToolDef('assets/tools/goals.png', tr('الهدف اليومي وسلسلة المذاكرة'),
+  ToolDef('goals', 'assets/tools/goals.png', tr('الهدف اليومي وسلسلة المذاكرة'),
       tr('حدد هدفك كل يوم وحافظ على سلسلة أيامك'), (_) => const GoalsView()),
 ];
 
@@ -133,7 +165,7 @@ class _ToolsViewState extends State<ToolsView> {
           const SizedBox(height: 18),
           SectionTitle(tr('أدوات المذاكرة')),
           const SizedBox(height: 10),
-          for (final t in kStudyTools)
+          for (final t in studyTools())
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: CardBox(
@@ -141,7 +173,11 @@ class _ToolsViewState extends State<ToolsView> {
                     .push(MaterialPageRoute(builder: t.open)),
                 child: Row(
                   children: [
-                    Image.asset(t.asset, width: 46, height: 46),
+                    // A platform picture when it sends one, the shipped
+                    // drawing otherwise.
+                    t.asset.startsWith('http')
+                        ? RemoteImage(t.asset, width: 46, height: 46, corner: 10)
+                        : Image.asset(t.asset, width: 46, height: 46),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

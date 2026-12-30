@@ -35,6 +35,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _reqGov = false;
   bool _reqParentPhone = false;
 
+  /// The consent line and the terms text come from the platform
+  /// (app.texts.consent / app.texts.terms), with the shipped wording as the
+  /// fallback.
+  String get _consentLabel {
+    final t = strOf(Api.appTexts['consent']).trim();
+    return t.isEmpty ? tr('أوافق على الشروط والأحكام وسياسة الخصوصية') : t;
+  }
+
+  String get _termsText => strOf(Api.appTexts['terms']).trim();
+
+  void _showTerms() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('الشروط والأحكام')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Text(_termsText,
+                style: const TextStyle(fontSize: 13, height: 1.8)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(tr('تمام')),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// «أوافق على الشروط والأحكام وسياسة الخصوصية» — the platform's own words,
   /// and the platform refuses an account without it.
   bool _consent = false;
@@ -213,12 +245,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     setState(() => _consent = !_consent),
                                 child: Padding(
                                   padding: const EdgeInsets.only(top: 12),
-                                  child: Text(
-                                      tr('أوافق على الشروط والأحكام وسياسة الخصوصية'),
+                                  child: Text(_consentLabel,
                                       style: const TextStyle(fontSize: 12.5)),
                                 ),
                               ),
                             ),
+                            // The full terms live on the platform
+                            // (app.texts.terms); the line above is the label.
+                            if (_termsText.isNotEmpty)
+                              TextButton(
+                                onPressed: _showTerms,
+                                style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    minimumSize: const Size(0, 0)),
+                                child: Text(tr('الشروط'),
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Theme2.primary,
+                                        fontWeight: FontWeight.w700)),
+                              ),
                           ],
                         ),
                       ),

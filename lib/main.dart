@@ -54,18 +54,46 @@ Future<void> openAppOrWeb(String appUrl, String webUrl) async {
   } catch (_) {}
 }
 
+/// The contact details are read from the platform on every tap (app.contact,
+/// then the flat settings), and only fall back to the shipped numbers when the
+/// platform sends nothing. Ali (30 Dec): change it on the platform and the app
+/// follows.
+String get academyWhatsApp {
+  final raw = Api.contactValue('whatsapp', kWhatsApp);
+  final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+  return digits.isEmpty ? kWhatsApp : digits;
+}
+
+String get academyTelegram {
+  final raw = Api.contactValue('telegram', kTelegram).trim();
+  if (raw.isEmpty) return kTelegram;
+  return raw.startsWith('+') ? raw : '+$raw';
+}
+
+String get academyMessenger =>
+    Api.contactValue('messenger', kMessenger).trim().isEmpty
+        ? kMessenger
+        : Api.contactValue('messenger', kMessenger).trim();
+
+String get academyEmail {
+  final v = Api.contactValue('email', kEmail).trim();
+  return v.isEmpty ? kEmail : v;
+}
+
 Future<void> openWhatsApp() => openAppOrWeb(
-    'whatsapp://send?phone=$kWhatsApp', 'https://wa.me/$kWhatsApp');
+    'whatsapp://send?phone=$academyWhatsApp',
+    'https://wa.me/$academyWhatsApp');
 
 Future<void> openTelegram() => openAppOrWeb(
-    'tg://resolve?phone=$kTelegram', 'https://t.me/+$kTelegram');
+    'tg://resolve?phone=$academyTelegram', 'https://t.me/+$academyTelegram');
 
 Future<void> openMessenger() => openAppOrWeb(
-    'fb-messenger://user-thread/$kMessenger', 'https://m.me/$kMessenger');
+    'fb-messenger://user-thread/$academyMessenger',
+    'https://m.me/$academyMessenger');
 
 Future<void> openEmail() => openAppOrWeb(
-    tr('mailto:$kEmail?subject=${Uri.encodeComponent('استفسار')}'),
-    'mailto:$kEmail');
+    tr('mailto:$academyEmail?subject=${Uri.encodeComponent('استفسار')}'),
+    'mailto:$academyEmail');
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

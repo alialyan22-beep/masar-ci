@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../main.dart' show openUrl;
 import '../platform.dart';
 import '../session.dart';
@@ -15,6 +16,13 @@ import 'live.dart';
 import 'contact.dart';
 import 'orders.dart';
 import '../i18n.dart';
+
+class _MenuItem {
+  _MenuItem(this.icon, this.label, this.onTap);
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+}
 
 /// «القائمة الجانبية» — الكورسات المجانية، الجلسات المباشرة، طلباتي، كتبي،
 /// الأدوات، المجلة، تواصل معنا، حسابي، تسجيل الخروج. لوحة التحكم وامتحاناتي
@@ -48,70 +56,7 @@ class MenuView extends StatelessWidget {
           // and the leaderboard live inside لوحة التحكم.
           // «الرئيسية» moved here from the bottom bar (Ali, 30 Dec): the bar
           // now carries لوحة التحكم، كورساتي، امتحاناتي، محادثاتي، حسابي.
-          _row(context, Icons.home_outlined, tr('الرئيسية'), () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const PlatformHomeView()));
-          }),
-          _row(context, Icons.card_giftcard, tr('الكورسات المجانية'), () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const FreeCoursesView()));
-          }),
-          _row(context, Icons.videocam_outlined, tr('الجلسات المباشرة'), () {
-            Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const LiveListView(allPlatform: true)));
-          }),
-          _row(context, Icons.receipt_long, tr('طلباتي'), () {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const OrdersView()));
-          }),
-          // Ali (30 Dec): «كتبي» follows the platform's /store — الكتب
-          // والملازم plus the student's own library — not a library screen of
-          // its own.
-          _row(context, Icons.storefront, tr('كتبي'), () {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BooksView()));
-          }),
-          _row(context, Icons.handyman, tr('الأدوات'), () {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ToolsView()));
-          }),
-          _row(context, Icons.article_outlined, tr('المجلة'), () {
-            Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const BlogView()));
-          }),
-          _row(context, Icons.support_agent, tr('تواصل معنا'), () {
-            Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const ContactView()));
-          }),
-          // App Review 5.1.1(i): the privacy policy has to be reachable
-          // inside the app, not only in App Store Connect.
-          if (kIsIOS)
-            _row(context, Icons.privacy_tip_outlined, tr('سياسة الخصوصية'), () {
-              openUrl(kPrivacyUrl);
-            }),
-          // Arabic / English, one tap from anywhere: the same switch that
-          // lives in «حسابي», put where the student actually looks.
-          ValueListenableBuilder<String>(
-            valueListenable: I18n.lang,
-            builder: (context, lang, _) => _row(
-              context,
-              Icons.translate,
-              '${tr('اللغة')}: ${I18n.isEn ? tr('English') : tr('العربية')}',
-              () async {
-                await I18n.toggle();
-                if (context.mounted) Navigator.of(context).maybePop();
-              },
-            ),
-          ),
-          _row(context, Icons.person, tr('حسابي'), () {
-            final nav = Navigator.of(context);
-            nav.pop();
-            if (onAccount != null) {
-              onAccount!();
-            } else {
-              nav.push(MaterialPageRoute(builder: (_) => const AccountView()));
-            }
-          }),
+          ..._rows(context),
           SizedBox(height: kIsIOS ? 12 : 18),
           Divider(height: 1, color: Theme2.border),
           SizedBox(height: kIsIOS ? 12 : 18),
@@ -122,6 +67,182 @@ class MenuView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The menu rows, in the order the platform sends them (app.nav): a label, an
+  /// icon name, an order and a show flag per id. Anything it does not send
+  /// keeps the row exactly as the app ships it, so a missing block changes
+  /// nothing.
+  List<Widget> _rows(BuildContext context) {
+    final items = <String, _MenuItem>{
+      'home': _MenuItem(
+        Icons.home_outlined,
+        tr('الرئيسية'),
+        () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const PlatformHomeView())),
+      ),
+      'freeCourses': _MenuItem(
+        Icons.card_giftcard,
+        tr('الكورسات المجانية'),
+        () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const FreeCoursesView())),
+      ),
+      'live': _MenuItem(
+        Icons.videocam_outlined,
+        tr('الجلسات المباشرة'),
+        () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const LiveListView(allPlatform: true))),
+      ),
+      'orders': _MenuItem(
+        Icons.receipt_long,
+        tr('طلباتي'),
+        () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const OrdersView())),
+      ),
+      'store': _MenuItem(
+        Icons.storefront,
+        tr('كتبي'),
+        () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const BooksView())),
+      ),
+      'tools': _MenuItem(
+        Icons.handyman,
+        tr('الأدوات'),
+        () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ToolsView())),
+      ),
+      'blog': _MenuItem(
+        Icons.article_outlined,
+        tr('المجلة'),
+        () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const BlogView())),
+      ),
+      'contact': _MenuItem(
+        Icons.support_agent,
+        tr('تواصل معنا'),
+        () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ContactView())),
+      ),
+      // App Review 5.1.1(i): the privacy policy has to be reachable inside the
+      // app, not only in App Store Connect.
+      if (kIsIOS)
+        'privacy': _MenuItem(
+          Icons.privacy_tip_outlined,
+          tr('سياسة الخصوصية'),
+          () => openUrl(kPrivacyUrl),
+        ),
+      'account': _MenuItem(
+        Icons.person,
+        tr('حسابي'),
+        () {
+          final nav = Navigator.of(context);
+          nav.pop();
+          if (onAccount != null) {
+            onAccount!();
+          } else {
+            nav.push(MaterialPageRoute(builder: (_) => const AccountView()));
+          }
+        },
+      ),
+    };
+
+    // The platform's own list: order, wording, icon and visibility.
+    final order = <String, int>{
+      for (var i = 0; i < items.length; i++) items.keys.elementAt(i): i
+    };
+    final hidden = <String>{};
+    final labels = <String, String>{};
+    final icons = <String, IconData>{};
+    // The block only counts as the app's menu when it carries ids that exist
+    // only in the app (طلباتي / حسابي / الأدوات / تسجيل الخروج). Until then the
+    // platform's public-site menu is left alone and the drawer keeps its own.
+    const appOnly = {'orders', 'account', 'logout', 'freeCourses', 'tools'};
+    final nav = Api.appNav;
+    final isAppMenu = nav.any((r) => appOnly.contains(strOf(r['id']).trim()));
+    for (final row in isAppMenu ? nav : const <Map<String, dynamic>>[]) {
+      final id = strOf(row['id']).trim();
+      if (id.isEmpty || !items.containsKey(id)) continue;
+      if (boolOf(row['show']) == false) hidden.add(id);
+      final label = strOf(row['label']).trim();
+      if (label.isNotEmpty) labels[id] = label;
+      final icon = _iconFor(strOf(row['icon']));
+      if (icon != null) icons[id] = icon;
+      final o = intOf(row['order']);
+      if (o != null) order[id] = o;
+    }
+
+    final out = <Widget>[];
+    final ids = items.keys.where((id) => !hidden.contains(id)).toList()
+      ..sort((a, b) => (order[a] ?? 0).compareTo(order[b] ?? 0));
+    for (final id in ids) {
+      final item = items[id]!;
+      // Arabic / English, one tap from anywhere: the same switch that lives in
+      // «حسابي», put where the student actually looks.
+      if (id == 'language') continue;
+      out.add(_row(context, icons[id] ?? item.icon, labels[id] ?? item.label,
+          item.onTap));
+    }
+    // The language row sits just before «حسابي», as it always has.
+    final lang = _MenuItem(Icons.translate, tr('اللغة'), () {});
+    final langRow = ValueListenableBuilder<String>(
+      valueListenable: I18n.lang,
+      builder: (context, langCode, _) => _row(
+        context,
+        icons['language'] ?? lang.icon,
+        '${labels['language'] ?? lang.label}: '
+        '${I18n.isEn ? tr('English') : tr('العربية')}',
+        () async {
+          await I18n.toggle();
+          if (context.mounted) Navigator.of(context).maybePop();
+        },
+      ),
+    );
+    if (!hidden.contains('language')) {
+      final at = ids.indexOf('account');
+      out.insert(at < 0 ? out.length : at, langRow);
+    }
+    return out;
+  }
+
+  /// The platform sends a Font Awesome name («fas fa-home») or a plain name
+  /// («home»); both map onto the app's own Material icon.
+  IconData? _iconFor(String raw) {
+    if (raw.trim().isEmpty) return null;
+    final name = raw
+        .replaceAll('fas', '')
+        .replaceAll('far', '')
+        .replaceAll('fa-', '')
+        .trim()
+        .toLowerCase();
+    const map = <String, IconData>{
+      'home': Icons.home_outlined,
+      'house': Icons.home_outlined,
+      'gift': Icons.card_giftcard,
+      'free': Icons.card_giftcard,
+      'video': Icons.videocam_outlined,
+      'receipt': Icons.receipt_long,
+      'orders': Icons.receipt_long,
+      'store': Icons.storefront,
+      'book': Icons.storefront,
+      'tools': Icons.handyman,
+      'handyman': Icons.handyman,
+      'pen': Icons.article_outlined,
+      'article': Icons.article_outlined,
+      'blog': Icons.article_outlined,
+      'headset': Icons.support_agent,
+      'support': Icons.support_agent,
+      'envelope': Icons.support_agent,
+      'shield': Icons.privacy_tip_outlined,
+      'privacy': Icons.privacy_tip_outlined,
+      'language': Icons.translate,
+      'translate': Icons.translate,
+      'user': Icons.person,
+      'person': Icons.person,
+      'account': Icons.person,
+      'sign-out': Icons.logout,
+      'logout': Icons.logout,
+    };
+    return map[name];
   }
 
   Widget _row(

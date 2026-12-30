@@ -577,3 +577,19 @@ class LtrText extends StatelessWidget {
         ),
       );
 }
+
+/// The platform's brand logo (app.brand.logo) with the drawing shipped in the
+/// app as the fallback, so a missing or broken link never leaves an empty spot.
+Widget brandLogo(double height) {
+  final url = strOf(Api.appBrand['logo']).trim();
+  if (url.isEmpty) {
+    return Image.asset('assets/ali_gray.png', height: height, fit: BoxFit.contain);
+  }
+  return Image.network(
+    Api.abs(url),
+    height: height,
+    fit: BoxFit.contain,
+    errorBuilder: (_, __, ___) =>
+        Image.asset('assets/ali_gray.png', height: height, fit: BoxFit.contain),
+  );
+}

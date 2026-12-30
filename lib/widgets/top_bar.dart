@@ -206,6 +206,7 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
       // instead of the first letter of the name (Ali's request, 7:49 PM).
       child: photo.isNotEmpty
           ? RemoteImage(Api.abs(photo), height: 42, width: 42, corner: 21)
+          // Ali asked (7:49 PM) for his own photo here, not the logo.
           : Image.asset('assets/ali_avatar.png', fit: BoxFit.cover),
     );
   }

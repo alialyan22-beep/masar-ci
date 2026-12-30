@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'ui.dart';
 import 'screens/certificates.dart';
-import 'screens/library.dart';
+import 'screens/books.dart';
 import 'screens/live.dart';
 import 'screens/notifications.dart';
 import 'screens/orders.dart';
@@ -223,8 +223,9 @@ class Push {
     } else if (link.contains('tool')) {
       page = const ToolsView();
     } else if (link.contains('store') || link.contains('library')) {
-      // «كتبي» is the student's library (/api/student/library).
-      page = const LibraryView();
+      // «كتبي» follows the platform's /store: الكتب والملازم plus the
+      // student's own library (Ali, 30 Dec).
+      page = const BooksView();
     } else if (link.contains('order')) {
       page = const OrdersView();
     } else if (link.contains('profile') || link.contains('account')) {

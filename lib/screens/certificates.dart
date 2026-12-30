@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
@@ -178,9 +177,11 @@ class _CertificateViewState extends State<CertificateView> {
           '${dir.path}/masar-certificate-${title.isEmpty ? stamp : title}-$stamp.pdf');
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
+      // Ali (30 Dec): the certificate itself opens inside the app (this
+      // screen); this button only keeps a copy on the phone — it never hands
+      // the file to an outside app.
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(tr('الشهادة اتحفظت في: ${file.path}'))));
-      await OpenFilex.open(file.path);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

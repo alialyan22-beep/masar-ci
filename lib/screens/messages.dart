@@ -9,6 +9,61 @@ import '../i18n.dart';
 
 /// «المحادثات» tab: the conversations list refreshes on its own while it is
 /// open, so a reply from the platform shows up without leaving the screen.
+
+/// The platform's own teachers list (/api/public/home → teachers), keyed by
+/// teacher id, so every chat row carries the same photo and subject the
+/// teachers list shows (Ali, 30 Dec: «المحادثات نربطها بقايمة المعلمين»).
+Future<Map<String, Map<String, dynamic>>> platformTeachers() async {
+  try {
+    final d = await Api.publicGet('/api/public/home');
+    final out = <String, Map<String, dynamic>>{};
+    for (final t in listOf(d['teachers']).map(mapOf)) {
+      final id = strOf(t['id']);
+      if (id.isNotEmpty) out[id] = t;
+    }
+    return out;
+  } catch (_) {
+    return <String, Map<String, dynamic>>{};
+  }
+}
+
+/// The teacher's photo from the platform's list, round like the list's avatar.
+class TeacherAvatar extends StatelessWidget {
+  const TeacherAvatar({super.key, required this.teacher, this.radius = 20});
+  final Map<String, dynamic> teacher;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final img = strOf(teacher['image']);
+    if (img.isEmpty) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: Theme2.primary.withOpacity(.1),
+        child: Icon(Icons.person, size: radius, color: Theme2.primary),
+      );
+    }
+    return FutureBuilder<String>(
+      future: Api.mediaUrl(img),
+      builder: (context, snap) {
+        final url = snap.data ?? '';
+        if (url.isEmpty) {
+          return CircleAvatar(
+            radius: radius,
+            backgroundColor: Theme2.primary.withOpacity(.1),
+            child: Icon(Icons.person, size: radius, color: Theme2.primary),
+          );
+        }
+        return CircleAvatar(
+          radius: radius,
+          backgroundColor: Theme2.primary.withOpacity(.1),
+          backgroundImage: NetworkImage(url),
+        );
+      },
+    );
+  }
+}
+
 class MessagesView extends StatefulWidget {
   const MessagesView({super.key, this.activeTab});
 
@@ -21,6 +76,14 @@ class MessagesView extends StatefulWidget {
 }
 
 class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver {
+  /// id → the platform's teacher record (photo, subject).
+  Map<String, Map<String, dynamic>> _pub = const {};
+
+  /// The teacher's id in the platform's own list.
+  String _tid(Map<String, dynamic> t) => strOf(t['teacherId']).isEmpty
+      ? strOf(t['id'])
+      : strOf(t['teacherId']);
+
   static const Duration _interval = Duration(seconds: 18);
 
   Timer? _timer;
@@ -92,9 +155,11 @@ class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver
   Future<void> _load() async {
     try {
       final r = await Api.get('/api/student/chat/teachers');
+      final pub = await platformTeachers();
       if (!mounted) return;
       setState(() {
         _data = Map<String, dynamic>.from(r as Map? ?? const {});
+        _pub = pub;
         _loading = false;
         _error = null;
       });
@@ -214,12 +279,8 @@ class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: Theme2.primary.withOpacity(.1),
-                    child: Icon(Icons.person,
-                        size: 20, color: Theme2.primary),
-                  ),
+                  TeacherAvatar(
+                      teacher: _pub[_tid(t)] ?? <String, dynamic>{}),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -267,6 +328,9 @@ class NewChatView extends StatefulWidget {
 }
 
 class _NewChatViewState extends State<NewChatView> {
+  /// id → the platform's teacher record (photo, subject).
+  Map<String, Map<String, dynamic>> _pub = const {};
+
   List<Map<String, dynamic>> _teachers = [];
   bool _loading = true;
   String? _error;
@@ -284,9 +348,11 @@ class _NewChatViewState extends State<NewChatView> {
     });
     try {
       final r = await Api.get('/api/student/chat/teachers');
+      final pub = await platformTeachers();
       if (!mounted) return;
       setState(() {
         _teachers = listOf(r['teachers']).map(mapOf).toList();
+        _pub = pub;
         _loading = false;
       });
     } catch (e) {
@@ -296,6 +362,65 @@ class _NewChatViewState extends State<NewChatView> {
         _loading = false;
       });
     }
+  }
+
+  /// The teacher's id in the platform's own list.
+  String _tid(Map<String, dynamic> t) => strOf(t['teacherId']).isEmpty
+      ? strOf(t['id'])
+      : strOf(t['teacherId']);
+
+  /// «محادثة جديدة» shows the platform's teachers list (Ali, 30 Dec). The
+  /// platform still decides who can be messaged: a teacher it does not open a
+  /// chat for answers «هذا المدرس غير متاح لك», and the thread screen says so.
+  List<Map<String, dynamic>> get _rows {
+    final out = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final p in _pub.values) {
+      final id = strOf(p['id']);
+      if (id.isEmpty) continue;
+      final chat = _teachers.firstWhere((t) => _tid(t) == id,
+          orElse: () => const <String, dynamic>{});
+      out.add(<String, dynamic>{
+        'id': id,
+        'name': strOf(p['title']).isEmpty ? strOf(chat['name']) : strOf(p['title']),
+        'specialty': strOf(p['specialty']),
+        'image': strOf(p['image']),
+        'online': chat.isEmpty ? false : _online(chat),
+      });
+      seen.add(id);
+    }
+    for (final t in _teachers) {
+      final id = _tid(t);
+      if (id.isEmpty || seen.contains(id)) continue;
+      out.add(<String, dynamic>{
+        'id': id,
+        'name': strOf(t['name']),
+        'specialty': '',
+        'image': '',
+        'online': _online(t),
+      });
+    }
+    return out;
+  }
+
+  /// The row's own line: the platform's subject, then the live status.
+  String _rowSubtitle(Map<String, dynamic> t) {
+    final subject = strOf(t['specialty']);
+    final on = boolOf(t['online']) ?? false;
+    if (subject.isEmpty) {
+      return on ? tr('متواجد دلوقتي') : tr('ابعت رسالة وابدأ المحادثة');
+    }
+    return on ? '$subject · ${tr('متواجد دلوقتي')}' : subject;
+  }
+
+  /// The platform's subject for the teacher, then the live status.
+  String _subtitle(Map<String, dynamic> t) {
+    final p = _pub[_tid(t)];
+    final subject = p == null ? '' : strOf(p['specialty']);
+    if (_online(t)) {
+      return subject.isEmpty ? tr('متواجد دلوقتي') : '$subject · ${tr('متواجد دلوقتي')}';
+    }
+    return subject.isEmpty ? tr('ابعت رسالة وابدأ المحادثة') : subject;
   }
 
   /// The platform flags a teacher who is on now as online / active / available;
@@ -329,7 +454,7 @@ class _NewChatViewState extends State<NewChatView> {
                       subtitle: tr('اختار المعلم المتواجد وابدأ محادثة.'),
                     ),
                     const SizedBox(height: 14),
-                    if (_teachers.isEmpty)
+                    if (_rows.isEmpty)
                       MessageView(
                         icon: '👩‍🏫',
                         title: tr('مفيش معلمين متاحين دلوقتي'),
@@ -338,7 +463,7 @@ class _NewChatViewState extends State<NewChatView> {
                         onAction: _load,
                       )
                     else
-                      for (final t in _teachers)
+                      for (final t in _rows)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: CardBox(
@@ -346,9 +471,7 @@ class _NewChatViewState extends State<NewChatView> {
                               await Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => ChatThreadView(
-                                    teacherId: strOf(t['teacherId']).isEmpty
-                                        ? strOf(t['id'])
-                                        : strOf(t['teacherId']),
+                                    teacherId: strOf(t['id']),
                                     name: strOf(t['name']),
                                   ),
                                 ),
@@ -359,14 +482,8 @@ class _NewChatViewState extends State<NewChatView> {
                               children: [
                                 Stack(
                                   children: [
-                                    CircleAvatar(
-                                      radius: 20,
-                                      backgroundColor:
-                                          Theme2.primary.withOpacity(.1),
-                                      child: Icon(Icons.person,
-                                          size: 20, color: Theme2.primary),
-                                    ),
-                                    if (_online(t))
+                                    TeacherAvatar(teacher: t),
+                                    if (boolOf(t['online']) ?? false)
                                       Positioned(
                                         left: 0,
                                         bottom: 0,
@@ -394,9 +511,9 @@ class _NewChatViewState extends State<NewChatView> {
                                               fontSize: 14,
                                               fontWeight: FontWeight.w600)),
                                       Text(
-                                          _online(t)
-                                              ? tr('متواجد دلوقتي')
-                                              : tr('ابعت رسالة وابدأ المحادثة'),
+                                          _rowSubtitle(t),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                               fontSize: 11.5,
                                               color: Theme2.muted)),

@@ -137,6 +137,25 @@ class _ExamsViewState extends State<ExamsView> {
   /// Ali's pick (28 Dec): the title, then one row of bordered chips — the
   /// student's category, the grade, the question count, the kind — then the
   /// last result with the attempt beside it, then the button.
+  /// The exam's closing date, when the platform sends one.
+  DateTime? _deadline(Map<String, dynamic> exam) {
+    for (final k in ['endsAt', 'dueAt', 'availableUntil', 'deadline', 'closesAt']) {
+      final raw = strOf(exam[k]);
+      if (raw.isEmpty) continue;
+      final d = DateTime.tryParse(raw);
+      if (d != null) return d;
+    }
+    return null;
+  }
+
+  String _untilText(DateTime until) {
+    final left = until.difference(DateTime.now());
+    if (left.isNegative) return tr('انتهى وقت الامتحان');
+    if (left.inDays >= 1) return tr('متبقي ${left.inDays} يوم');
+    if (left.inHours >= 1) return tr('متبقي ${left.inHours} ساعة');
+    return tr('متبقي ${left.inMinutes} دقيقة');
+  }
+
   Widget _examCard(Map<String, dynamic> exam) {
     final isEssay = strOf(exam['kind']) == 'essay';
     final result = exam['result'] == null ? null : mapOf(exam['result']);
@@ -148,6 +167,9 @@ class _ExamsViewState extends State<ExamsView> {
     final grade = strOf(exam['category']);
     final count = intOf(exam['count']) ?? 0;
     final minutes = intOf(exam['duration']) ?? 0;
+    // A deadline chip appears only when the platform sends one; today's
+    // /api/student/exams payload carries no date, so it stays hidden.
+    final until = _deadline(exam);
     void open() => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => ExamRouteView(
@@ -177,6 +199,7 @@ class _ExamsViewState extends State<ExamsView> {
               if (grade.isNotEmpty) _chip(grade, Theme2.navy),
               if (count > 0) _chip(tr('$count سؤال'), Theme2.muted),
               if (minutes > 0) _chip(tr('$minutes دقيقة'), Theme2.muted),
+              if (until != null) _chip(_untilText(until), Theme2.primary),
               _chip(isEssay ? tr('مقالي') : tr('إلكتروني'), Theme2.primary),
             ],
           ),

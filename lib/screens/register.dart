@@ -21,8 +21,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirm = TextEditingController();
   String _categoryId = '';
   String _yearId = '';
+  String _govId = '';
+  final _parentPhone = TextEditingController();
   List<dynamic> _categories = [];
   List<dynamic> _years = [];
+  List<dynamic> _governorates = [];
+
+  /// The platform's own signup switches (/api/public/lookups → settings): a
+  /// field the owner turns on there shows up here without an app update
+  /// (Ali, 30 Dec).
+  bool _reqCategory = true;
+  bool _reqYear = true;
+  bool _reqGov = false;
+  bool _reqParentPhone = false;
+
+  /// «أوافق على الشروط والأحكام وسياسة الخصوصية» — the platform's own words,
+  /// and the platform refuses an account without it.
+  bool _consent = false;
   bool _loadingLists = true;
   bool _busy = false;
   String? _error;
@@ -40,16 +55,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
+    _parentPhone.dispose();
     super.dispose();
   }
 
   Future<void> _loadLookups() async {
     try {
       final l = await Api.get('/api/public/lookups');
+      final st = mapOf(l['settings']);
       if (!mounted) return;
       setState(() {
         _categories = listOf(l['categories']);
         _years = listOf(l['years']);
+        _governorates = listOf(l['governorates']);
+        _reqCategory = boolOf(st['reqCategory']) ?? true;
+        _reqYear = boolOf(st['reqYear']) ?? true;
+        _reqGov = boolOf(st['reqGov']) ?? false;
+        _reqParentPhone = boolOf(st['reqParentPhone']) ?? false;
         _loadingLists = false;
       });
     } catch (e) {
@@ -65,10 +87,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       !_busy &&
       _first.text.trim().isNotEmpty &&
       _phone.text.trim().isNotEmpty &&
-      _categoryId.isNotEmpty &&
-      _yearId.isNotEmpty &&
+      (!_reqCategory || _categoryId.isNotEmpty) &&
+      (!_reqYear || _yearId.isNotEmpty) &&
+      (!_reqGov || _govId.isNotEmpty) &&
+      (!_reqParentPhone || _parentPhone.text.trim().isNotEmpty) &&
       _password.text.isNotEmpty &&
-      _confirm.text.isNotEmpty;
+      _confirm.text.isNotEmpty &&
+      _consent;
 
   Future<void> _submit() async {
     setState(() {
@@ -89,8 +114,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'phone': _phone.text.trim(),
         'categoryId': _categoryId,
         'yearId': _yearId,
+        if (_govId.isNotEmpty) 'governorateId': _govId,
+        if (_parentPhone.text.trim().isNotEmpty)
+          'parentPhone': _parentPhone.text.trim(),
         'password': _password.text,
         'confirm': _confirm.text,
+        // The platform rejects an account without this.
+        'consent': _consent,
       });
       await Session.i.bootstrap();
       if (!mounted) return;
@@ -131,25 +161,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       _field(tr('الاسم الأخير'), _last),
                       _field(tr('رقم الموبايل'), _phone,
                           keyboard: TextInputType.phone),
-                      _picker(
-                        label: tr('القسم'),
-                        value: _categoryId,
-                        items: _categories,
-                        placeholder: tr('اختر القسم'),
-                        onChanged: (v) => setState(() {
-                          _categoryId = v;
-                          _yearId = '';
-                        }),
-                      ),
-                      _picker(
-                        label: tr('الصف الدراسي'),
-                        value: _yearId,
-                        items: _yearsForCategory,
-                        placeholder: tr('اختر الصف'),
-                        onChanged: (v) => setState(() => _yearId = v),
-                      ),
+                      if (_categories.isNotEmpty)
+                        _picker(
+                          label: tr('القسم'),
+                          value: _categoryId,
+                          items: _categories,
+                          placeholder: tr('اختر القسم'),
+                          onChanged: (v) => setState(() {
+                            _categoryId = v;
+                            _yearId = '';
+                          }),
+                        ),
+                      if (_yearsForCategory.isNotEmpty)
+                        _picker(
+                          label: tr('الصف الدراسي'),
+                          value: _yearId,
+                          items: _yearsForCategory,
+                          placeholder: tr('اختر الصف'),
+                          onChanged: (v) => setState(() => _yearId = v),
+                        ),
+                      if (_governorates.isNotEmpty)
+                        _picker(
+                          label: tr('المحافظة'),
+                          value: _govId,
+                          items: _governorates,
+                          placeholder: tr('اختر المحافظة'),
+                          onChanged: (v) => setState(() => _govId = v),
+                        ),
+                      if (_reqParentPhone)
+                        _field(tr('رقم ولي الأمر'), _parentPhone,
+                            keyboard: TextInputType.phone),
                       _field(tr('كلمة المرور'), _password, obscure: true),
                       _field(tr('تأكيد كلمة المرور'), _confirm, obscure: true),
+                      // The platform's own consent line, as a checkbox.
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Checkbox(
+                              value: _consent,
+                              activeColor: Theme2.primary,
+                              onChanged: (v) =>
+                                  setState(() => _consent = v ?? false),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _consent = !_consent),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                      tr('أوافق على الشروط والأحكام وسياسة الخصوصية'),
+                                      style: const TextStyle(fontSize: 12.5)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),

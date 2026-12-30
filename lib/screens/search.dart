@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../ui.dart';
 import '../widgets/course_card.dart';
+import 'books.dart';
 import 'catalog.dart';
+import 'exams.dart';
 import '../widgets/shell.dart';
 import '../i18n.dart';
 
@@ -20,6 +22,10 @@ class SearchView extends StatefulWidget {
 class _SearchViewState extends State<SearchView> {
   final _q = TextEditingController();
   List<Map<String, dynamic>> _courses = [];
+  /// The student's own exams and the platform's books, so one search finds
+  /// everything (Ali, 30 Dec, proposal 3).
+  List<Map<String, dynamic>> _exams = [];
+  List<Map<String, dynamic>> _books = [];
   bool _loading = true;
   String? _error;
 
@@ -42,12 +48,28 @@ class _SearchViewState extends State<SearchView> {
     });
     try {
       final d = await Api.publicGet('/api/public/courses');
+      // The other two lists are optional: a failure leaves their section out.
+      var exams = <Map<String, dynamic>>[];
+      var books = <Map<String, dynamic>>[];
+      try {
+        final e = await Api.get('/api/student/exams');
+        exams = listOf(e['exams']).map(mapOf).toList();
+      } catch (_) {}
+      try {
+        final h = await Api.publicGet('/api/public/home');
+        books = listOf(h['products'])
+            .map(mapOf)
+            .where((p) => p['active'] != false)
+            .toList();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _courses = listOf(d['courses'])
             .map(mapOf)
             .where((c) => c['active'] != false)
             .toList();
+        _exams = exams;
+        _books = books;
         _loading = false;
       });
     } catch (e) {
@@ -59,13 +81,34 @@ class _SearchViewState extends State<SearchView> {
     }
   }
 
+  String get _q2 => _q.text.trim().toLowerCase();
+
   List<Map<String, dynamic>> get _results {
-    final q = _q.text.trim().toLowerCase();
+    final q = _q2;
     if (q.isEmpty) return const [];
     return _courses.where((c) {
       final hay = '${strOf(c['title'])} ${strOf(c['description'])}';
       return hay.toLowerCase().contains(q);
     }).toList();
+  }
+
+  List<Map<String, dynamic>> get _examResults {
+    final q = _q2;
+    if (q.isEmpty) return const [];
+    return _exams
+        .where((e) => strOf(e['title']).toLowerCase().contains(q))
+        .toList();
+  }
+
+  List<Map<String, dynamic>> get _bookResults {
+    final q = _q2;
+    if (q.isEmpty) return const [];
+    return _books
+        .where((b) =>
+            '${strOf(b['title'])} ${strOf(b['description'])}'
+                .toLowerCase()
+                .contains(q))
+        .toList();
   }
 
   @override
@@ -107,10 +150,106 @@ class _SearchViewState extends State<SearchView> {
                 icon: '🔍',
                 title: tr('ابحث في الكورسات'),
                 detail: tr('اكتب اسم كورس وهتلاقيه هنا.'))
-          else if (results.isEmpty)
+          else if (results.isEmpty &&
+              _examResults.isEmpty &&
+              _bookResults.isEmpty)
             MessageView(
                 icon: '🔍', title: tr('مفيش نتايج'), detail: tr('جرب كلمة تانية.'))
-          else
+          else ...[
+            if (_examResults.isNotEmpty) ...[
+              SectionTitle(tr('امتحانات (${_examResults.length})')),
+              const SizedBox(height: 8),
+              for (final e in _examResults)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: CardBox(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ExamRouteView(
+                              examId: strOf(e['id']),
+                              kind: strOf(e['kind']).isEmpty
+                                  ? 'electronic'
+                                  : strOf(e['kind']),
+                              title: strOf(e['title']),
+                            ))),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                              color: Theme2.softBrand,
+                              borderRadius: BorderRadius.circular(12)),
+                          child: Icon(Icons.fact_check,
+                              size: 19, color: Theme2.primary),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(strOf(e['title']),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w700)),
+                        ),
+                        Icon(Icons.chevron_left,
+                            size: 17, color: Theme2.muted),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+            if (_bookResults.isNotEmpty) ...[
+              SectionTitle(tr('كتب وملازم (${_bookResults.length})')),
+              const SizedBox(height: 8),
+              for (final b in _bookResults)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: CardBox(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const BooksView())),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                              color: Theme2.softBrand,
+                              borderRadius: BorderRadius.circular(12)),
+                          child: Icon(Icons.menu_book,
+                              size: 19, color: Theme2.primary),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(strOf(b['title']),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700)),
+                              if (strOf(b['description']).isNotEmpty)
+                                Text(strOf(b['description']),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 11.5, color: Theme2.muted)),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_left,
+                            size: 17, color: Theme2.muted),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+            if (_results.isNotEmpty) ...[
+              SectionTitle(tr('كورسات (${_results.length})')),
+              const SizedBox(height: 8),
+            ],
             for (final c in results)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -150,6 +289,7 @@ class _SearchViewState extends State<SearchView> {
                   ),
                 ),
               ),
+          ],
         ],
       ),
     );

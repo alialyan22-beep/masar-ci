@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../platform.dart';
@@ -79,6 +80,11 @@ class _HomeViewState extends State<HomeView> {
   int? _contIndex;
   int? _contTotal;
   String _contDuration = '';
+
+  /// The second the student stopped at in that lesson (the same value the
+  /// player saves), and the course's own picture for the card.
+  String _contPos = '';
+  String _contImage = '';
 
   bool _lbJoined = false;
   List<dynamic> _lbRows = [];
@@ -324,11 +330,44 @@ class _HomeViewState extends State<HomeView> {
         }
       }
       final i = flat.indexWhere((it) => strOf(it['id']) == lessonId);
+      // The second the player saved for this lesson.
+      var pos = '';
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final at = prefs.getDouble('masar.video.pos.$lessonId') ?? 0;
+        if (at > 1) {
+          final d = Duration(milliseconds: (at * 1000).round());
+          pos =
+              '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+        }
+      } catch (_) {}
+      // The course's own picture, from the public catalogue.
+      var image = '';
+      for (final c in _suggested) {
+        if (strOf(c['id']) == courseId) {
+          image = strOf(c['image']);
+          break;
+        }
+      }
+      if (image.isEmpty) {
+        try {
+          final pub = await Api.publicGet('/api/public/courses');
+          for (final x in listOf(pub['courses'])) {
+            final m = mapOf(x);
+            if (strOf(m['id']) == courseId) {
+              image = strOf(m['image']);
+              break;
+            }
+          }
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _contTotal = flat.isEmpty ? null : flat.length;
         _contIndex = i < 0 ? null : i + 1;
         _contDuration = i < 0 ? '' : strOf(flat[i]['duration']).trim();
+        _contPos = pos;
+        _contImage = image;
       });
     } catch (_) {}
   }
@@ -778,9 +817,12 @@ class _HomeViewState extends State<HomeView> {
     final meta = <String>[
       if (_contIndex != null && _contTotal != null)
         tr('الدرس $_contIndex من $_contTotal'),
-      if (_contDuration.isNotEmpty) _contDuration,
+      if (_contPos.isNotEmpty) tr('وقفت عند $_contPos'),
     ].join(' · ');
-    return GestureDetector(
+    final title = strOf(c['courseTitle']).isEmpty
+        ? strOf(c['title'])
+        : strOf(c['courseTitle']);
+    return CardBox(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => LessonView(
           lessonId: strOf(c['lessonId']),
@@ -788,92 +830,86 @@ class _HomeViewState extends State<HomeView> {
           title: strOf(c['title']),
         ),
       )),
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-        decoration: BoxDecoration(
-          gradient: Theme2.continueGradient,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withOpacity(0.10),
-                blurRadius: 14,
-                offset: const Offset(0, 6)),
-          ],
-        ),
-        child: Row(
-          children: [
-            if (pct != null) ...[
-              SizedBox(
-                width: 58,
-                height: 58,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      width: 58,
-                      height: 58,
-                      child: CircularProgressIndicator(
-                        value: pct,
-                        strokeWidth: 6,
-                        backgroundColor: Colors.white.withOpacity(0.25),
-                        valueColor:
-                            const AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    ),
-                    Text('${(pct * 100).round()}%',
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(tr('كمّل درسك'),
-                      style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xD9FFFFFF))),
-                  const SizedBox(height: 4),
-                  Text(
-                      strOf(c['courseTitle']).isEmpty
-                          ? strOf(c['title'])
-                          : '${strOf(c['courseTitle'])} · ${strOf(c['title'])}',
-                      textAlign: TextAlign.right,
-                      maxLines: 2,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The course's own picture, the same one the catalogue shows.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 86,
+              height: 86,
+              child: _contImage.isEmpty
+                  ? Container(
+                      decoration: BoxDecoration(gradient: Theme2.heroGradient),
+                      child: const Icon(Icons.play_circle_fill,
+                          color: Colors.white, size: 34),
+                    )
+                  : SignedImage(path: _contImage, fit: BoxFit.cover),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('كمّل من حيث وقفت'),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.muted)),
+                const SizedBox(height: 3),
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800)),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(meta,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white)),
-                  if (meta.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Text(meta,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                            fontSize: 12.5, color: Color(0xD9FFFFFF))),
-                  ],
+                      style: TextStyle(fontSize: 12, color: Theme2.muted)),
                 ],
-              ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                      value: pct ?? 0,
+                      minHeight: 6,
+                      backgroundColor: Theme2.bg,
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(Theme2.primary)),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 36,
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => LessonView(
+                        lessonId: strOf(c['lessonId']),
+                        courseId: strOf(c['courseId']),
+                        title: strOf(c['title']),
+                      ),
+                    )),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme2.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: Text(tr('كمّل الدرس'),
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                  color: Colors.white, shape: BoxShape.circle),
-              child: Icon(Icons.play_arrow_rounded,
-                  size: 34, color: Theme2.primary),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

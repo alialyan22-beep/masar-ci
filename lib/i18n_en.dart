@@ -31,6 +31,9 @@ const Map<String, String> kEn = {
   'فتح': 'Open',
   'تواصل مع الدعم': 'Contact support',
   'الدرس السابق': 'Previous lesson',
+  'أوافق على الشروط والأحكام وسياسة الخصوصية':
+      'I agree to the terms and conditions and the privacy policy',
+  'اختر المحافظة': 'Choose the governorate',
   'الدرس التالي': 'Next lesson',
   'إعادة': 'Retry',
   'إعادة المحاولة': 'Try again',

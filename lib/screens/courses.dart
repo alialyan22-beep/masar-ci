@@ -637,6 +637,162 @@ class CourseDetailView extends StatelessWidget {
   }
 }
 
+
+/// The two buttons under the video: «الدرس السابق» and «الدرس التالي» walk the
+/// course's own lesson order (Ali, 30 Dec: forward and back, not just forward).
+class LessonNav extends StatefulWidget {
+  const LessonNav({
+    super.key,
+    required this.courseId,
+    required this.lessonId,
+    required this.lessonTitle,
+  });
+  final String courseId;
+  final String lessonId;
+  final String lessonTitle;
+
+  @override
+  State<LessonNav> createState() => _LessonNavState();
+}
+
+class _LessonNavState extends State<LessonNav> {
+  /// The course's lessons in order, kept for the session so moving between
+  /// lessons does not reload the course every time.
+  static final Map<String, List<Map<String, dynamic>>> _order = {};
+
+  List<Map<String, dynamic>> _lessons = const [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final cached = _order[widget.courseId];
+    if (cached != null) {
+      setState(() {
+        _lessons = cached;
+        _loading = false;
+      });
+      return;
+    }
+    try {
+      final d = await Api.get('/api/student/course/${widget.courseId}');
+      final flat = <Map<String, dynamic>>[];
+      for (final section in listOf(d['sections'])) {
+        for (final item in listOf(mapOf(section)['items'])) {
+          final m = mapOf(item);
+          if (strOf(m['id']).isNotEmpty) flat.add(m);
+        }
+      }
+      _order[widget.courseId] = flat;
+      if (!mounted) return;
+      setState(() {
+        _lessons = flat;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  int get _index =>
+      _lessons.indexWhere((l) => strOf(l['id']) == widget.lessonId);
+
+  void _go(int i) {
+    if (i < 0 || i >= _lessons.length) return;
+    final l = _lessons[i];
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => LessonView(
+          lessonId: strOf(l['id']),
+          courseId: widget.courseId,
+          title: strOf(l['title']),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const SizedBox.shrink();
+    final i = _index;
+    if (i < 0) return const SizedBox.shrink();
+    final prev = i > 0 ? _lessons[i - 1] : null;
+    final next = i < _lessons.length - 1 ? _lessons[i + 1] : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: _NavButton(
+              label: tr('الدرس السابق'),
+              icon: Icons.arrow_back, // mirrors to «right» in RTL
+              enabled: prev != null,
+              onTap: prev == null ? null : () => _go(i - 1),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _NavButton(
+              label: tr('الدرس التالي'),
+              icon: Icons.arrow_forward, // mirrors to «left» in RTL
+              enabled: next != null,
+              onTap: next == null ? null : () => _go(i + 1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    this.onTap,
+  });
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = enabled ? Theme2.primary : Theme2.muted;
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: enabled ? Theme2.primary.withOpacity(.08) : Theme2.bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+              color: enabled ? Theme2.primary.withOpacity(.35) : Theme2.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: fg),
+            const SizedBox(width: 6),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: fg)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class LessonView extends StatelessWidget {
   const LessonView({super.key, this.lessonId, this.courseId, this.title});
   final String? lessonId;
@@ -664,6 +820,12 @@ class LessonView extends StatelessWidget {
                     videoFile: strOf(lesson['videoFile']),
                     resumeKey: lessonId ?? strOf(lesson['id']),
                   ),
+                  if ((courseId ?? strOf(lesson['courseId'])).isNotEmpty)
+                    LessonNav(
+                      courseId: courseId ?? strOf(lesson['courseId']),
+                      lessonId: lessonId ?? strOf(lesson['id']),
+                      lessonTitle: strOf(lesson['title']),
+                    ),
                   if (strOf(lesson['pdfUrl']).isNotEmpty ||
                       _pagePaths(lesson).isNotEmpty) ...[
                     const SizedBox(height: 12),

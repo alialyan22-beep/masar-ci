@@ -30,6 +30,8 @@ const Map<String, String> kEn = {
   'إغلاق': 'Close',
   'فتح': 'Open',
   'تواصل مع الدعم': 'Contact support',
+  'الدرس السابق': 'Previous lesson',
+  'الدرس التالي': 'Next lesson',
   'إعادة': 'Retry',
   'إعادة المحاولة': 'Try again',
   'إرسال': 'Send',

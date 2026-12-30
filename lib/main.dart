@@ -22,11 +22,15 @@ import 'theme.dart';
 /// Must stay equal to `version:` in pubspec.yaml (the APK's versionName), so the
 /// forced-update check compares the same number the store sees.
 const String kAppVersion = '1.5.11';
-const String kWhatsApp = '201126529544';
+// Ali (30 Dec): the academy's number, the same one the platform's own settings
+// carry (/api/public/lookups -> settings.whatsapp = 201143982522).
+const String kWhatsApp = '201143982522';
+// Telegram is a different account from the WhatsApp one and keeps its own
+// number, which is the platform's settings.telegram.
 const String kTelegram = '+201126529544';
 const String kMessenger = 'ali.alyan.92';
-// Contact details come from the platform's own public settings
-// (GET /api/public/lookups -> settings), not invented here.
+// The rest of the contact details match the platform's public settings
+// (GET /api/public/lookups -> settings): email, messenger.
 const String kEmail = 'info@app-alielian.com';
 
 Future<void> openUrl(String url) async {
@@ -53,8 +57,8 @@ Future<void> openAppOrWeb(String appUrl, String webUrl) async {
 Future<void> openWhatsApp() => openAppOrWeb(
     'whatsapp://send?phone=$kWhatsApp', 'https://wa.me/$kWhatsApp');
 
-Future<void> openTelegram() =>
-    openAppOrWeb('tg://resolve?phone=$kWhatsApp', 'https://t.me/+$kWhatsApp');
+Future<void> openTelegram() => openAppOrWeb(
+    'tg://resolve?phone=$kTelegram', 'https://t.me/+$kTelegram');
 
 Future<void> openMessenger() => openAppOrWeb(
     'fb-messenger://user-thread/$kMessenger', 'https://m.me/$kMessenger');

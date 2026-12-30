@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -78,13 +79,18 @@ class PdfViewScreen extends StatefulWidget {
 class _PdfViewScreenState extends State<PdfViewScreen> {
   /// The pinch viewer: every page fits the screen from the first frame, two
   /// fingers zoom, and a double tap zooms in and back (photo_view underneath).
-  late final PdfControllerPinch _controller =
+  /// It does not run on Windows (pdfx throws there), so the desktop build uses
+  /// the plain page viewer, which does.
+  late final PdfControllerPinch _pinch =
       PdfControllerPinch(document: PdfDocument.openData(widget.bytes));
+  late final PdfController _plain =
+      PdfController(document: PdfDocument.openData(widget.bytes));
   bool _failed = false;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _pinch.dispose();
+    _plain.dispose();
     super.dispose();
   }
 
@@ -102,8 +108,18 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                   ? Center(
                       child: Text(tr('تعذر عرض الملف'),
                           style: TextStyle(color: Colors.white70)))
-                  : PdfViewPinch(
-                      controller: _controller,
+                  : Platform.isWindows
+                      ? PdfView(
+                          controller: _plain,
+                          scrollDirection: Axis.vertical,
+                          backgroundDecoration:
+                              const BoxDecoration(color: Colors.black),
+                          onDocumentError: (Object error) {
+                            if (mounted) setState(() => _failed = true);
+                          },
+                        )
+                      : PdfViewPinch(
+                      controller: _pinch,
                       scrollDirection: Axis.vertical,
                       padding: 0,
                       backgroundDecoration:

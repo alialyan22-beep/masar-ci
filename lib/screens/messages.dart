@@ -369,34 +369,25 @@ class _NewChatViewState extends State<NewChatView> {
       ? strOf(t['id'])
       : strOf(t['teacherId']);
 
-  /// «محادثة جديدة» shows the platform's teachers list (Ali, 30 Dec). The
-  /// platform still decides who can be messaged: a teacher it does not open a
-  /// chat for answers «هذا المدرس غير متاح لك», and the thread screen says so.
+  /// «محادثة جديدة» lists exactly the teachers the platform opens a chat with
+  /// (/api/student/chat/teachers). The owner decides from the panel who is
+  /// available: a teacher he enables shows up here on the next load, one he
+  /// switches off disappears — nothing is hard-coded in the app (Ali, 30 Dec).
+  /// The platform's teacher record only decorates the row with its photo and
+  /// subject when the ids match.
   List<Map<String, dynamic>> get _rows {
     final out = <Map<String, dynamic>>[];
-    final seen = <String>{};
-    for (final p in _pub.values) {
-      final id = strOf(p['id']);
-      if (id.isEmpty) continue;
-      final chat = _teachers.firstWhere((t) => _tid(t) == id,
-          orElse: () => const <String, dynamic>{});
-      out.add(<String, dynamic>{
-        'id': id,
-        'name': strOf(p['title']).isEmpty ? strOf(chat['name']) : strOf(p['title']),
-        'specialty': strOf(p['specialty']),
-        'image': strOf(p['image']),
-        'online': chat.isEmpty ? false : _online(chat),
-      });
-      seen.add(id);
-    }
     for (final t in _teachers) {
       final id = _tid(t);
-      if (id.isEmpty || seen.contains(id)) continue;
+      if (id.isEmpty) continue;
+      final p = _pub[id];
       out.add(<String, dynamic>{
         'id': id,
-        'name': strOf(t['name']),
-        'specialty': '',
-        'image': '',
+        'name': strOf(t['name']).isEmpty && p != null
+            ? strOf(p['title'])
+            : strOf(t['name']),
+        'specialty': p == null ? '' : strOf(p['specialty']),
+        'image': p == null ? '' : strOf(p['image']),
         'online': _online(t),
       });
     }

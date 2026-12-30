@@ -538,8 +538,16 @@ const Map<String, String> kEn = {
   'مش قادر أحمّل الحصص': 'Could not load the sessions',
   'الجلسة دي مش متاحة على حسابك دلوقتي. لو محتاج مساعدة كلّم الدعم.':
       'This session is not available on your account right now. Need help? Contact support.',
-  'الجلسة مدفوعة. كلم المدرس على واتساب لإتمام الاشتراك.':
-      'This session is paid. Message the teacher on WhatsApp to complete it.',
+  'الجلسة محتاجة اشتراك — اسأل عن الاشتراك.':
+      'This session needs a subscription — ask about joining.',
+  'مراجعة الأسئلة': 'Review of the questions',
+  'إجابتك: ': 'Your answer: ',
+  'الإجابة الصح: ': 'The right answer: ',
+  'صح': 'Right',
+  'غلط': 'Wrong',
+  'بدون إجابة': 'No answer',
+  'مبروك! نتيجة كاملة': 'Well done! Full marks',
+  'ظهرت نتيجة امتحانك': 'Your exam result is out',
   'لينك الجلسة لسه مش جاهز.': 'The session link is not ready yet.',
   'لم يتم إضافة رابط الاجتماع بعد': 'The meeting link has not been added yet',
   'بطاقات الحفظ': 'Flashcards',

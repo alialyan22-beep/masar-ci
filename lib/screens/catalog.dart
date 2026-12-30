@@ -684,15 +684,9 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
             PrimaryButton(
                 _busy ? '...' : (kIsIOS ? tr('سجّل مجاناً') : tr('اشترك مجاناً')),
                 onTap: _busy ? null : _enrollFree)
-          else if (kIsIOS)
-            // App Review 3.1.1: the iOS build never offers a way to buy a paid
-            // course, not even an «ask about subscribing» button.
-            PrimaryButton(
-              tr('الدعم الفني'),
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ContactView())),
-            )
           else
+            // Ali (30 Dec): the one approved wording for a paid course is
+            // «اسأل عن الاشتراك» — no buy, pay or payment link anywhere.
             PrimaryButton(
               tr('اسأل عن الاشتراك'),
               onTap: () => Navigator.of(context).push(

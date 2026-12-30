@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../session.dart';
 import '../main.dart' show openUrl;
 import '../platform.dart';
 import '../ui.dart';
@@ -24,6 +25,30 @@ class _LiveListViewState extends State<LiveListView> {
   String? _error;
   String? _joining;
 
+  /// The student's own branch, from the account's category: النيل / IGCSE /
+  /// البكالوريا المصرية / American Diploma. Ali (30 Dec): the live list shows
+  /// his branch only, every grade inside it, never another branch.
+  String _myCategory = '';
+
+  static String _norm(String v) => v
+      .replaceAll('\u0640', '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .toLowerCase();
+
+  Future<String> _categoryName() async {
+    final id = strOf((Session.i.user ?? const <String, dynamic>{})['categoryId']);
+    if (id.isEmpty) return '';
+    try {
+      final l = await Api.publicGet('/api/public/lookups');
+      for (final c in listOf(l['categories'])) {
+        final m = mapOf(c);
+        if (strOf(m['id']) == id) return strOf(m['name']);
+      }
+    } catch (_) {}
+    return '';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -39,9 +64,22 @@ class _LiveListViewState extends State<LiveListView> {
       final r = widget.allPlatform
           ? await Api.publicGet('/api/public/sessions')
           : await Api.get('/api/student/live');
+      var sessions = listOf(r['sessions']);
+      if (widget.allPlatform) {
+        if (_myCategory.isEmpty) _myCategory = await _categoryName();
+        if (_myCategory.isNotEmpty) {
+          // A session with no branch set belongs to no other branch, so it
+          // stays visible; one that names another branch never shows.
+          final mine = _norm(_myCategory);
+          sessions = sessions.where((s) {
+            final cat = _norm(strOf(mapOf(s)['subject']));
+            return cat.isEmpty || cat == mine;
+          }).toList();
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _sessions = listOf(r['sessions']);
+        _sessions = sessions;
         _loading = false;
       });
     } catch (e) {
@@ -64,7 +102,7 @@ class _LiveListViewState extends State<LiveListView> {
         setState(() =>
             _error = kIsIOS
                 ? tr('الجلسة دي مش متاحة على حسابك دلوقتي. لو محتاج مساعدة كلّم الدعم.')
-                : tr('الجلسة مدفوعة. كلم المدرس على واتساب لإتمام الاشتراك.'));
+                : tr('الجلسة محتاجة اشتراك — اسأل عن الاشتراك.'));
       } else {
         setState(() => _error = tr('لم يتم إضافة رابط الاجتماع بعد'));
       }
@@ -120,6 +158,22 @@ class _LiveListViewState extends State<LiveListView> {
     );
   }
 
+  /// الجريد · الفئة · المادة · المدرس, each one only when the platform has it.
+  List<String> _sessionMeta(Map<String, dynamic> s) {
+    final year = strOf(s['year']);
+    final branch = strOf(s['subject']);
+    final course = strOf(s['course']);
+    final host = strOf(s['host']).isNotEmpty
+        ? strOf(s['host'])
+        : strOf(s['teacher']);
+    return [
+      if (year.isNotEmpty) year,
+      if (branch.isNotEmpty) branch,
+      if (course.isNotEmpty) course,
+      if (host.isNotEmpty) host,
+    ];
+  }
+
   Widget _sessionCard(Map<String, dynamic> s) {
     final id = strOf(s['id']);
     // The student's own list sends meetingUrl; the platform-wide list sends
@@ -145,7 +199,31 @@ class _LiveListViewState extends State<LiveListView> {
             Text(strOf(s['title']),
                 style:
                     const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
+            // Ali (30 Dec): every session in the list names its grade, its
+            // branch, its subject and its teacher.
+            if (_sessionMeta(s).isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final label in _sessionMeta(s))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Theme2.bg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Theme2.border),
+                      ),
+                      child: Text(label,
+                          style: TextStyle(fontSize: 11, color: Theme2.navy)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
             if (course.isNotEmpty)
               Text(course,
                   style: TextStyle(fontSize: 12, color: Theme2.text)),

@@ -131,10 +131,38 @@ class BooksView extends StatelessWidget {
     final description = strOf(p['description']).trim();
     final grade = strOf(p['cardGrade']).trim();
     final count = strOf(p['cardCount']).trim();
+
     final chips = listOf(p['cardChips'])
         .map((e) => strOf(e).trim())
         .where((e) => e.isNotEmpty)
         .toList();
+
+    // The card's own layout settings (Ali, 31 Dec: «يسحب الإعدادات من الكارت»),
+    // read from the product the platform sends, either as a nested
+    // cardSettings object or as flat card* keys, and always in cqw (1% of the
+    // card width) like the platform's own CSS. The values the platform ships
+    // today are the fallback when a card carries none.
+    final settings = mapOf(p['cardSettings']);
+    double cqw(List<String> keys, double fallback) {
+      for (final k in keys) {
+        final raw = p.containsKey(k) ? p[k] : settings[k];
+        final v = double.tryParse(
+            strOf(raw).trim().toLowerCase().replaceAll('cqw', ''));
+        if (v != null && v > 0) return v;
+      }
+      return fallback;
+    }
+
+    // The badge ends at 9 + 7.6 = 16.6cqw; the title starts one gap below it.
+    const badgeBottom = 16.6;
+    final titleGap = cqw(const ['cardTitleGap', 'gap', 'titleGap'], 9.4);
+    final titleSize = cqw(const ['cardTitleSize', 'titleSize'], 5.1);
+    final descSize = cqw(const ['cardDescSize', 'descSize'], 3.5);
+    final titleTop = badgeBottom + titleGap;
+    // The description sits under the title's two lines, so a bigger title
+    // pushes it down instead of running into it (5.1cqw title -> 41cqw, the
+    // platform's own value).
+    final descTop = titleTop + titleSize * 2.6 + 1.7;
 
     // The platform sizes everything in cqw: one unit is 1% of the card width.
     Widget overlay(double w) {
@@ -196,12 +224,13 @@ class BooksView extends StatelessWidget {
                 ),
               ),
             ),
-          if (auto) ...[
-            // The badge sits at 9cqw and is 7.6cqw tall, so it ends at
-            // 16.6cqw. The MEGA cards start their line at 26cqw; the book
-            // cards were 7cqw higher and looked cramped (Ali, 31 Dec), so both
-            // lines move to the MEGA card's spacing.
-            if (title.isNotEmpty)
+          // One spec for every card (Ali, 31 Dec): the badge, then the
+          // product's own title, then its description, on the picture, at the
+          // same heights and sizes for all of them. Nothing is taken from a
+          // separate line field and nothing is drawn that the product does not
+          // carry.
+          // The badge sits at 9cqw and is 7.6cqw tall, so it ends at 16.6cqw.
+          if (title.isNotEmpty)
               Positioned(
                 top: 26 * cq,
                 left: side,
@@ -211,7 +240,7 @@ class BooksView extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 5.1 * cq,
+                        fontSize: titleSize * cq,
                         height: 1.3,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
@@ -224,7 +253,7 @@ class BooksView extends StatelessWidget {
               ),
             if (description.isNotEmpty)
               Positioned(
-                top: 41 * cq,
+                top: descTop * cq,
                 left: side,
                 right: side,
                 child: Text(description,
@@ -232,7 +261,7 @@ class BooksView extends StatelessWidget {
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 3.5 * cq,
+                        fontSize: descSize * cq,
                         height: 1.6,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
@@ -243,11 +272,6 @@ class BooksView extends StatelessWidget {
                               offset: Offset(0, 1 * cq)),
                         ])),
               ),
-          ]
-          // A card the platform does not draw (cardAuto off) keeps its picture
-          // clean: no line, no subtitle, no count over it — those live in the
-          // panel under the picture (Ali, 31 Dec: the text was doubling over
-          // the illustration).
         ],
       );
     }
@@ -288,8 +312,9 @@ class BooksView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // With cardAuto the title is already on the picture.
-                  if (!auto && title.isNotEmpty)
+                  // The title is on the picture; it falls back here only when
+                  // the product has no picture.
+                  if (image.isEmpty && title.isNotEmpty)
                     Text(title,
                         style: const TextStyle(
                             fontSize: 16,
@@ -297,7 +322,8 @@ class BooksView extends StatelessWidget {
                             height: 1.35,
                             color: Color(0xFF1E1B4B))),
                   if (chips.isNotEmpty) ...[
-                    if (!auto && title.isNotEmpty) const SizedBox(height: 8),
+                    if (image.isEmpty && title.isNotEmpty)
+                      const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -307,7 +333,7 @@ class BooksView extends StatelessWidget {
                       ],
                     ),
                   ],
-                  if (!auto && description.isNotEmpty) ...[
+                  if (image.isEmpty && description.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(description,
                         maxLines: 3,

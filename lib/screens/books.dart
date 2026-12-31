@@ -54,10 +54,9 @@ class _BooksViewState extends State<BooksView> {
                         fontWeight: FontWeight.w800,
                         color: Colors.white)),
                 const SizedBox(height: 6),
+                // Ali (31 Dec): the description he already had, word for word.
                 Text(
-                    strOf(Api.appTexts['storeSubtitle']).trim().isNotEmpty
-                        ? strOf(Api.appTexts['storeSubtitle']).trim()
-                        : tr('كتب وموارد تعليمية'),
+                    tr('دي كل الكتب والملازم المتاحة على المنصة. لو محتاج كتاب أو ملزمة كلّمنا على واتساب وهنوصّلهولك.'),
                     style: const TextStyle(
                         fontSize: 12.5, color: Color(0xE6FFFFFF), height: 1.8)),
                 const SizedBox(height: 12),

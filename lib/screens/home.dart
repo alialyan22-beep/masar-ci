@@ -722,41 +722,40 @@ class _HomeViewState extends State<HomeView> {
     final live = _nextLive;
     final lessonCourse = _nextLessonCourse;
     final rows = <Widget>[];
+    // Ali (31 Dec): the card itself is a button too. Tapping anywhere that is
+    // not a row opens the first thing inside it.
+    VoidCallback? cardTap;
     for (final e in exams) {
-      rows.add(_taskRow(
-        strOf(e['title']),
-        tr('ابدأ الامتحان'),
-        () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ExamRouteView(
-            examId: strOf(e['id']),
-            kind: strOf(e['kind']).isEmpty ? 'electronic' : strOf(e['kind']),
-            title: strOf(e['title']),
-          ),
-        )),
-      ));
+      final open = () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ExamRouteView(
+              examId: strOf(e['id']),
+              kind:
+                  strOf(e['kind']).isEmpty ? 'electronic' : strOf(e['kind']),
+              title: strOf(e['title']),
+            ),
+          ));
+      cardTap ??= open;
+      rows.add(_taskRow(strOf(e['title']), tr('ابدأ الامتحان'), open));
     }
     if (live != null) {
-      rows.add(_taskRow(
-        strOf(live['title']),
-        tr('فتح الجلسة'),
-        () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const LiveListView())),
-      ));
+      final open = () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LiveListView()));
+      cardTap ??= open;
+      rows.add(_taskRow(strOf(live['title']), tr('فتح الجلسة'), open));
     }
     if (lessonCourse != null) {
       final next = mapOf(lessonCourse['nextLesson']);
-      rows.add(_taskRow(
-        strOf(next['title']),
-        tr('افتح الدرس الجاي'),
-        () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => CourseDetailView(
-            courseId: strOf(lessonCourse['id']),
-            title: strOf(lessonCourse['title']),
-          ),
-        )),
-      ));
+      final open = () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => CourseDetailView(
+              courseId: strOf(lessonCourse['id']),
+              title: strOf(lessonCourse['title']),
+            ),
+          ));
+      cardTap ??= open;
+      rows.add(_taskRow(strOf(next['title']), tr('افتح الدرس الجاي'), open));
     }
     return CardBox(
+      onTap: cardTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -828,7 +827,9 @@ class _HomeViewState extends State<HomeView> {
     final stats = es is Map ? mapOf(es) : <String, dynamic>{};
     final latest = stats['latest'] is Map ? mapOf(stats['latest']) : null;
     final average = numOf(stats['average']);
+    // Ali (31 Dec): the card opens «امتحاناتي», the same as «كل الامتحانات».
     return CardBox(
+      onTap: () => goBottomTab(2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

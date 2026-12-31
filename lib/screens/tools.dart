@@ -114,7 +114,9 @@ List<ToolDef> studyTools() {
         : strOf(r['desc']).trim();
     list.add(ToolDef(
       base.id,
-      img,
+      // The platform sends every tool with an empty image, so an empty value
+      // means "no picture", not "no asset": keep the drawing the app ships.
+      img.isEmpty ? base.asset : img,
       title.isEmpty ? base.title : title,
       desc.isEmpty ? base.description : desc,
       base.open,

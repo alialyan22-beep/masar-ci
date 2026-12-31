@@ -822,12 +822,25 @@ class LessonView extends StatelessWidget {
                       lessonId: lessonId ?? strOf(lesson['id']),
                       lessonTitle: strOf(lesson['title']),
                     ),
-                  if (strOf(lesson['pdfUrl']).isNotEmpty ||
-                      _pagePaths(lesson).isNotEmpty) ...[
+                  // Ali (31 Dec): the platform shows the lesson pages and the
+                  // PDF together, so the app shows both — «صفحات الدرس» opens
+                  // the page viewer, «ملف PDF» opens the PDF, one row each.
+                  if (_pagePaths(lesson).isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    LessonFileRow(
+                      pdfPath: '',
+                      pages: _pagePaths(lesson),
+                      label: 'صفحات الدرس',
+                      icon: Icons.photo_library_outlined,
+                    ),
+                  ],
+                  if (strOf(lesson['pdfUrl']).isNotEmpty) ...[
                     const SizedBox(height: 12),
                     LessonFileRow(
                       pdfPath: strOf(lesson['pdfUrl']),
-                      pages: _pagePaths(lesson),
+                      pages: const [],
+                      label: 'ملف PDF',
+                      icon: Icons.picture_as_pdf,
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -1103,9 +1116,17 @@ List<String> _pagePaths(Map<String, dynamic> lesson) =>
 /// to become a single one: the PDF opens full screen inside the app, and a
 /// lesson that only has pages opens them full screen as images.
 class LessonFileRow extends StatefulWidget {
-  const LessonFileRow({super.key, required this.pdfPath, required this.pages});
+  const LessonFileRow({
+    super.key,
+    required this.pdfPath,
+    required this.pages,
+    this.label = 'ملف الدرس',
+    this.icon = Icons.picture_as_pdf,
+  });
   final String pdfPath;
   final List<String> pages;
+  final String label;
+  final IconData icon;
 
   @override
   State<LessonFileRow> createState() => _LessonFileRowState();
@@ -1120,7 +1141,7 @@ class _LessonFileRowState extends State<LessonFileRow> {
     if (widget.pdfPath.isEmpty) {
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) =>
-              PdfPagesView(paths: widget.pages, title: tr('ملف الدرس'))));
+              PdfPagesView(paths: widget.pages, title: tr(widget.label))));
       return;
     }
     setState(() => _busy = true);
@@ -1146,10 +1167,10 @@ class _LessonFileRowState extends State<LessonFileRow> {
       onTap: _busy ? null : _open,
       child: Row(
         children: [
-          Icon(Icons.picture_as_pdf, color: Theme2.primary, size: 20),
+          Icon(widget.icon, color: Theme2.primary, size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(tr('ملف الدرس'),
+            child: Text(tr(widget.label),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ),
           _busy

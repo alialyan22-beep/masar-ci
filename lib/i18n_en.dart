@@ -341,6 +341,8 @@ const Map<String, String> kEn = {
       'You have not started a lesson yet. Start one and it will show here.',
   'لسه ماخلصتش الكورس': 'You have not finished the course yet',
   'ملف الدرس': 'Lesson file',
+  'صفحات الدرس': 'Lesson pages',
+  'ملف PDF': 'PDF file',
   'ملف المكتبة': 'Library file',
   'تحميل الملف PDF': 'Download the PDF',
   'تعذر فتح الملف': 'Could not open the file',

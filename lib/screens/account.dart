@@ -132,34 +132,6 @@ class _AccountViewState extends State<AccountView> {
             subtitle: '$name · $phone',
           ),
           const SizedBox(height: 10),
-          // Ali (28 Dec): one obvious way into the form instead of a second
-          // settings screen. It scrolls to the same fields the platform edits.
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(
-              height: 40,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  final ctx = _personalKey.currentContext;
-                  if (ctx != null) {
-                    Scrollable.ensureVisible(ctx,
-                        duration: const Duration(milliseconds: 320),
-                        alignment: 0.02);
-                  }
-                },
-                icon: const Icon(Icons.edit_outlined, size: 17),
-                label: Text(tr('تعديل البيانات'),
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Theme2.primary,
-                  side: BorderSide(color: Theme2.primary),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-            ),
-          ),
           const SizedBox(height: 14),
           CardBox(
             key: _personalKey,

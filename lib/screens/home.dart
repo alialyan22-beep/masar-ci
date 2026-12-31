@@ -76,6 +76,14 @@ class _HomeViewState extends State<HomeView> {
   List<BannerAd> _ads = const [];
   int _bannerSeconds = 5;
 
+  /// The owner panel's moving strip (the platform's red marquee) and its
+  /// support button.
+  List<BannerText> _marquee = const [];
+  double _marqueeSize = 19;
+  Color? _marqueeColor;
+  String _marqueeSupportText = '';
+  String _marqueeSupportUrl = '';
+
   /// Where the next lesson sits inside its course (real course structure).
   int? _contIndex;
   int? _contTotal;
@@ -316,10 +324,24 @@ class _HomeViewState extends State<HomeView> {
     final st = Api.settings;
     final ads = bannerAdsFromSettings(st);
     final secs = bannerIntervalFromSettings(st);
+    final strip = bannerTextsFromSettings(st);
+    final supportOn = st['bannerSupportOn'] != false &&
+        '${st['bannerSupportOn']}'.toLowerCase() != 'false';
     if (!mounted) return;
     setState(() {
       _ads = ads;
       _bannerSeconds = secs;
+      _marquee = strip;
+      _marqueeSize = (double.tryParse('${st['bannerFontSize'] ?? ''}') ?? 19);
+      final hex = strOf(st['bannerColor']).trim();
+      if (hex.startsWith('#') && hex.length >= 7) {
+        final v = int.tryParse(hex.substring(1, 7), radix: 16);
+        if (v != null) _marqueeColor = Color(0xFF000000 | v);
+      }
+      _marqueeSupportText =
+          supportOn ? strOf(st['bannerSupportText']).trim() : '';
+      _marqueeSupportUrl =
+          supportOn ? strOf(st['bannerSupportUrl']).trim() : '';
     });
   }
 
@@ -409,6 +431,18 @@ class _HomeViewState extends State<HomeView> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
+            // The owner panel's red strip, the same words the platform scrolls
+            // above its own home page (Ali, 31 Dec).
+            if (_marquee.isNotEmpty && _blockShown('banner')) ...[
+              BannerMarquee(
+                items: _marquee,
+                supportText: _marqueeSupportText,
+                supportUrl: _marqueeSupportUrl,
+                color: _marqueeColor,
+                fontSize: _marqueeSize,
+              ),
+              const SizedBox(height: 12),
+            ],
             // «بحث» is the first thing on the dashboard: the same box that used
             // to sit in the drawer, one tap from كورساتي وامتحاناتي.
             Padding(

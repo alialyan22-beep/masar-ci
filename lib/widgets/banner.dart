@@ -68,6 +68,199 @@ class BannerAd {
       title.isEmpty && line.isEmpty && image.isEmpty && badge.isEmpty;
 }
 
+/// One line of the owner panel's moving strip (إعدادات البنر ← نصوص): the red
+/// marquee the platform shows above everything on its home page. The words are
+/// the owner's own; the app only draws them.
+class BannerText {
+  const BannerText({required this.text, this.url = '', this.font = 'ruqaa'});
+  final String text;
+  final String url;
+  final String font;
+}
+
+/// The strip's lines, in the order the owner saved them. `bannerItems` is the
+/// newer key; `bannerTexts` is what the older panel saved.
+List<BannerText> bannerTextsFromSettings(Map<String, dynamic> settings) {
+  dynamic raw = settings['bannerItems'] ?? settings['bannerTexts'];
+  if (raw is String) {
+    final t = raw.trim();
+    if (t.isEmpty) return const [];
+    try {
+      raw = jsonDecode(t);
+    } catch (_) {
+      return const [];
+    }
+  }
+  if (raw is! List) return const [];
+  final out = <BannerText>[];
+  for (final m in raw) {
+    if (m is! Map) continue;
+    final kind = (m['kind'] ?? 'text').toString().trim().toLowerCase();
+    if (kind.isNotEmpty && kind != 'text') continue;
+    final on = m['on'] ?? m['enabled'] ?? true;
+    if (on == false || on == 'false' || on == 0 || on == '0') continue;
+    final t = (m['t'] ?? m['text'] ?? '').toString().trim();
+    if (t.isEmpty) continue;
+    out.add(BannerText(
+      text: t,
+      url: (m['url'] ?? '').toString().trim(),
+      font: (m['font'] ?? 'ruqaa').toString().trim(),
+    ));
+  }
+  return out;
+}
+
+/// The red strip at the top of the dashboard: the owner's lines scrolling
+/// sideways, and the support button the panel puts beside them.
+class BannerMarquee extends StatefulWidget {
+  const BannerMarquee({
+    super.key,
+    required this.items,
+    this.supportText = '',
+    this.supportUrl = '',
+    this.color,
+    this.fontSize = 19,
+  });
+
+  final List<BannerText> items;
+  final String supportText;
+  final String supportUrl;
+  final Color? color;
+
+  /// The panel's own text size (`bannerFontSize`).
+  final double fontSize;
+
+  @override
+  State<BannerMarquee> createState() => _BannerMarqueeState();
+}
+
+class _BannerMarqueeState extends State<BannerMarquee> {
+  final ScrollController _c = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  /// Scrolls one full turn, then starts again from the beginning — the same
+  /// endless movement as the platform's strip.
+  Future<void> _run() async {
+    while (mounted) {
+      if (!_c.hasClients) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        continue;
+      }
+      final max = _c.position.maxScrollExtent;
+      if (max <= 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        continue;
+      }
+      final ms = (max / 35 * 1000).clamp(4000, 40000).toInt();
+      await _c.animateTo(max,
+          duration: Duration(milliseconds: ms), curve: Curves.linear);
+      if (!mounted || !_c.hasClients) return;
+      _c.jumpTo(0);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _support() async {
+    final u = widget.supportUrl.trim();
+    if (u.isEmpty) return;
+    final uri = Uri.tryParse(u);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.color ?? Theme2.primary;
+    final size = widget.fontSize.clamp(14.0, 30.0);
+    // Two copies of the list so the line wraps around without a visible gap.
+    final row = <Widget>[];
+    for (var pass = 0; pass < 2; pass++) {
+      for (final t in widget.items) {
+        row.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text(
+            t.text.replaceAll('\n', ' '),
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
+              fontSize: size,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ));
+        row.add(Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: const Color(0xB3FFFFFF),
+            shape: BoxShape.circle,
+          ),
+        ));
+      }
+    }
+    return Container(
+      height: size * 1.9,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerRight,
+          end: Alignment.centerLeft,
+          colors: [base, Color.lerp(base, Colors.black, 0.25)!],
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SingleChildScrollView(
+                controller: _c,
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                child: Row(children: row),
+              ),
+            ),
+          ),
+          if (widget.supportUrl.isNotEmpty && widget.supportText.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: GestureDetector(
+                onTap: _support,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(widget.supportText,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: base)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Reads the banner list out of the platform's public settings. The panel keeps
 /// it as a JSON list; a plain list is accepted too. Switched-off ads and empty
 /// ones are dropped, and the rest are ordered by their `order`.

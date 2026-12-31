@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'platform.dart';
+import 'screens/books.dart';
 import 'screens/login.dart';
 import 'screens/main_tabs.dart';
 import 'screens/update_blocked.dart';
@@ -21,6 +22,10 @@ import 'theme.dart';
 
 /// Must stay equal to `version:` in pubspec.yaml (the APK's versionName), so the
 /// forced-update check compares the same number the store sees.
+/// A build-time switch used only by the Windows screenshot job: it opens one
+/// page straight away so the runner can photograph it without signing in.
+/// It is empty in every shipped build, so nothing there changes.
+const String kShotPage = String.fromEnvironment('SHOT_PAGE');
 const String kAppVersion = '1.5.11';
 // Ali (30 Dec): the academy's number, the same one the platform's own settings
 // carry (/api/public/lookups -> settings.whatsapp = 201143982522).
@@ -190,7 +195,7 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
           child: child ?? const SizedBox.shrink(),
         ),
       ),
-      home: const RootView(),
+      home: kShotPage == 'books' ? const BooksView() : const RootView(),
     );
   }
 }

@@ -197,9 +197,13 @@ class BooksView extends StatelessWidget {
               ),
             ),
           if (auto) ...[
+            // The badge sits at 9cqw and is 7.6cqw tall, so it ends at
+            // 16.6cqw. The MEGA cards start their line at 26cqw; the book
+            // cards were 7cqw higher and looked cramped (Ali, 31 Dec), so both
+            // lines move to the MEGA card's spacing.
             if (title.isNotEmpty)
               Positioned(
-                top: 19 * cq,
+                top: 26 * cq,
                 left: side,
                 right: side,
                 child: Text(title,
@@ -220,7 +224,7 @@ class BooksView extends StatelessWidget {
               ),
             if (description.isNotEmpty)
               Positioned(
-                top: 34 * cq,
+                top: 41 * cq,
                 left: side,
                 right: side,
                 child: Text(description,
@@ -261,8 +265,13 @@ class BooksView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (image.isNotEmpty)
+              // The platform's own card box is aspect-ratio 10/9 with the
+              // picture covering it (site.css, .store-product-image-wrap), and
+              // the product artwork is drawn at exactly that ratio — so the
+              // frame shows the whole picture, baked text included, with
+              // nothing cropped away.
               AspectRatio(
-                aspectRatio: 3 / 2,
+                aspectRatio: 10 / 9,
                 child: LayoutBuilder(builder: (context, c) {
                   return Stack(
                     fit: StackFit.expand,

@@ -50,11 +50,13 @@ class _CatalogViewState extends State<CatalogView> {
   List<dynamic> _courses = [];
   List<dynamic> _categories = [];
   List<dynamic> _years = [];
+  List<dynamic> _subjects = [];
   bool _loading = true;
   String? _error;
   String _query = '';
   String _branch = '';
   String _year = '';
+  String _subject = '';
   final Map<String, GlobalKey> _chipKeys = {};
 
   @override
@@ -80,11 +82,15 @@ class _CatalogViewState extends State<CatalogView> {
           .toList();
       final cats = listOf(results[1]['categories']).map(mapOf).toList();
       final yrs = listOf(results[1]['years']).map(mapOf).toList();
+      final subs = listOf(results[1]['subjects']).map(mapOf).toList()
+        ..sort((a, b) =>
+            (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
       cats.sort((a, b) => (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
       setState(() {
         _courses = courses;
         _categories = cats;
         _years = yrs;
+        _subjects = subs;
         if (_branch.isEmpty && cats.isNotEmpty) {
           _branch = strOf(cats.first['id']);
         }
@@ -113,6 +119,9 @@ class _CatalogViewState extends State<CatalogView> {
     if (q.isEmpty) return const [];
     return _courses.map(mapOf).where((c) {
       if (!_matchYear(c)) return false;
+      // «المادة», the platform's own filter (lookups.subjects -> course
+      // subjectId), applied exactly like the year one.
+      if (_subject.isNotEmpty && strOf(c['subjectId']) != _subject) return false;
       final hay = '${strOf(c['title'])} ${strOf(c['description'])}';
       return hay.toLowerCase().contains(q.toLowerCase());
     }).toList();
@@ -239,6 +248,53 @@ class _CatalogViewState extends State<CatalogView> {
   }
 
 
+  /// «المادة»: the platform's second filter, drawn from lookups.subjects and
+  /// offering only the subjects the courses in this branch actually carry.
+  Widget _subjectTabs() {
+    final ids = <String>{
+      for (final c in _branch.isEmpty ? _courses : _coursesIn(_branch))
+        if (strOf(mapOf(c)['subjectId']).isNotEmpty)
+          strOf(mapOf(c)['subjectId'])
+    };
+    final subs = _subjects.where((s) => ids.contains(strOf(s['id']))).toList();
+    if (subs.isEmpty) return const SizedBox.shrink();
+    final value = ids.contains(_subject) ? _subject : '';
+    return Row(
+      children: [
+        Text(tr('المادة'), style: TextStyle(fontSize: 12, color: Theme2.muted)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Theme2.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Theme2.border),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: value,
+                isExpanded: true,
+                icon: const Icon(Icons.expand_more, size: 18),
+                style: TextStyle(
+                    fontFamily: 'Cairo', fontSize: 13, color: Theme2.text),
+                items: [
+                  DropdownMenuItem<String>(
+                      value: '', child: Text(tr('كل المواد'))),
+                  for (final y in subs)
+                    DropdownMenuItem<String>(
+                        value: strOf(y['id']), child: Text(strOf(y['name']))),
+                ],
+                onChanged: (v) => setState(() => _subject = v ?? ''),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
@@ -246,8 +302,12 @@ class _CatalogViewState extends State<CatalogView> {
       child: RefreshIndicator(
         color: Theme2.primary,
         onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        child: LayoutBuilder(builder: (context, box) {
+        // Same rule as the books page: the cards stop at 760 and stay centred
+        // on a wide window (Ali, 31 Dec).
+        final side = box.maxWidth > 800 ? (box.maxWidth - 760) / 2 : 16.0;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(side, 16, side, 140),
           children: [
             if (_loading)
               const LoadingBox()
@@ -269,7 +329,7 @@ class _CatalogViewState extends State<CatalogView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_t('coursesTitle', tr('كل الكورسات')),
+                    Text(_t('coursesTitle', tr('استكشف الكورسات التعليمية')),
                         style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
@@ -299,7 +359,7 @@ class _CatalogViewState extends State<CatalogView> {
                         enableInteractiveSelection: false,
                         onChanged: (v) => setState(() => _query = v),
                         decoration: InputDecoration(
-                          hintText: tr('دوّر على كورس أو كتاب'),
+                          hintText: tr('بحث بالاسم'),
                           border: InputBorder.none,
                           isDense: true,
                         ),
@@ -312,6 +372,8 @@ class _CatalogViewState extends State<CatalogView> {
               _branchTabs(),
               const SizedBox(height: 8),
               _yearTabs(),
+              const SizedBox(height: 8),
+              _subjectTabs(),
               const SizedBox(height: 12),
               if (_query.trim().isNotEmpty)
                 if (_searched.isEmpty)
@@ -351,7 +413,8 @@ class _CatalogViewState extends State<CatalogView> {
               ],
             ],
           ],
-        ),
+        );
+        }),
       ),
     );
   }

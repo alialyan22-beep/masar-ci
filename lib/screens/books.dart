@@ -6,19 +6,32 @@ import '../platform.dart';
 import '../ui.dart';
 import '../widgets/shell.dart';
 import '../i18n.dart';
+import 'book_detail.dart';
 
 /// «الكتب والملازم»: كل اللي على المنصة من كتب وملازم، بيتقرا من APIs المنصة
 /// فبيتحدّث لوحده لما أي حاجة تتضاف. مفيش شراء جوه التطبيق (سياسة أبل) —
 /// بدال زرار الشراء فيه «تواصل معنا» بيفتح واتساب الأكاديمية.
-class BooksView extends StatelessWidget {
+class BooksView extends StatefulWidget {
   const BooksView({super.key});
+
+  @override
+  State<BooksView> createState() => _BooksViewState();
+}
+
+class _BooksViewState extends State<BooksView> {
+  /// The open category chip; empty means «الكل».
+  String _cat = '';
 
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
       title: tr('الكتب والملازم'),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+      // On a wide window the cards stop growing at 760 and stay centred
+      // instead of stretching across the screen (Ali, 31 Dec).
+      child: LayoutBuilder(builder: (context, box) {
+        final side = box.maxWidth > 800 ? (box.maxWidth - 760) / 2 : 16.0;
+        return ListView(
+        padding: EdgeInsets.fromLTRB(side, 16, side, 140),
         children: [
           Container(
             width: double.infinity,
@@ -30,16 +43,21 @@ class BooksView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('الكتب والملازم'),
+                // The platform's own store copy (x_app.js: the /store cover),
+                // and the platform can override it from app.texts.
+                Text(
+                    strOf(Api.appTexts['storeTitle']).trim().isNotEmpty
+                        ? strOf(Api.appTexts['storeTitle']).trim()
+                        : tr('الكتب والملازم'),
                     style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: Colors.white)),
                 const SizedBox(height: 6),
                 Text(
-                    kIsIOS
-                        ? tr('دي كل الكتب والملازم المتاحة على المنصة. للاستفسار عن توفر الكتب، كلّم الدعم.')
-                        : tr('دي كل الكتب والملازم المتاحة على المنصة. لو محتاج كتاب أو ملزمة كلّمنا على واتساب وهنوصّلهولك.'),
+                    strOf(Api.appTexts['storeSubtitle']).trim().isNotEmpty
+                        ? strOf(Api.appTexts['storeSubtitle']).trim()
+                        : tr('كتب وموارد تعليمية'),
                     style: const TextStyle(
                         fontSize: 12.5, color: Color(0xE6FFFFFF), height: 1.8)),
                 const SizedBox(height: 12),
@@ -78,9 +96,19 @@ class BooksView extends StatelessWidget {
               } catch (_) {
                 mine = const [];
               }
+              // The platform's own categories, in its own order, so the chips
+              // are the seven the platform shows and not a list of our own.
+              List<dynamic> cats = const [];
+              try {
+                final look = await Api.publicGet('/api/public/lookups');
+                cats = listOf(look['categories']);
+              } catch (_) {
+                cats = const [];
+              }
               return <String, dynamic>{
                 'all': listOf(home['products']),
                 'mine': mine,
+                'categories': cats,
               };
             },
             builder: (context, d) {
@@ -95,26 +123,83 @@ class BooksView extends StatelessWidget {
                       : tr('أول ما تنزل كتب أو ملازم هتلاقيها هنا، وكلّمنا لو محتاج حاجة.'),
                 );
               }
+              // Only the categories that actually carry a book, worked out
+              // from the products' own categoryId — the platform's category
+              // list is shared with the courses, and a chip with nothing under
+              // it would be a list of our own making.
+              final used = <String>{
+                for (final p in all)
+                  if (strOf(mapOf(p)['categoryId']).isNotEmpty)
+                    strOf(mapOf(p)['categoryId'])
+              };
+              final cats = listOf(d['categories'])
+                  .map(mapOf)
+                  .where((c) => used.contains(strOf(c['id'])))
+                  .toList()
+                ..sort((a, b) =>
+                    (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
+              String catName(String id) {
+                for (final c in cats) {
+                  if (strOf(c['id']) == id) return strOf(c['name']);
+                }
+                return '';
+              }
+
+              final shown = _cat.isEmpty
+                  ? all
+                  : all
+                      .where((p) => strOf(mapOf(p)['categoryId']) == _cat)
+                      .toList();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (mine.isNotEmpty) ...[
-                    SectionTitle(tr('كتبك وملازمك')),
-                    const SizedBox(height: 8),
+                    // No heading: the platform's store page has none, and the
+                    // app adds no wording of its own.
+
                     for (final p in mine) _productCard(mapOf(p)),
                     const SizedBox(height: 8),
                   ],
                   if (all.isNotEmpty) ...[
-                    SectionTitle(tr('كل الكتب والملازم (${all.length})')),
-                    const SizedBox(height: 8),
-                    for (final p in all) _productCard(mapOf(p)),
+                    if (cats.isNotEmpty) ...[
+                      _categoryChips(cats),
+                      const SizedBox(height: 10),
+                    ],
+                    if (shown.isEmpty)
+                      MessageView(
+                        icon: '📚',
+                        title: tr('مفيش كتب في التصنيف ده'),
+                        detail: tr('اختار تصنيف تاني.'),
+                      )
+                    else
+                      // Two columns on a wide window, one on a phone: the card
+                      // keeps a readable width instead of stretching (Ali, 31
+                      // Dec).
+                      LayoutBuilder(builder: (context, box) {
+                        final two = box.maxWidth >= 560;
+                        final w = two ? (box.maxWidth - 12) / 2 : box.maxWidth;
+                        return Wrap(
+                          spacing: 12,
+                          runSpacing: 0,
+                          children: [
+                            for (final p in shown)
+                              SizedBox(
+                                width: w,
+                                child: _productCard(mapOf(p),
+                                    categoryName: catName(
+                                        strOf(mapOf(p)['categoryId']))),
+                              ),
+                          ],
+                        );
+                      }),
                   ],
                 ],
               );
             },
           ),
         ],
-      ),
+      );
+      }),
     );
   }
 
@@ -123,7 +208,46 @@ class BooksView extends StatelessWidget {
   /// product's data (never baked into the image), aligned the way the product
   /// asks (`cardAlign`), then the chips, the count line and the price-free
   /// «اسأل عن السعر» button the app is allowed to show.
-  Widget _productCard(Map<String, dynamic> p) {
+  /// The platform's own category chips: «الكل» then the platform's categories
+  /// in its order, filtering the list under them.
+  Widget _categoryChips(List<Map<String, dynamic>> cats) {
+    Widget chip(String id, String label) {
+      final selected = _cat == id;
+      return Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: InkWell(
+          onTap: () => setState(() => _cat = id),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? Theme2.primary : Theme2.card,
+              borderRadius: BorderRadius.circular(20),
+              border:
+                  Border.all(color: selected ? Theme2.primary : Theme2.border),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : Theme2.text)),
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          chip('', tr('الكل')),
+          for (final c in cats) chip(strOf(c['id']), strOf(c['name'])),
+        ],
+      ),
+    );
+  }
+
+  Widget _productCard(Map<String, dynamic> p, {String categoryName = ''}) {
     final image = strOf(p['image']);
     final auto = p['cardAuto'] == true;
     final align = strOf(p['cardAlign']).trim().toLowerCase();
@@ -278,7 +402,12 @@ class BooksView extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) =>
+                BookDetailView(product: p, categoryName: categoryName))),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -357,18 +486,51 @@ class BooksView extends StatelessWidget {
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: openWhatsApp,
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => BookDetailView(
+                                      product: p,
+                                      categoryName: categoryName))),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             side: const BorderSide(color: Color(0xFFE2E8F0)),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10)),
                           ),
-                          child: Text(tr('اسأل عن السعر'),
+                          child: Text(tr('قراءة المزيد'),
                               style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFF1E1B4B))),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 40,
+                          child: Material(
+                            color: Theme2.primary,
+                            borderRadius: BorderRadius.circular(12),
+                            child: InkWell(
+                              onTap: openWhatsApp,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10),
+                                    child: Text(tr('تواصل مع الدعم'),
+                                        maxLines: 1,
+                                        style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -377,6 +539,7 @@ class BooksView extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -99,12 +99,13 @@ class MasarCourseCard extends StatelessWidget {
         ),
       );
 
-  /// «شراء الآن» and «قراءة المزيد», the platform's two buttons under a card.
+  /// «اسأل عن الاشتراك» and «قراءة المزيد», the two buttons under a card.
+  /// Ali (30 Dec): a paid course never shows a buy button inside the app.
   Widget _cardButtons({required bool free}) {
     final enrolled = course['enrolled'] == true;
     final label = enrolled
         ? 'ابدأ الكورس الآن'
-        : (free ? 'مجاني' : 'شراء الآن');
+        : (free ? 'مجاني' : 'اسأل عن الاشتراك');
     return Container(
       color: Theme2.card,
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 9),
@@ -274,18 +275,7 @@ class MasarCourseCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: Color(0xFFB0203F))),
                   ],
-                  if (!free) ...[
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text('${price.toStringAsFixed(2)} ج.م',
-                          textDirection: TextDirection.rtl,
-                          style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1E1B4B))),
-                    ),
-                  ],
+                  // No price inside the app, on any platform (Ali's rule).
                   if (showButtons) ...[
                     const SizedBox(height: 10),
                     _cardButtons(free: free),

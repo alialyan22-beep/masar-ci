@@ -254,6 +254,10 @@ class _BooksViewState extends State<BooksView> {
     final description = strOf(p['description']).trim();
     final grade = strOf(p['cardGrade']).trim();
     final count = strOf(p['cardCount']).trim();
+    // A product with no price (or a zero one) is the platform's «مجاني» and
+    // shows no number.
+    final priceValue = num.tryParse('${p['price'] ?? ''}');
+    final price = (priceValue == null || priceValue <= 0) ? null : priceValue;
 
     final chips = listOf(p['cardChips'])
         .map((e) => strOf(e).trim())
@@ -479,6 +483,26 @@ class _BooksViewState extends State<BooksView> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF8E1136))),
+                  ],
+                  // The platform's own price line (Ali, 31 Dec): the value with
+                  // two decimals and the currency label it uses on the site.
+                  if (price != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Text(price.toStringAsFixed(2),
+                            style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1E1B4B))),
+                        const SizedBox(width: 5),
+                        Text(tr('ج.م'),
+                            style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF64748B))),
+                      ],
+                    ),
                   ],
                   const SizedBox(height: 10),
                   Row(

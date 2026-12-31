@@ -10,6 +10,29 @@ import '../ui.dart';
 ///
 /// Everything is sized in "card units": 1 unit = 1% of the card width, which is
 /// what the platform's CSS calls 1cqw.
+/// The little white labels the platform puts on the course panel: the year
+/// with a cap icon and the subject with a bookmark.
+Widget _cardLabel(IconData icon, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 11, color: Colors.white),
+        const SizedBox(width: 3),
+        Text(text,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+      ],
+    );
+
+/// `#rrggbb` from the platform; the amber of its default panel otherwise.
+int _hexColor(String hex, int fallback) {
+  final h = hex.trim();
+  if (h.startsWith('#') && h.length >= 7) {
+    final v = int.tryParse(h.substring(1, 7), radix: 16);
+    if (v != null) return 0xFF000000 | v;
+  }
+  return fallback;
+}
+
 class MasarCourseCard extends StatelessWidget {
   const MasarCourseCard(
       {super.key,
@@ -40,15 +63,84 @@ class MasarCourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // The platform's own course picture, exactly as the API gives it.
     if (strOf(course['image']).isNotEmpty) {
+      // The picture plus the platform's own info panel on it: title, the year
+      // and subject labels, then the description. Without the panel a course
+      // whose picture is only a background (the Mega Quiz cards) came out as
+      // an empty coloured block (Ali, 31 Dec).
+      final title = strOf(course['cardTitle']).isNotEmpty
+          ? strOf(course['cardTitle'])
+          : strOf(course['title']);
+      final subject = strOf(course['cardSubject']).isNotEmpty
+          ? strOf(course['cardSubject'])
+          : strOf(course['subject']);
+      final desc = strOf(course['description']).isNotEmpty
+          ? strOf(course['description'])
+          : strOf(course['cardTeacherDesc']);
+      final badge = strOf(course['cardBadge']).isNotEmpty
+          ? strOf(course['cardBadge'])
+          : yearName;
+      final panel = Color(_hexColor(strOf(course['color']), 0xFFF59E0B));
+      // The platform's own layout: the picture on top, the coloured info panel
+      // under it inside the same card.
       return AspectRatio(
         aspectRatio: ratio,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
-          child: RemoteImage(strOf(course['image']),
-              height: double.infinity,
-              fit: BoxFit.cover,
-              align: pictureAlign,
-              cacheWidth: cacheWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: RemoteImage(strOf(course['image']),
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                    align: pictureAlign,
+                    cacheWidth: cacheWidth),
+              ),
+              Container(
+                color: panel,
+                padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (title.isNotEmpty)
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800)),
+                    if (badge.isNotEmpty || subject.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 3,
+                          children: [
+                            if (badge.isNotEmpty)
+                              _cardLabel(Icons.school_outlined, badge),
+                            if (subject.isNotEmpty)
+                              _cardLabel(Icons.bookmark_border, subject),
+                          ],
+                        ),
+                      ),
+                    if (desc.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(desc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                height: 1.25)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }

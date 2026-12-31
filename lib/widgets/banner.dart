@@ -140,6 +140,9 @@ class BannerMarquee extends StatefulWidget {
     this.supportUrl = '',
     this.color,
     this.fontSize = 20,
+    this.bgColor = '',
+    this.textColor = '',
+    this.borderColor = '',
   });
 
   final List<BannerText> items;
@@ -150,6 +153,18 @@ class BannerMarquee extends StatefulWidget {
   /// The panel's own text size (`bannerFontSize`); kept small enough for one
   /// line on a phone.
   final double fontSize;
+
+  /// `bannerBgColor` — a colour, `transparent` for a strip with no background
+  /// at all (the page shows through and the items float on it), or empty for
+  /// the platform red.
+  final String bgColor;
+
+  /// `bannerTextColor` — empty keeps white on a colour and the navy of the page
+  /// on a transparent strip.
+  final String textColor;
+
+  /// `bannerBorderColor` — a hairline around the strip; empty draws none.
+  final String borderColor;
 
   @override
   State<BannerMarquee> createState() => _BannerMarqueeState();
@@ -207,6 +222,12 @@ class _BannerMarqueeState extends State<BannerMarquee> {
     // Ali (31 Dec): one line, smaller than the platform's 30 — 20 to 22 at
     // most, whatever the panel says.
     final size = widget.fontSize.clamp(14.0, 22.0);
+    final bgRaw = widget.bgColor.trim().toLowerCase();
+    final transparent = bgRaw == 'transparent' || bgRaw == 'none';
+    final bg = _marqueeColor(bgRaw);
+    final ink = _marqueeColor(widget.textColor.trim().toLowerCase()) ??
+        (transparent ? Theme2.navy : Colors.white);
+    final border = _marqueeColor(widget.borderColor.trim().toLowerCase());
     final height = size < 20 ? 48.0 : 56.0;
     // Two copies so the line wraps around without a visible gap.
     final row = <Widget>[];
@@ -219,12 +240,32 @@ class _BannerMarqueeState extends State<BannerMarquee> {
           // shape needs — so it is whole, never cropped.
           row.add(Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: SizedBox(
-              height: height - 8,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: _MarqueeImage(path: t.image),
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: height - 8,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: _MarqueeImage(path: t.image),
+                  ),
+                ),
+                // The card carries its own data next to the picture, so it is
+                // never a nameless block (Ali, 31 Dec).
+                if (t.text.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: Text(
+                      t.text.replaceAll('\n', ' '),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ));
         } else {
@@ -237,7 +278,7 @@ class _BannerMarqueeState extends State<BannerMarquee> {
                 fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
                 fontSize: size,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: ink,
               ),
             ),
           ));
@@ -245,8 +286,8 @@ class _BannerMarqueeState extends State<BannerMarquee> {
         row.add(Container(
           width: 6,
           height: 6,
-          decoration: const BoxDecoration(
-            color: Color(0xB3FFFFFF),
+          decoration: BoxDecoration(
+            color: ink.withOpacity(0.7),
             shape: BoxShape.circle,
           ),
         ));
@@ -255,11 +296,16 @@ class _BannerMarqueeState extends State<BannerMarquee> {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerRight,
-          end: Alignment.centerLeft,
-          colors: [base, Color.lerp(base, Colors.black, 0.25)!],
-        ),
+        // A chosen colour, a real transparent strip, or the platform red.
+        color: transparent ? Colors.transparent : bg,
+        gradient: (transparent || bg != null)
+            ? null
+            : LinearGradient(
+                begin: Alignment.centerRight,
+                end: Alignment.centerLeft,
+                colors: [base, Color.lerp(base, Colors.black, 0.25)!],
+              ),
+        border: border == null ? null : Border.all(color: border),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -300,6 +346,18 @@ class _BannerMarqueeState extends State<BannerMarquee> {
       ),
     );
   }
+}
+
+/// `#rrggbb` (or `#aarrggbb`) from the panel; null when the value is empty or
+/// is not a colour.
+Color? _marqueeColor(String hex) {
+  final h = hex.trim();
+  if (!h.startsWith('#')) return null;
+  final v = int.tryParse(h.substring(1), radix: 16);
+  if (v == null) return null;
+  if (h.length == 7) return Color(0xFF000000 | v);
+  if (h.length == 9) return Color(v);
+  return null;
 }
 
 /// A picture inside the strip, fetched through the signed-in client and shown

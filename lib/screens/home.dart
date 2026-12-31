@@ -81,6 +81,9 @@ class _HomeViewState extends State<HomeView> {
   List<BannerText> _marquee = const [];
   double _marqueeSize = 19;
   Color? _marqueeColor;
+  String _marqueeBg = '';
+  String _marqueeInk = '';
+  String _marqueeBorder = '';
   String _marqueeSupportText = '';
   String _marqueeSupportUrl = '';
 
@@ -333,6 +336,9 @@ class _HomeViewState extends State<HomeView> {
       _bannerSeconds = secs;
       _marquee = strip;
       _marqueeSize = (double.tryParse('${st['bannerFontSize'] ?? ''}') ?? 19);
+      _marqueeBg = strOf(st['bannerBgColor']).trim();
+      _marqueeInk = strOf(st['bannerTextColor']).trim();
+      _marqueeBorder = strOf(st['bannerBorderColor']).trim();
       final hex = strOf(st['bannerColor']).trim();
       if (hex.startsWith('#') && hex.length >= 7) {
         final v = int.tryParse(hex.substring(1, 7), radix: 16);
@@ -440,6 +446,9 @@ class _HomeViewState extends State<HomeView> {
                 supportUrl: _marqueeSupportUrl,
                 color: _marqueeColor,
                 fontSize: _marqueeSize,
+                bgColor: _marqueeBg,
+                textColor: _marqueeInk,
+                borderColor: _marqueeBorder,
               ),
               const SizedBox(height: 12),
             ],

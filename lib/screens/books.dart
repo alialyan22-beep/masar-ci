@@ -130,12 +130,6 @@ class BooksView extends StatelessWidget {
     final title = strOf(p['title']).trim();
     final description = strOf(p['description']).trim();
     final grade = strOf(p['cardGrade']).trim();
-    final line = strOf(p['cardLine']).trim().isNotEmpty
-        ? strOf(p['cardLine']).trim()
-        : title;
-    final sub = strOf(p['cardSub']).trim().isNotEmpty
-        ? strOf(p['cardSub']).trim()
-        : description;
     final count = strOf(p['cardCount']).trim();
     final chips = listOf(p['cardChips'])
         .map((e) => strOf(e).trim())
@@ -245,68 +239,11 @@ class BooksView extends StatelessWidget {
                               offset: Offset(0, 1 * cq)),
                         ])),
               ),
-          ] else ...[
-            if (line.isNotEmpty)
-              Positioned(
-                top: 26 * cq,
-                left: 3 * cq,
-                width: 47 * cq,
-                child: Text(line,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 7.2 * cq,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        shadows: [
-                          Shadow(
-                              color: const Color(0x59000000),
-                              blurRadius: 3 * cq,
-                              offset: Offset(0, 1.4 * cq)),
-                        ])),
-              ),
-            if (sub.isNotEmpty)
-              Positioned(
-                top: 38.5 * cq,
-                left: 3 * cq,
-                width: 47 * cq,
-                child: Text(sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontFamily: 'Ruqaa',
-                        fontSize: 6.9 * cq,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFFFE6EE))),
-              ),
-            if (sub.isNotEmpty)
-              Positioned(
-                top: 46 * cq,
-                left: 3 * cq,
-                child: Container(
-                  width: 16 * cq,
-                  height: 0.7 * cq,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF2B705),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            if (count.isNotEmpty)
-              Positioned(
-                top: 55 * cq,
-                left: 3 * cq,
-                width: 47 * cq,
-                child: Text(count,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontFamily: 'Ruqaa',
-                        fontSize: 4.2 * cq,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFFFD166))),
-              ),
-          ],
+          ]
+          // A card the platform does not draw (cardAuto off) keeps its picture
+          // clean: no line, no subtitle, no count over it — those live in the
+          // panel under the picture (Ali, 31 Dec: the text was doubling over
+          // the illustration).
         ],
       );
     }

@@ -463,13 +463,19 @@ class _AccountViewState extends State<AccountView> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(value.isEmpty ? '—' : value,
-                      textDirection:
-                          ltr ? TextDirection.ltr : TextDirection.rtl,
-                      style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: Theme2.text)),
+                  // The value keeps its own direction (a phone number stays
+                  // LTR) but sits on the same edge as every other row, so the
+                  // locked rows line up with the rest of the table.
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(value.isEmpty ? '—' : value,
+                        textDirection:
+                            ltr ? TextDirection.ltr : TextDirection.rtl,
+                        style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: Theme2.text)),
+                  ),
                 ),
                 Icon(Icons.lock_outline, size: 14, color: Theme2.muted),
               ],

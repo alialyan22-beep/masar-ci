@@ -10,8 +10,12 @@ import '../i18n.dart';
 /// picture). Ali (30 Dec): the lesson file opens inside the app only, with the
 /// two fingers and the double tap.
 class ZoomBox extends StatefulWidget {
-  const ZoomBox({super.key, required this.child});
+  const ZoomBox({super.key, required this.child, this.onSwipe});
   final Widget child;
+
+  /// Called with +1 for a swipe towards the next page and -1 for the previous
+  /// one. The zoom box owns the drag, so it has to pass the swipe on.
+  final void Function(int direction)? onSwipe;
 
   @override
   State<ZoomBox> createState() => _ZoomBoxState();
@@ -24,7 +28,28 @@ class _ZoomBoxState extends State<ZoomBox> {
   static const double _zoomed = 2.5;
 
   @override
+  void initState() {
+    super.initState();
+    _ctl.addListener(_onZoom);
+  }
+
+  /// While the page is at its normal size the swipe belongs to the page
+  /// switcher, so panning is off; it comes back once the page is zoomed in.
+  void _onZoom() {
+    final z = _isZoomed;
+    if (z != _wasZoomed) {
+      _wasZoomed = z;
+      if (mounted) setState(() {});
+    }
+  }
+
+  bool _wasZoomed = false;
+  double _dx = 0;
+  double _dy = 0;
+
+  @override
   void dispose() {
+    _ctl.removeListener(_onZoom);
     _ctl.dispose();
     super.dispose();
   }
@@ -59,6 +84,24 @@ class _ZoomBoxState extends State<ZoomBox> {
         transformationController: _ctl,
         minScale: 1,
         maxScale: 5,
+        panEnabled: _isZoomed,
+        onInteractionStart: (_) {
+          _dx = 0;
+          _dy = 0;
+        },
+        onInteractionUpdate: (d) {
+          if (_isZoomed) return;
+          _dx += d.focalPointDelta.dx;
+          _dy += d.focalPointDelta.dy;
+        },
+        onInteractionEnd: (_) {
+          if (_isZoomed) return;
+          final swipe = widget.onSwipe;
+          if (swipe == null) return;
+          if (_dx.abs() < 50 || _dx.abs() < _dy.abs()) return;
+          // Right to left is forward, the way the pages are laid out in Arabic.
+          swipe(_dx < 0 ? 1 : -1);
+        },
         child: widget.child,
       ),
     );
@@ -68,93 +111,283 @@ class _ZoomBoxState extends State<ZoomBox> {
 /// Shows a lesson file inside the app. The bytes stay in memory: nothing is
 /// written to the device and there is no save, share or "open with" action.
 class PdfViewScreen extends StatefulWidget {
-  const PdfViewScreen({super.key, required this.bytes, required this.title});
+  const PdfViewScreen(
+      {super.key,
+      required this.bytes,
+      required this.title,
+      this.testPages});
   final Uint8List bytes;
   final String title;
+
+  /// The PDF renderer needs the phone's own engine, so a widget test hands the
+  /// viewer already-rendered pages instead. Nothing in the app sets this.
+  final List<Uint8List>? testPages;
 
   @override
   State<PdfViewScreen> createState() => _PdfViewScreenState();
 }
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
-  /// The pinch viewer: every page fits the screen from the first frame, two
-  /// fingers zoom, and a double tap zooms in and back (photo_view underneath).
-  /// It does not run on Windows (pdfx throws there), so the desktop build uses
-  /// the plain page viewer, which does.
-  late final PdfControllerPinch _pinch =
-      PdfControllerPinch(document: PdfDocument.openData(widget.bytes));
-  late final PdfController _plain =
-      PdfController(document: PdfDocument.openData(widget.bytes));
+  /// Ali (31 Dec): one page in the middle, always. The library's pinch viewer
+  /// lays every page on one canvas, so a zoom scales the whole document and
+  /// three pages end up side by side. This viewer draws one rendered page per
+  /// screen, swipes between them left and right, and zooms inside one page.
+  /// Windows has no pdfx renderer, so it keeps the plain viewer below.
+  PdfController? _plain;
+  final _page = PageController();
+  final Map<int, Uint8List> _rendered = {};
+  final Set<int> _rendering = {};
+  PdfDocument? _doc;
+  int _count = 0;
+  int _index = 0;
   bool _failed = false;
 
   @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  Future<void> _open() async {
+    final preset = widget.testPages;
+    if (preset != null && preset.isNotEmpty) {
+      setState(() {
+        _count = preset.length;
+        for (var i = 0; i < preset.length; i++) {
+          _rendered[i] = preset[i];
+        }
+      });
+      return;
+    }
+    try {
+      final doc = await PdfDocument.openData(widget.bytes);
+      if (!mounted) {
+        doc.close();
+        return;
+      }
+      setState(() {
+        _doc = doc;
+        _count = doc.pagesCount;
+      });
+      _render(0);
+      if (_count > 1) _render(1);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _render(int i) async {
+    final doc = _doc;
+    if (doc == null || i < 0 || i >= _count) return;
+    if (_rendered.containsKey(i) || _rendering.contains(i)) return;
+    _rendering.add(i);
+    try {
+      final page = await doc.getPage(i + 1);
+      // 2x the points, so the page stays sharp when it is zoomed in.
+      final img = await page.render(
+        width: page.width * 2,
+        height: page.height * 2,
+        format: PdfPageImageFormat.png,
+      );
+      await page.close();
+      if (img == null) return;
+      if (!mounted) return;
+      setState(() => _rendered[i] = img.bytes);
+      // Keep the neighbour ready so a swipe never waits.
+      _render(i + 1);
+      _render(i - 1);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      _rendering.remove(i);
+    }
+  }
+
+  void _go(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= _count) return;
+    _page.animateToPage(next,
+        duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+  }
+
+  @override
   void dispose() {
-    _pinch.dispose();
-    _plain.dispose();
+    _page.dispose();
+    _plain?.dispose();
+    _doc?.close();
     super.dispose();
+  }
+
+  Widget _body() {
+    if (_failed) {
+      return Center(
+          child: Text(tr('تعذر عرض الملف'),
+              style: const TextStyle(color: Colors.white70)));
+    }
+    if (Platform.isWindows) {
+      final plain = _plain ??=
+          PdfController(document: PdfDocument.openData(widget.bytes));
+      return PdfView(
+        controller: plain,
+        scrollDirection: Axis.vertical,
+        backgroundDecoration: const BoxDecoration(color: Colors.black),
+        onDocumentError: (Object error) {
+          if (mounted) setState(() => _failed = true);
+        },
+      );
+    }
+    if (_count == 0) {
+      return const Center(
+          child: CircularProgressIndicator(color: Colors.white70));
+    }
+    return PageView.builder(
+      controller: _page,
+      // The zoom box reports the swipes, so the page view itself never scrolls
+      // on its own; that keeps a zoomed page panning instead of flipping.
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _count,
+      onPageChanged: (i) {
+        setState(() => _index = i);
+        _render(i);
+      },
+      itemBuilder: (_, i) {
+        final bytes = _rendered[i];
+        return ZoomBox(
+          key: ValueKey(i),
+          onSwipe: _go,
+          child: Center(
+            child: bytes == null
+                ? const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: CircularProgressIndicator(color: Colors.white70))
+                : Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     // Full screen: the viewer covers the whole page, with no top or bottom bar,
-    // and carries its own close button.
+    // and carries its own close button, arrows and page counter.
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(
           children: [
-            Positioned.fill(
-              child: _failed
-                  ? Center(
-                      child: Text(tr('تعذر عرض الملف'),
-                          style: TextStyle(color: Colors.white70)))
-                  : Platform.isWindows
-                      ? PdfView(
-                          controller: _plain,
-                          scrollDirection: Axis.vertical,
-                          backgroundDecoration:
-                              const BoxDecoration(color: Colors.black),
-                          onDocumentError: (Object error) {
-                            if (mounted) setState(() => _failed = true);
-                          },
-                        )
-                      : PdfViewPinch(
-                      controller: _pinch,
-                      scrollDirection: Axis.vertical,
-                      padding: 0,
-                      backgroundDecoration:
-                          const BoxDecoration(color: Colors.black),
-                      onDocumentError: (Object error) {
-                        if (mounted) setState(() => _failed = true);
-                      },
+            Positioned.fill(child: _body()),
+            if (_count > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.only(bottom: 14, top: 18),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black87],
                     ),
-            ),
+                  ),
+                  child: Row(
+                    // Positions fixed left to right whatever the language: the
+                    // left arrow goes forward, the right one goes back.
+                    textDirection: TextDirection.ltr,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _arrow(Icons.chevron_left, () => _go(1),
+                          _index < _count - 1),
+                      const SizedBox(width: 18),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('${_index + 1} / $_count',
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 18),
+                      _arrow(Icons.chevron_right, () => _go(-1),
+                          _index > 0),
+                    ],
+                  ),
+                ),
+              ),
+            // The title sits on a dark strip: a page can be white from edge to
+            // edge, and white text on it would vanish.
             Positioned(
-              top: 8,
-              right: 8,
-              child: Material(
-                color: Colors.black54,
-                shape: CircleBorder(),
-                child: IconButton(
-                  tooltip: tr('إغلاق'),
-                  icon: Icon(Icons.close, color: Colors.white),
-                  onPressed: () => Navigator.of(context).maybePop(),
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                height: 56,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 56, right: 56),
+                        child: Center(
+                          child: Text(widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
+                        color: Colors.black54,
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: tr('إغلاق'),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            Positioned(
-              top: 14,
-              left: 56,
-              right: 64,
-              child: Text(widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: Colors.white, fontSize: 14,
-                      fontWeight: FontWeight.w600)),
-            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _arrow(IconData icon, VoidCallback onTap, bool enabled) {
+    return Material(
+      color: Colors.black54,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(icon,
+              color: enabled ? Colors.white : Colors.white24, size: 26),
         ),
       ),
     );

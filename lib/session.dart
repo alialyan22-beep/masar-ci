@@ -25,6 +25,12 @@ class Session extends ChangeNotifier {
   bool get loggedIn => user != null;
   bool get isStudent => (user?['role'] ?? '') == 'student';
 
+  /// Just the first name, for the greeting: «أهلاً محمد».
+  String get firstName {
+    final n = (user?['firstName'] ?? '').toString().trim();
+    return n;
+  }
+
   String get displayName {
     final u = user;
     if (u == null) return '';

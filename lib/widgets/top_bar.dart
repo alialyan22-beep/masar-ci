@@ -126,17 +126,13 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
         color: Theme2.border,
       );
 
-  /// The greeting from the dashboard moved here: «صباح الخير يا …» on the root
-  /// screens, the screen name on a pushed one.
+  /// The greeting from the dashboard moved here: «أهلاً <الاسم الأول>» on the
+  /// root screens (Ali, 31 Dec: no «صباح الخير», first name only), the screen
+  /// name on a pushed one.
   String get _greeting {
-    final name = Session.i.displayName;
-    final h = DateTime.now().hour;
-    final g = h < 12
-        ? tr('صباح الخير')
-        : h < 18
-            ? tr('نهارك سعيد')
-            : tr('مساء الخير');
-    return tr('$g يا $name');
+    final name = Session.i.firstName;
+    if (name.isEmpty) return tr('أهلاً');
+    return tr('أهلاً $name');
   }
 
   Widget _titleArea() {

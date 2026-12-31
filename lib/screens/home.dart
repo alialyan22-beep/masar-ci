@@ -593,13 +593,8 @@ class _HomeViewState extends State<HomeView> {
 
   Widget _hero() {
     final d = _stats;
-    final name = Session.i.displayName;
-    final hour = DateTime.now().hour;
-    final greet = hour < 12
-        ? tr('صباح الخير')
-        : hour < 18
-            ? tr('نهارك سعيد')
-            : tr('مساء الخير');
+    // Ali (31 Dec): «أهلاً <الاسم الأول>», no «صباح الخير».
+    final name = Session.i.firstName;
     final day = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
     final line = _lines[day % _lines.length];
     final streak = intOf(d?['streak']) ?? 0;
@@ -616,7 +611,7 @@ class _HomeViewState extends State<HomeView> {
       child: Column(
         children: [
           if (_blockShown('greeting'))
-            Text(tr('$greet يا $name 👋'),
+            Text(tr(name.isEmpty ? 'أهلاً 👋' : 'أهلاً $name 👋'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                   fontSize: 24,

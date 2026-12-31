@@ -191,38 +191,8 @@ class MasarCourseCard extends StatelessWidget {
                       align: pictureAlign,
                       cacheWidth: cacheWidth),
                 ),
-                if (badge.isNotEmpty)
-                  Positioned(
-                    top: 12,
-                    left: 22,
-                    child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(99),
-                        boxShadow: const [
-                          BoxShadow(
-                              color: Color(0x1A1D1A4A),
-                              blurRadius: 8,
-                              offset: Offset(0, 3)),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.school_outlined,
-                              size: 14, color: Color(0xFF1D1A4A)),
-                          const SizedBox(width: 5),
-                          Text(badge,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF1D1A4A))),
-                        ],
-                      ),
-                    ),
-                  ),
+                // The grade badge is already drawn inside the platform's own
+                // card picture; our overlay doubled it, so it is gone (Ali, 31 Dec).
               ],
             ),
             Padding(

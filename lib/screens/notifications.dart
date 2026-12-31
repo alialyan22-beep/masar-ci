@@ -101,12 +101,8 @@ class _NotificationsViewState extends State<NotificationsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr('الإشعارات'),
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white)),
-                    const SizedBox(height: 4),
+                    // The header already says «الإشعارات»; the hero keeps the
+                    // count only, so the title is written once (Ali, 31 Dec).
                     Text(
                         _unread > 0
                             ? tr('عندك $_unread إشعار جديد')

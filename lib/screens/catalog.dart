@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
-import '../main.dart' show openUrl, openWhatsApp;
+import '../main.dart' show openWhatsApp;
 import '../platform.dart';
 import '../session.dart';
 import '../ui.dart';
@@ -26,6 +26,7 @@ class CoursePrice extends StatelessWidget {
   final dynamic price;
   final dynamic isFree;
   final TextStyle style;
+
 
   @override
   Widget build(BuildContext context) {
@@ -208,37 +209,40 @@ class _CatalogViewState extends State<CatalogView> {
   Widget _yearTabs() {
     final years = _yearsForBranch;
     if (years.isEmpty) return const SizedBox.shrink();
-    final ids = {for (final y in years) strOf(y['id'])};
-    final value = ids.contains(_year) ? _year : '';
     return Row(
       children: [
         Text(tr('السنة الدراسية'),
             style: TextStyle(fontSize: 12, color: Theme2.muted)),
         const SizedBox(width: 8),
         Expanded(
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Theme2.card,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme2.border),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value,
-                isExpanded: true,
-                icon: const Icon(Icons.expand_more, size: 18),
-                style: TextStyle(
-                    fontFamily: 'Cairo', fontSize: 13, color: Theme2.text),
-                items: [
-                  DropdownMenuItem<String>(
-                      value: '', child: Text(tr('كل السنوات'))),
-                  for (final y in years)
-                    DropdownMenuItem<String>(
-                        value: strOf(y['id']), child: Text(strOf(y['name']))),
+          // Tapping the field opens a sheet with the platform's own options, so
+          // the list never covers the courses underneath (Ali, 31 Dec).
+          child: InkWell(
+            onTap: () => _pickYearOption(),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Theme2.card,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Theme2.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _currentYear(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 13,
+                          color: Theme2.text),
+                    ),
+                  ),
+                  const Icon(Icons.expand_more, size: 18),
                 ],
-                onChanged: (v) => setState(() => _year = v ?? ''),
               ),
             ),
           ),
@@ -258,40 +262,167 @@ class _CatalogViewState extends State<CatalogView> {
     };
     final subs = _subjects.where((s) => ids.contains(strOf(s['id']))).toList();
     if (subs.isEmpty) return const SizedBox.shrink();
-    final value = ids.contains(_subject) ? _subject : '';
     return Row(
       children: [
         Text(tr('المادة'), style: TextStyle(fontSize: 12, color: Theme2.muted)),
         const SizedBox(width: 8),
         Expanded(
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Theme2.card,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Theme2.border),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value,
-                isExpanded: true,
-                icon: const Icon(Icons.expand_more, size: 18),
-                style: TextStyle(
-                    fontFamily: 'Cairo', fontSize: 13, color: Theme2.text),
-                items: [
-                  DropdownMenuItem<String>(
-                      value: '', child: Text(tr('كل المواد'))),
-                  for (final y in subs)
-                    DropdownMenuItem<String>(
-                        value: strOf(y['id']), child: Text(strOf(y['name']))),
+          // Tapping the field opens a sheet with the platform's own options, so
+          // the list never covers the courses underneath (Ali, 31 Dec).
+          child: InkWell(
+            onTap: () => _pickSubjectOption(),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Theme2.card,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Theme2.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _currentSubject(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 13,
+                          color: Theme2.text),
+                    ),
+                  ),
+                  const Icon(Icons.expand_more, size: 18),
                 ],
-                onChanged: (v) => setState(() => _subject = v ?? ''),
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  String _currentYear() {
+    if (_year.isEmpty) return tr('كل السنوات');
+    for (final y in _years) {
+      if (strOf(y['id']) == _year) return strOf(y['name']);
+    }
+    return tr('كل السنوات');
+  }
+
+  String _currentSubject() {
+    if (_subject.isEmpty) return tr('كل المواد');
+    for (final y in _subjects) {
+      if (strOf(y['id']) == _subject) return strOf(y['name']);
+    }
+    return tr('كل المواد');
+  }
+
+  /// A list of the platform's own values under the field, the current one
+  /// ticked. It closes as soon as one is picked.
+  Future<void> _pickOption({
+    required String title,
+    required List<Map<String, dynamic>> options,
+    required String current,
+    required void Function(String) onPick,
+  }) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Theme2.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(title,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Theme2.text)),
+                  ),
+                  Icon(Icons.close, size: 18, color: Theme2.muted),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                  for (final o in options)
+                    InkWell(
+                      onTap: () => Navigator.of(ctx).pop(strOf(o['id'])),
+                      child: Padding(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(strOf(o['name']),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: strOf(o['id']) == current
+                                          ? FontWeight.w800
+                                          : FontWeight.w500,
+                                      color: Theme2.text)),
+                            ),
+                            if (strOf(o['id']) == current)
+                              Icon(Icons.check, size: 18, color: Theme2.primary),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) onPick(picked);
+  }
+
+  Future<void> _pickYearOption() async {
+    final years = _yearsForBranch.map(mapOf).toList();
+    await _pickOption(
+      title: tr('السنة الدراسية'),
+      options: [
+        {'id': '', 'name': tr('كل السنوات')},
+        ...years,
+      ],
+      current: _year,
+      onPick: (v) => setState(() => _year = v),
+    );
+  }
+
+  Future<void> _pickSubjectOption() async {
+    final ids = <String>{
+      for (final c in _branch.isEmpty ? _courses : _coursesIn(_branch))
+        if (strOf(mapOf(c)['subjectId']).isNotEmpty)
+          strOf(mapOf(c)['subjectId'])
+    };
+    final subs = _subjects
+        .map(mapOf)
+        .where((s) => ids.contains(strOf(s['id'])))
+        .toList();
+    await _pickOption(
+      title: tr('المادة'),
+      options: [
+        {'id': '', 'name': tr('كل المواد')},
+        ...subs,
+      ],
+      current: _subject,
+      onPick: (v) => setState(() => _subject = v),
     );
   }
 

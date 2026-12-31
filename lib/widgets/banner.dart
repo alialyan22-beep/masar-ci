@@ -215,16 +215,15 @@ class _BannerMarqueeState extends State<BannerMarquee> {
         if (t.isImage) {
           // A course picture: shown whole, never cropped, and the strip is
           // tall enough to hold it.
+          // As tall as the strip allows, and as wide as the picture's own
+          // shape needs — so it is whole, never cropped.
           row.add(Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: SizedBox(
-              height: height - 14,
-              child: AspectRatio(
-                aspectRatio: 1.6,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: _MarqueeImage(path: t.image),
-                ),
+              height: height - 8,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: _MarqueeImage(path: t.image),
               ),
             ),
           ));
@@ -340,7 +339,8 @@ class _MarqueeImageState extends State<_MarqueeImage> {
   Widget build(BuildContext context) {
     final b = _bytes;
     if (b == null) return const SizedBox.shrink();
-    return Image.memory(b, fit: BoxFit.contain, gaplessPlayback: true);
+    return Image.memory(b,
+        fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium);
   }
 }
 

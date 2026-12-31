@@ -79,9 +79,9 @@ class MasarCourseCard extends StatelessWidget {
       final badge = strOf(course['cardBadge']).isNotEmpty
           ? strOf(course['cardBadge'])
           : yearName;
-      final panel = Color(_hexColor(strOf(course['color']), 0xFFF59E0B));
-      // The platform's own layout: the picture on top, the coloured info panel
-      // under it inside the same card.
+      // The picture exactly as before, with the course's own data under it as
+      // plain text — no coloured panel, no badges, nothing of our own (Ali,
+      // 31 Dec).
       return AspectRatio(
         aspectRatio: ratio,
         child: ClipRRect(
@@ -97,8 +97,8 @@ class MasarCourseCard extends StatelessWidget {
                     cacheWidth: cacheWidth),
               ),
               Container(
-                color: panel,
-                padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+                color: Theme2.card,
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -107,33 +107,34 @@ class MasarCourseCard extends StatelessWidget {
                       Text(title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
+                          style: TextStyle(
+                              color: Theme2.navy,
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800)),
                     if (badge.isNotEmpty || subject.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 3,
-                          children: [
-                            if (badge.isNotEmpty)
-                              _cardLabel(Icons.school_outlined, badge),
-                            if (subject.isNotEmpty)
-                              _cardLabel(Icons.bookmark_border, subject),
-                          ],
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          [badge, subject]
+                              .where((e) => e.isNotEmpty)
+                              .join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: Theme2.muted,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600),
                         ),
                       ),
                     if (desc.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 3),
+                        padding: const EdgeInsets.only(top: 2),
                         child: Text(desc,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
+                            style: TextStyle(
+                                color: Theme2.muted,
+                                fontSize: 11,
                                 height: 1.25)),
                       ),
                   ],

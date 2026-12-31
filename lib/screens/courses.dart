@@ -1209,8 +1209,15 @@ class _SignedImageState extends State<SignedImage> {
 
   Future<void> _load() async {
     try {
-      final signed = await Api.mediaUrl(widget.path);
-      if (signed.isEmpty) throw ApiException(tr('تعذر تجهيز الصفحة'));
+      // /img and absolute links are public: /api/media/sign does not know
+      // them, so signing them came back empty and the card said «تعذر تجهيز
+      // الصفحة» instead of showing the picture.
+      final raw = widget.path;
+      var signed = raw;
+      if (!raw.startsWith('http') && !raw.startsWith('/img/')) {
+        final s = await Api.mediaUrl(raw);
+        if (s.isNotEmpty) signed = s;
+      }
       final bytes = await Api.download(signed);
       if (!mounted) return;
       setState(() => _bytes = Uint8List.fromList(bytes));
@@ -1340,9 +1347,13 @@ class _PdfPagesViewState extends State<PdfPagesView> {
                         color: Colors.black54,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text('${_index + 1} / $total',
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 12)),
+                      // LTR: «1 / 4», otherwise RTL flips it to «4 / 1».
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text('${_index + 1} / $total',
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 12)),
+                      ),
                     ),
                     IconButton(
                       onPressed: _index < total - 1 ? () => _go(1) : null,

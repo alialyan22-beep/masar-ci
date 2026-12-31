@@ -972,7 +972,7 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
               ],
             ),
             const SizedBox(height: 4),
-            Text(tr('إجابتك: ') + mine,
+            Text(tr('إجابتك: ') + _answerText(q, mine),
                 style: TextStyle(fontSize: 13, color: Theme2.muted)),
             if (!manual && !ok && right != null)
               Padding(

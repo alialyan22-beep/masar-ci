@@ -1,7 +1,7 @@
 name: ali_student
 description: "منصة علي عليان - تطبيق الطالب"
 publish_to: 'none'
-version: 1.5.11+52
+version: 1.5.11+55
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

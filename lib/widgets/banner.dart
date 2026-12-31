@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -72,10 +73,20 @@ class BannerAd {
 /// marquee the platform shows above everything on its home page. The words are
 /// the owner's own; the app only draws them.
 class BannerText {
-  const BannerText({required this.text, this.url = '', this.font = 'ruqaa'});
+  const BannerText({
+    this.text = '',
+    this.url = '',
+    this.font = 'ruqaa',
+    this.image = '',
+  });
   final String text;
   final String url;
   final String font;
+
+  /// A course picture in the strip; empty on a text line.
+  final String image;
+
+  bool get isImage => image.isNotEmpty;
 }
 
 /// The strip's lines, in the order the owner saved them. `bannerItems` is the
@@ -95,23 +106,32 @@ List<BannerText> bannerTextsFromSettings(Map<String, dynamic> settings) {
   final out = <BannerText>[];
   for (final m in raw) {
     if (m is! Map) continue;
-    final kind = (m['kind'] ?? 'text').toString().trim().toLowerCase();
-    if (kind.isNotEmpty && kind != 'text') continue;
+    final kind = (m['kind'] ?? m['type'] ?? 'text').toString().trim().toLowerCase();
     final on = m['on'] ?? m['enabled'] ?? true;
     if (on == false || on == 'false' || on == 0 || on == '0') continue;
-    final t = (m['t'] ?? m['text'] ?? '').toString().trim();
+    final img = (m['img'] ?? m['image'] ?? m['pic'] ?? m['src'] ?? '')
+        .toString()
+        .trim();
+    final t = (m['t'] ?? m['text'] ?? m['title'] ?? '').toString().trim();
+    final url = (m['url'] ?? m['link'] ?? m['btnLink'] ?? '').toString().trim();
+    if (img.isNotEmpty && kind != 'text') {
+      out.add(BannerText(image: img, url: url, text: t));
+      continue;
+    }
+    if (kind.isNotEmpty && kind != 'text') continue;
     if (t.isEmpty) continue;
     out.add(BannerText(
       text: t,
-      url: (m['url'] ?? '').toString().trim(),
+      url: url,
       font: (m['font'] ?? 'ruqaa').toString().trim(),
     ));
   }
   return out;
 }
 
-/// The red strip at the top of the dashboard: the owner's lines scrolling
-/// sideways, and the support button the panel puts beside them.
+/// The red strip at the top of the dashboard: the owner's lines (and any
+/// course picture he adds) scrolling sideways in one line, with the support
+/// button the panel puts beside them.
 class BannerMarquee extends StatefulWidget {
   const BannerMarquee({
     super.key,
@@ -119,7 +139,7 @@ class BannerMarquee extends StatefulWidget {
     this.supportText = '',
     this.supportUrl = '',
     this.color,
-    this.fontSize = 19,
+    this.fontSize = 20,
   });
 
   final List<BannerText> items;
@@ -127,7 +147,8 @@ class BannerMarquee extends StatefulWidget {
   final String supportUrl;
   final Color? color;
 
-  /// The panel's own text size (`bannerFontSize`).
+  /// The panel's own text size (`bannerFontSize`); kept small enough for one
+  /// line on a phone.
   final double fontSize;
 
   @override
@@ -143,8 +164,7 @@ class _BannerMarqueeState extends State<BannerMarquee> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
-  /// Scrolls one full turn, then starts again from the beginning — the same
-  /// endless movement as the platform's strip.
+  /// One full turn, then again from the start: the platform's endless strip.
   Future<void> _run() async {
     while (mounted) {
       if (!_c.hasClients) {
@@ -184,36 +204,57 @@ class _BannerMarqueeState extends State<BannerMarquee> {
   @override
   Widget build(BuildContext context) {
     final base = widget.color ?? Theme2.primary;
-    final size = widget.fontSize.clamp(14.0, 30.0);
-    // Two copies of the list so the line wraps around without a visible gap.
+    // Ali (31 Dec): one line, smaller than the platform's 30 — 20 to 22 at
+    // most, whatever the panel says.
+    final size = widget.fontSize.clamp(14.0, 22.0);
+    final height = size < 20 ? 48.0 : 56.0;
+    // Two copies so the line wraps around without a visible gap.
     final row = <Widget>[];
     for (var pass = 0; pass < 2; pass++) {
       for (final t in widget.items) {
-        row.add(Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
-            t.text.replaceAll('\n', ' '),
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
-              fontSize: size,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+        if (t.isImage) {
+          // A course picture: shown whole, never cropped, and the strip is
+          // tall enough to hold it.
+          row.add(Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: SizedBox(
+              height: height - 14,
+              child: AspectRatio(
+                aspectRatio: 1.6,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: _MarqueeImage(path: t.image),
+                ),
+              ),
             ),
-          ),
-        ));
+          ));
+        } else {
+          row.add(Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text(
+              t.text.replaceAll('\n', ' '),
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
+                fontSize: size,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ));
+        }
         row.add(Container(
           width: 6,
           height: 6,
-          decoration: BoxDecoration(
-            color: const Color(0xB3FFFFFF),
+          decoration: const BoxDecoration(
+            color: Color(0xB3FFFFFF),
             shape: BoxShape.circle,
           ),
         ));
       }
     }
     return Container(
-      height: size * 1.9,
+      height: height,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerRight,
@@ -247,17 +288,59 @@ class _BannerMarqueeState extends State<BannerMarquee> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                   ),
+                  // Ali (31 Dec): the words in black, not the strip's red.
                   child: Text(widget.supportText,
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          color: base)),
+                          color: Colors.black)),
                 ),
               ),
             ),
         ],
       ),
     );
+  }
+}
+
+/// A picture inside the strip, fetched through the signed-in client and shown
+/// whole (`contain`), never cropped.
+class _MarqueeImage extends StatefulWidget {
+  const _MarqueeImage({required this.path});
+  final String path;
+
+  @override
+  State<_MarqueeImage> createState() => _MarqueeImageState();
+}
+
+class _MarqueeImageState extends State<_MarqueeImage> {
+  Uint8List? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = widget.path;
+      var src = raw;
+      if (!raw.startsWith('http') && !raw.startsWith('/img/')) {
+        final s = await Api.mediaUrl(raw);
+        if (s.isNotEmpty) src = s;
+      }
+      final bytes = await Api.download(src);
+      if (!mounted) return;
+      setState(() => _bytes = Uint8List.fromList(bytes));
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _bytes;
+    if (b == null) return const SizedBox.shrink();
+    return Image.memory(b, fit: BoxFit.contain, gaplessPlayback: true);
   }
 }
 

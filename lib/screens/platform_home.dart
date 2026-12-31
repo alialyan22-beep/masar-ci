@@ -161,7 +161,10 @@ class PlatformHomeView extends StatelessWidget {
             children: [
               SizedBox(
                 width: 117,
-                child: MasarCourseCard(course: c, cacheWidth: 360),
+                child: MasarCourseCard(
+                  course: c,
+                  cacheWidth: 360,
+                  showButtons: false),
               ),
               const SizedBox(width: 12),
               Expanded(

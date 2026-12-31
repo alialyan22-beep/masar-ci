@@ -44,7 +44,8 @@ class MasarCourseCard extends StatelessWidget {
       this.pictureAlign = Alignment.center,
       this.onDetails,
       this.onPrimary,
-      this.showButtons = false});
+      this.showButtons = true,
+      this.subjectName = ''});
 
   /// The picture's width/height. «كورساتي» uses a flatter one so two cards fit
   /// on a screen (Ali, 28 Dec).
@@ -64,6 +65,10 @@ class MasarCourseCard extends StatelessWidget {
   /// thumbnail has no room for them.
   final bool showButtons;
 
+  /// The subject's name from the platform's lookups; the course payload itself
+  /// carries only its id.
+  final String subjectName;
+
   /// Decode width for the course picture: a small list thumbnail does not need
   /// the full-size file in memory.
   final int? cacheWidth;
@@ -72,14 +77,34 @@ class MasarCourseCard extends StatelessWidget {
   /// `c.cardBadge || ctx.year`.
   final String yearName;
 
-  /// The two buttons the platform puts under every card: «تفاصيل الكورس» and
-  /// the card's own call to action.
-  Widget _cardButtons() {
+  /// The grey pills under the title: the subject and the year, the same two the
+  /// platform prints there.
+  Widget _cardPill(IconData icon, String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: const Color(0xFF334155)),
+            const SizedBox(width: 5),
+            Text(text,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF334155))),
+          ],
+        ),
+      );
+
+  /// «شراء الآن» and «قراءة المزيد», the platform's two buttons under a card.
+  Widget _cardButtons({required bool free}) {
     final enrolled = course['enrolled'] == true;
-    final free = intOf(course['price']) == 0 || course['isFree'] == true;
     final label = enrolled
         ? 'ابدأ الكورس الآن'
-        : (free ? 'مجاني' : 'اشترك الآن');
+        : (free ? 'مجاني' : 'شراء الآن');
     return Container(
       color: Theme2.card,
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 9),
@@ -94,7 +119,7 @@ class MasarCourseCard extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              child: Text(tr('تفاصيل الكورس'),
+              child: Text(tr('قراءة المزيد'),
                   style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -128,85 +153,146 @@ class MasarCourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // The platform's own course picture, exactly as the API gives it.
     if (strOf(course['image']).isNotEmpty) {
-      // The picture plus the platform's own info panel on it: title, the year
-      // and subject labels, then the description. Without the panel a course
-      // whose picture is only a background (the Mega Quiz cards) came out as
-      // an empty coloured block (Ali, 31 Dec).
+      // The platform's own card, top to bottom: the picture with its badge, the
+      // title, the subject and year pills, the description, the count line, the
+      // price, then «شراء الآن» and «قراءة المزيد» (Ali, 31 Dec).
       final title = strOf(course['cardTitle']).isNotEmpty
           ? strOf(course['cardTitle'])
           : strOf(course['title']);
       final subject = strOf(course['cardSubject']).isNotEmpty
           ? strOf(course['cardSubject'])
-          : strOf(course['subject']);
-      final desc = strOf(course['description']).isNotEmpty
-          ? strOf(course['description'])
-          : strOf(course['cardTeacherDesc']);
+          : subjectName;
+      final desc = strOf(course['description']);
       final badge = strOf(course['cardBadge']).isNotEmpty
           ? strOf(course['cardBadge'])
           : yearName;
-      // The picture exactly as before, with the course's own data under it as
-      // plain text — no coloured panel, no badges, nothing of our own (Ali,
-      // 31 Dec).
-      // The platform's own card, top to bottom: the picture, its data, then
-      // the two buttons. Nothing is squeezed into a fixed ratio, so nothing is
-      // cut off (Ali, 31 Dec).
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
+      final countLine = strOf(course['cardCount']);
+      final price = numOf(course['price']) ?? 0;
+      final free = course['isFree'] == true || price <= 0;
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            AspectRatio(
-              aspectRatio: ratio,
-              child: RemoteImage(strOf(course['image']),
-                  height: double.infinity,
-                  fit: BoxFit.cover,
-                  align: pictureAlign,
-                  cacheWidth: cacheWidth),
-            ),
-            Container(
-              color: Theme2.card,
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (title.isNotEmpty)
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Theme2.navy,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800)),
-                  if (badge.isNotEmpty || subject.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        [badge, subject].where((e) => e.isNotEmpty).join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Theme2.muted,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600),
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: ratio,
+                  child: RemoteImage(strOf(course['image']),
+                      height: double.infinity,
+                      fit: BoxFit.cover,
+                      align: pictureAlign,
+                      cacheWidth: cacheWidth),
+                ),
+                if (badge.isNotEmpty)
+                  Positioned(
+                    top: 12,
+                    left: 22,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(99),
+                        boxShadow: const [
+                          BoxShadow(
+                              color: Color(0x1A1D1A4A),
+                              blurRadius: 8,
+                              offset: Offset(0, 3)),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.school_outlined,
+                              size: 14, color: Color(0xFF1D1A4A)),
+                          const SizedBox(width: 5),
+                          Text(badge,
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1D1A4A))),
+                        ],
                       ),
                     ),
-                  if (desc.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(desc,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Theme2.muted,
-                              fontSize: 11,
-                              height: 1.25)),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          height: 1.35,
+                          color: Color(0xFF1E1B4B))),
+                  if (subject.isNotEmpty || yearName.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        // The platform reads right to left: subject first.
+                        if (yearName.isNotEmpty)
+                          _cardPill(Icons.school, yearName),
+                        if (subject.isNotEmpty)
+                          _cardPill(Icons.bookmark, subject),
+                      ],
                     ),
+                  ],
+                  if (desc.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(desc,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: Color(0xFF6B7280))),
+                  ],
+                  if (countLine.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(countLine,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFB0203F))),
+                  ],
+                  if (!free) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text('${price.toStringAsFixed(2)} ج.م',
+                          textDirection: TextDirection.rtl,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E1B4B))),
+                    ),
+                  ],
+                  if (showButtons) ...[
+                    const SizedBox(height: 10),
+                    _cardButtons(free: free),
+                  ],
                 ],
               ),
             ),
-            if (showButtons) _cardButtons(),
           ],
         ),
       );

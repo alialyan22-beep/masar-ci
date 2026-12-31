@@ -17,8 +17,7 @@ jobs:
       - name: Install the Visual Studio 2022 C++ build tools
         shell: pwsh
         run: |
-          choco install visualstudio2022buildtools --no-progress --limit-output `
-            --package-parameters "--quiet --wait --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" | Out-String | Write-Host
+          choco install visualstudio2022buildtools --no-progress --limit-output --package-parameters "--quiet --wait --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" | Out-String | Write-Host
 
       - uses: subosito/flutter-action@v2
         with:
@@ -32,67 +31,7 @@ jobs:
 
       - name: Run it and photograph the window
         shell: pwsh
-        run: |
-          $exe = Get-ChildItem -Recurse -Path build\windows -Filter *.exe |
-                 Where-Object { $_.Name -notmatch 'flutter_windows' } |
-                 Select-Object -First 1
-          if (-not $exe) { throw "no exe built" }
-          Write-Host "exe: $($exe.FullName)"
-          $p = Start-Process -FilePath $exe.FullName -PassThru
-
-          Add-Type -AssemblyName System.Drawing
-          Add-Type -AssemblyName System.Windows.Forms
-          Add-Type @"
-          using System;
-          using System.Runtime.InteropServices;
-          public class Win32 {
-            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
-            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
-            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
-            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-          }
-"@
-
-          # The page pulls its products and pictures from the platform, so give
-          # it time to arrive.
-          Start-Sleep -Seconds 40
-          $p.Refresh()
-          if ($p.MainWindowHandle -eq 0) { Start-Sleep -Seconds 20; $p.Refresh() }
-          $h = $p.MainWindowHandle
-          Write-Host "hwnd: $h"
-          if ($h -ne 0) {
-            [Win32]::ShowWindow($h, 3) | Out-Null
-            [Win32]::SetForegroundWindow($h) | Out-Null
-            Start-Sleep -Seconds 4
-            $r = New-Object Win32+RECT
-            [Win32]::GetWindowRect($h, [ref]$r) | Out-Null
-            $w = $r.Right - $r.Left
-            $hh = $r.Bottom - $r.Top
-            Write-Host "window: $w x $hh at $($r.Left),$($r.Top)"
-            if ($w -gt 0 -and $hh -gt 0) {
-              $bmp = New-Object System.Drawing.Bitmap $w, $hh
-              $g = [System.Drawing.Graphics]::FromImage($bmp)
-              $hdc = $g.GetHdc()
-              [Win32]::PrintWindow($h, $hdc, 2) | Out-Null
-              $g.ReleaseHdc($hdc)
-              $g.Dispose()
-              $bmp.Save("$PWD\shot-window.png", [System.Drawing.Imaging.ImageFormat]::Png)
-              $bmp.Dispose()
-            }
-          }
-
-          # The whole screen as a second look, in case the window capture comes
-          # back empty.
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $screen = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $sg = [System.Drawing.Graphics]::FromImage($screen)
-          $sg.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $sg.Dispose()
-          $screen.Save("$PWD\shot-screen.png", [System.Drawing.Imaging.ImageFormat]::Png)
-          $screen.Dispose()
-
-          Get-ChildItem shot-*.png | Select-Object Name, Length | Format-List
+        run: ./tool/windows_shot.ps1
 
       - uses: actions/upload-artifact@v4
         if: always()

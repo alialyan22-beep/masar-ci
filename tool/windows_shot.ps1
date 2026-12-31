@@ -2,8 +2,10 @@
 # workflow; kept as a file so the YAML stays simple.
 $ErrorActionPreference = 'Continue'
 
-$exe = Get-ChildItem -Recurse -Path build\windows -Filter *.exe |
-       Where-Object { $_.Name -notmatch 'flutter_windows' } |
+# The app itself (BINARY_NAME in windows/CMakeLists.txt), never the CMake
+# compiler probe that a recursive search picks up first.
+$exe = Get-ChildItem -Recurse -Path build\windows -Filter masar.exe |
+       Where-Object { $_.FullName -match 'runner' } |
        Select-Object -First 1
 if (-not $exe) { throw 'no exe built' }
 Write-Host "exe: $($exe.FullName)"

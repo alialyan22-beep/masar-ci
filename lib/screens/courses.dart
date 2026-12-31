@@ -1304,76 +1304,118 @@ class _PdfPagesViewState extends State<PdfPagesView> {
                 controller: _page,
                 itemCount: total,
                 onPageChanged: (i) => setState(() => _index = i),
+                // The zoom box reports the swipes, so the page view never
+                // scrolls on its own: a zoomed page pans instead of flipping,
+                // exactly like the PDF viewer.
+                physics: const NeverScrollableScrollPhysics(),
                 // Pinch and double tap, the same as the PDF viewer.
                 itemBuilder: (_, i) => ZoomBox(
+                  key: ValueKey(i),
+                  onSwipe: _go,
                   child: Center(child: SignedImage(path: widget.paths[i])),
                 ),
               ),
-            ),
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Material(
-                color: Colors.black54,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: tr('إغلاق'),
-                  icon: const Icon(Icons.close, color: Colors.white),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 14,
-              left: 56,
-              right: 64,
-              child: Text(widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600)),
             ),
             if (total > 1)
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 12,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.only(bottom: 14, top: 18),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black87],
+                    ),
+                  ),
+                  child: Row(
+                    // Fixed left to right whatever the language: the left
+                    // arrow goes forward, the right one goes back.
+                    textDirection: TextDirection.ltr,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        onPressed: _index < total - 1 ? () => _go(1) : null,
+                        icon: const Icon(Icons.chevron_left),
+                        color: Colors.white,
+                        disabledColor: Colors.white24,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        // LTR: «1 / 4», otherwise RTL flips it to «4 / 1».
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text('${_index + 1} / $total',
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 12)),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _index > 0 ? () => _go(-1) : null,
+                        icon: const Icon(Icons.chevron_right),
+                        color: Colors.white,
+                        disabledColor: Colors.white24,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            // The title sits on a dark strip: a page can be white from edge to
+            // edge, and white text on it would vanish.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                height: 56,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
+                ),
+                child: Stack(
                   children: [
-                    IconButton(
-                      onPressed: _index > 0 ? () => _go(-1) : null,
-                      icon: const Icon(Icons.chevron_right),
-                      color: Colors.white,
-                      disabledColor: Colors.white24,
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 56, right: 56),
+                        child: Center(
+                          child: Text(widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                      ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
                         color: Colors.black54,
-                        borderRadius: BorderRadius.circular(20),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: tr('إغلاق'),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
                       ),
-                      // LTR: «1 / 4», otherwise RTL flips it to «4 / 1».
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text('${_index + 1} / $total',
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 12)),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: _index < total - 1 ? () => _go(1) : null,
-                      icon: const Icon(Icons.chevron_left),
-                      color: Colors.white,
-                      disabledColor: Colors.white24,
                     ),
                   ],
                 ),
               ),
+            ),
           ],
         ),
       ),

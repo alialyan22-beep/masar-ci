@@ -297,6 +297,13 @@ class _CoursesViewState extends State<CoursesView> {
   /// Ali's card (28 Dec): the course's own picture on top — the same one the
   /// home page shows — then the name, the badge, the bordered chips (grade and
   /// category) and the progress bar. The small book icon is gone.
+  /// Opening a course from its own card (the platform's «تفاصيل الكورس» and
+  /// its call to action both lead there).
+  VoidCallback _open(Map<String, dynamic> c) => () =>
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => CourseDetailView(
+              courseId: strOf(c['id']), title: strOf(c['title']))));
+
   Widget _courseCard(Map<String, dynamic> c) {
     final enrolled = _isEnrolled(strOf(c['id']));
     final prog = _progress[strOf(c['id'])];
@@ -349,6 +356,9 @@ class _CoursesViewState extends State<CoursesView> {
                   cacheWidth: 720,
                   ratio: 1.8,
                   pictureAlign: Alignment.topCenter,
+                  showButtons: true,
+                  onDetails: _open(c),
+                  onPrimary: _open(c),
                 ),
                 // Ali (29 Dec): the progress is a small ring on the picture
                 // itself, so the line under the card stays a quiet rule.

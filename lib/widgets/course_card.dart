@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../ui.dart';
 
 /// The platform's own course card. The old drawn card (preset colours, the
@@ -40,7 +41,10 @@ class MasarCourseCard extends StatelessWidget {
       this.yearName = '',
       this.cacheWidth,
       this.ratio = 3 / 2,
-      this.pictureAlign = Alignment.center});
+      this.pictureAlign = Alignment.center,
+      this.onDetails,
+      this.onPrimary,
+      this.showButtons = false});
 
   /// The picture's width/height. «كورساتي» uses a flatter one so two cards fit
   /// on a screen (Ali, 28 Dec).
@@ -51,6 +55,15 @@ class MasarCourseCard extends StatelessWidget {
 
   final Map<String, dynamic> course;
 
+  /// «تفاصيل الكورس» and the card's own call to action, the same two the
+  /// platform puts under every card.
+  final VoidCallback? onDetails;
+  final VoidCallback? onPrimary;
+
+  /// The two buttons are drawn on the full-size card only; a small list
+  /// thumbnail has no room for them.
+  final bool showButtons;
+
   /// Decode width for the course picture: a small list thumbnail does not need
   /// the full-size file in memory.
   final int? cacheWidth;
@@ -58,6 +71,58 @@ class MasarCourseCard extends StatelessWidget {
   /// Used for the pill when the course has no cardBadge, like the platform's
   /// `c.cardBadge || ctx.year`.
   final String yearName;
+
+  /// The two buttons the platform puts under every card: «تفاصيل الكورس» and
+  /// the card's own call to action.
+  Widget _cardButtons() {
+    final enrolled = course['enrolled'] == true;
+    final free = intOf(course['price']) == 0 || course['isFree'] == true;
+    final label = enrolled
+        ? 'ابدأ الكورس الآن'
+        : (free ? 'مجاني' : 'اشترك الآن');
+    return Container(
+      color: Theme2.card,
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 9),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: onDetails,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                side: BorderSide(color: Theme2.border),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+              child: Text(tr('تفاصيل الكورس'),
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Theme2.navy)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: onPrimary,
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                elevation: 0,
+                backgroundColor: Theme2.primary,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+              child: Text(tr(label),
+                  style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,66 +147,67 @@ class MasarCourseCard extends StatelessWidget {
       // The picture exactly as before, with the course's own data under it as
       // plain text — no coloured panel, no badges, nothing of our own (Ali,
       // 31 Dec).
-      return AspectRatio(
-        aspectRatio: ratio,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: RemoteImage(strOf(course['image']),
-                    height: double.infinity,
-                    fit: BoxFit.cover,
-                    align: pictureAlign,
-                    cacheWidth: cacheWidth),
-              ),
-              Container(
-                color: Theme2.card,
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (title.isNotEmpty)
-                      Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Theme2.navy,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800)),
-                    if (badge.isNotEmpty || subject.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          [badge, subject]
-                              .where((e) => e.isNotEmpty)
-                              .join(' · '),
+      // The platform's own card, top to bottom: the picture, its data, then
+      // the two buttons. Nothing is squeezed into a fixed ratio, so nothing is
+      // cut off (Ali, 31 Dec).
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(
+              aspectRatio: ratio,
+              child: RemoteImage(strOf(course['image']),
+                  height: double.infinity,
+                  fit: BoxFit.cover,
+                  align: pictureAlign,
+                  cacheWidth: cacheWidth),
+            ),
+            Container(
+              color: Theme2.card,
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (title.isNotEmpty)
+                    Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: Theme2.navy,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800)),
+                  if (badge.isNotEmpty || subject.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        [badge, subject].where((e) => e.isNotEmpty).join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: Theme2.muted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  if (desc.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(desc,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: Theme2.muted,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    if (desc.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(desc,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: Theme2.muted,
-                                fontSize: 11,
-                                height: 1.25)),
-                      ),
-                  ],
-                ),
+                              fontSize: 11,
+                              height: 1.25)),
+                    ),
+                ],
               ),
-            ],
-          ),
+            ),
+            if (showButtons) _cardButtons(),
+          ],
         ),
       );
     }
@@ -261,7 +327,12 @@ class MasarCourseTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          MasarCourseCard(course: course, yearName: yearName),
+          MasarCourseCard(
+            course: course,
+            yearName: yearName,
+            onDetails: onTap,
+            onPrimary: onTap,
+          ),
           const SizedBox(height: 10),
           Row(
             children: [

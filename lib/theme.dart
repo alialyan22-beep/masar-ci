@@ -211,6 +211,9 @@ class ThemeCtl {
   static Future<void> set(String value) async {
     if (value != light && value != dark && value != system) return;
     mode.value = value;
+    // The screens read the palette through plain getters, not through an
+    // inherited theme, so a colour change has to rebuild them itself.
+    WidgetsBinding.instance.reassembleApplication();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(prefKey, value);
   }

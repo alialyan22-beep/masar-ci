@@ -8,6 +8,15 @@ name: android-emulator
 # SMOKE_PASS), so they never appear in this public file or in a run's inputs.
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Integration test to run'
+        required: false
+        default: 'integration_test/app_smoke_test.dart'
+      profile:
+        description: 'AVD profile (pixel_2 is 1080x1920)'
+        required: false
+        default: 'pixel_6'
 
 jobs:
   smoke:
@@ -63,7 +72,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ github.event.inputs.profile || 'pixel_6' }}
           emulator-boot-timeout: 900
           disable-animations: false
           emulator-options: -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048
@@ -72,7 +81,7 @@ jobs:
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk || true
             adb shell pm grant com.alielian.app android.permission.POST_NOTIFICATIONS || true
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_smoke_test.dart -d emulator-5554 --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' > drive.log 2>&1
+            flutter drive --driver=test_driver/integration_test.dart --target=${{ github.event.inputs.target || 'integration_test/app_smoke_test.dart' }} -d emulator-5554 --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' > drive.log 2>&1
             status=$?
             echo "=== SMOKE SUMMARY ==="
             grep -E "SMOKE (PASS|FAIL)" drive.log || true

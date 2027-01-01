@@ -305,6 +305,15 @@ class Api {
     final r = await httpClient
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 60));
+    if (r.statusCode == 401 || r.statusCode == 403) {
+      // The signed /m link only works with the student's own session cookie
+      // (s_student). A 403 here means the session is missing or expired — a
+      // different thing from a file that will not open, so it says so
+      // (Ali, 1 Jan).
+      _mediaCache.clear();
+      throw ApiException(
+          tr('انتهت الجلسة. سجّل الدخول تاني وبعدها افتح الملف.'), r.statusCode);
+    }
     if (r.statusCode >= 400) {
       throw ApiException(tr('تعذر تحميل الملف'), r.statusCode);
     }

@@ -661,7 +661,20 @@ Future<List<int>> downloadLessonFile(Map<String, dynamic> lesson) async {
   final pdf = strOf(lesson['pdfUrl']).trim();
   if (pdf.isNotEmpty) {
     final signed = await Api.mediaUrl(pdf);
-    if (signed.isNotEmpty) return Api.download(signed);
+    if (signed.isNotEmpty) {
+      try {
+        return await Api.download(signed);
+      } on ApiException catch (e) {
+        // A link that no longer matches this session: forget it, sign again
+        // once, and only then give up (Ali, 1 Jan).
+        if (e.status == 401 || e.status == 403) {
+          Api.forgetMedia(pdf);
+          final again = await Api.mediaUrl(pdf);
+          if (again.isNotEmpty && again != signed) return Api.download(again);
+        }
+        rethrow;
+      }
+    }
   }
   final id = strOf(lesson['id']).trim();
   if (id.isNotEmpty) {

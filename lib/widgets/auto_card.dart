@@ -333,11 +333,16 @@ class PlatformCardImage extends StatefulWidget {
     required this.course,
     this.yearName = '',
     this.cacheWidth,
+    this.fallback,
   });
 
   final Map<String, dynamic> course;
   final String yearName;
   final int? cacheWidth;
+
+  /// What to show when the picture cannot be had: a book passes its own drawn
+  /// card, a course gets the platform's `.ac` card.
+  final Widget? fallback;
 
   @override
   State<PlatformCardImage> createState() => _PlatformCardImageState();
@@ -424,9 +429,10 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
       );
     }
     // Still loading, or the picture failed: the drawn card stands in.
-    return PlatformCourseCard(
-        course: widget.course,
-        yearName: widget.yearName,
-        cacheWidth: widget.cacheWidth);
+    return widget.fallback ??
+        PlatformCourseCard(
+            course: widget.course,
+            yearName: widget.yearName,
+            cacheWidth: widget.cacheWidth);
   }
 }

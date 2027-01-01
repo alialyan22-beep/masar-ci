@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../main.dart' show openWhatsApp;
 import '../ui.dart';
+import 'auto_card.dart';
 import '../i18n.dart';
 
 /// The platform's own book card, the one «كتبي» draws and the book page shows
@@ -33,6 +34,16 @@ class BookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The platform's rendered card picture first (`cardImage`, at the
+    // platform's own `cardAspect`), exactly like a course card; the drawn card
+    // below is the fallback when that picture cannot be loaded (Ali, 1 Jan).
+    if (strOf(product['cardImage']).isNotEmpty) {
+      return PlatformCardImage(course: product, fallback: _drawn(context));
+    }
+    return _drawn(context);
+  }
+
+  Widget _drawn(BuildContext context) {
     final p = product;
     final categoryName = this.categoryName;
     final image = strOf(p['image']);

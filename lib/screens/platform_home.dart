@@ -7,6 +7,8 @@ import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import 'blog.dart';
 import 'books.dart';
+import 'book_detail.dart';
+import '../widgets/book_card.dart';
 import 'catalog.dart';
 import 'courses.dart' show CourseDetailView;
 import '../i18n.dart';
@@ -73,7 +75,7 @@ class PlatformHomeView extends StatelessWidget {
                     onAction: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const BooksView()))),
                 const SizedBox(height: 8),
-                for (final b in products.take(4)) _bookRow(mapOf(b)),
+                for (final b in products.take(4)) _bookRow(context, mapOf(b)),
               ],
 
               // 4) المعلمون المتميزون: أربعة، و«عرض الكل» يفتح الباقي.
@@ -201,40 +203,16 @@ class PlatformHomeView extends StatelessWidget {
     );
   }
 
-  /// One book from the platform's store, the row the home page shows.
-  Widget _bookRow(Map<String, dynamic> b) {
-    final title = strOf(b['title']);
-    final image = strOf(b['image']);
+  /// One book from the platform's store: the platform's own card, exactly the
+  /// one «كتب والملازم» draws, and a tap opens the book page the same way.
+  /// Ali (1 Jan): the home row was a plain picture + title with no tap at all,
+  /// so the card was blank and the press did nothing.
+  Widget _bookRow(BuildContext context, Map<String, dynamic> b) {
+    void open() => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => BookDetailView(product: b)));
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Theme2.border),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: RemoteImage(image,
-                  height: 56, width: 44, corner: 10, fit: BoxFit.cover),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: Theme2.navy)),
-            ),
-            Icon(Icons.chevron_left, color: Theme2.muted),
-          ],
-        ),
-      ),
+      child: BookCard(product: b, onTap: open, onDetails: open),
     );
   }
 

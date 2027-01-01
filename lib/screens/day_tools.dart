@@ -304,6 +304,10 @@ class _MistakesViewState extends State<MistakesView> {
   bool _loading = true;
   String? _error;
 
+  /// 0 = «أخطائي» (still not mastered), 1 = «اتقنتها» (mastered, kept on the
+  /// platform and never deleted — Ali, 1 Jan).
+  int _tab = 0;
+
   @override
   void initState() {
     super.initState();
@@ -334,9 +338,14 @@ class _MistakesViewState extends State<MistakesView> {
   List<Map<String, dynamic>> get _active =>
       listOf(_d['active']).map(mapOf).toList();
 
+  List<Map<String, dynamic>> get _mastered =>
+      listOf(_d['mastered']).map(mapOf).toList();
+
   @override
   Widget build(BuildContext context) {
     final active = _active;
+    final mastered = _mastered;
+    final list = _tab == 0 ? active : mastered;
     return ShellScaffold(
       title: tr('أخطائي'),
       child: RefreshIndicator(
@@ -353,46 +362,93 @@ class _MistakesViewState extends State<MistakesView> {
                   detail: _error,
                   actionTitle: tr('جرب تاني'),
                   onAction: _load)
-            else if (active.isEmpty)
-              MessageView(
-                  icon: '✅',
-                  title: tr('أخطائي'),
-                  detail: tr('مفيش أخطاء محفوظة'))
             else ...[
-              CardBox(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(tr('عدد الأخطاء: ${active.length}'),
-                          style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Theme2.navy)),
-                    ),
-                    SizedBox(
-                      width: 132,
-                      child: PrimaryButton(tr('امتحن أخطائي'),
-                          onTap: () async {
-                            await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) =>
-                                    MistakesQuizView(mistakes: active)));
-                            _load();
-                          }),
-                    ),
-                  ],
-                ),
-              ),
+              _tabs(active.length, mastered.length),
               const SizedBox(height: 12),
-              for (final m in active) ...[
-                _mistakeCard(m),
-                const SizedBox(height: 10),
+              if (_tab == 0 && active.isNotEmpty) ...[
+                CardBox(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(tr('عدد الأخطاء: ${active.length}'),
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Theme2.navy)),
+                      ),
+                      SizedBox(
+                        width: 132,
+                        child: PrimaryButton(tr('امتحن أخطائي'),
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) => MistakesQuizView(
+                                          mistakes: active)));
+                              _load();
+                            }),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
               ],
+              if (list.isEmpty)
+                MessageView(
+                    icon: _tab == 0 ? '✅' : '🎯',
+                    title: _tab == 0 ? tr('أخطائي') : tr('اتقنتها'),
+                    detail: _tab == 0
+                        ? tr('مفيش أخطاء محفوظة')
+                        : tr('لسه مفيش أسئلة اتقنتها'))
+              else
+                for (final m in list) ...[
+                  _mistakeCard(m),
+                  const SizedBox(height: 10),
+                ],
             ],
           ],
         ),
       ),
     );
   }
+
+  /// The two tabs: «أخطائي» and «اتقنتها», with how many are in each.
+  Widget _tabs(int activeCount, int masteredCount) => Row(
+        children: [
+          Expanded(
+            child: _tabButton(
+                tr('أخطائي'), activeCount, _tab == 0, () {
+              setState(() => _tab = 0);
+            }),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _tabButton(
+                tr('اتقنتها'), masteredCount, _tab == 1, () {
+              setState(() => _tab = 1);
+            }),
+          ),
+        ],
+      );
+
+  Widget _tabButton(String label, int count, bool on, VoidCallback tap) =>
+      GestureDetector(
+        onTap: tap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? Theme2.primary : Theme2.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: on ? Theme2.primary : Theme2.border),
+          ),
+          child: Text(count > 0 ? '$label ($count)' : label,
+              style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: on ? Colors.white : Theme2.navy)),
+        ),
+      );
 
   Widget _mistakeCard(Map<String, dynamic> m) {
     final options = listOf(m['options']).map((e) => '$e').toList();

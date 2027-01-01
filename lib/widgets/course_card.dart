@@ -190,7 +190,12 @@ class MasarCourseCard extends StatelessWidget {
     final price = numOf(course['price']) ?? 0;
     final free = course['isFree'] == true || price <= 0;
     final enrolled = course['enrolled'] == true;
-    final picture = strOf(course['image']);
+    // Ali (2 Jan): two Mega Quiz courses carried the old green template in
+    // their `image` while every other card is the platform's own drawn card.
+    // The platform itself draws the card for a course in `auto` card mode, so
+    // the app asks for that same card and ignores the raw picture.
+    final autoCard = strOf(course['cardMode']) == 'auto';
+    final picture = autoCard ? '' : strOf(course['image']);
     final Widget top;
     if (imageHeight != null) {
       top = SizedBox(

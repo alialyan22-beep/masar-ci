@@ -241,6 +241,7 @@ const Map<String, String> kEn = {
   'لوحة التحكم': 'Dashboard',
   'صباح الخير': 'Good morning',
   'أهلاً': 'Welcome',
+  'بطاقة اليوم': 'Card of the day',
   'مساء الخير': 'Good evening',
   'نهارك سعيد': 'Have a good day',
   'اجتهادك النهاردة هيفرحك بكرة 🥳': 'Today’s effort makes tomorrow proud 🥳',

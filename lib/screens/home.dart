@@ -82,7 +82,7 @@ class _HomeViewState extends State<HomeView> {
   Map<String, dynamic>? _grammar;
 
   /// The platform's one-shot summary of the day's blocks (`/api/student/
-  /// day-blocks`): which of تحدي النحو / قاعدة اليوم / فيديو اليوم / أخطائي
+  /// day-blocks`): which of تحدي النحو / بطاقة اليوم / فيديو اليوم / أخطائي
   /// exist for this student right now.
   Map<String, dynamic>? _dayBlocks;
 
@@ -1204,7 +1204,7 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
-  /// The four daily tools in Ali's order — تحدي النحو اليومي، قاعدة اليوم،
+  /// The four daily tools in Ali's order — تحدي النحو اليومي، بطاقة اليوم،
   /// فيديو اليوم، أخطائي — as small stacked rows inside one compact card, each
   /// opening its own screen. A block the platform answers with `null` does not
   /// appear at all.
@@ -1222,7 +1222,7 @@ class _HomeViewState extends State<HomeView> {
               MaterialPageRoute(builder: (_) => const GrammarView()))));
     }
     if (b?['rule'] != null) {
-      rows.add(_toolRow(_dayCardIcon(), tr('قاعدة اليوم'),
+      rows.add(_toolRow(_dayCardIcon(), tr('بطاقة اليوم'),
           () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const RuleOfDayView()))));
     }
@@ -1255,7 +1255,7 @@ class _HomeViewState extends State<HomeView> {
     ];
   }
 
-  /// «قاعدة اليوم»'s own mark (Ali, 1 Jan): a card with two lines inside it,
+  /// «بطاقة اليوم»'s own mark (Ali, 1 Jan): a card with two lines inside it,
   /// drawn at the same 18px box and weight as the other rows' icons.
   Widget _dayCardIcon() => SizedBox(
         width: 18,

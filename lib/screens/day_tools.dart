@@ -8,12 +8,12 @@ import '../main.dart' show openUrl;
 import '../ui.dart';
 import '../widgets/shell.dart';
 
-/// The three daily tools the platform's control panel feeds: «قاعدة اليوم»,
+/// The three daily tools the platform's control panel feeds: «بطاقة اليوم»,
 /// «فيديو اليوم» و«أخطائي». Everything they show comes from the platform's own
 /// endpoints; the app keeps no copy of the content.
 
 // ---------------------------------------------------------------------------
-// قاعدة اليوم — GET /api/student/rule-of-day
+// بطاقة اليوم — GET /api/student/rule-of-day
 // ---------------------------------------------------------------------------
 
 class RuleOfDayView extends StatefulWidget {
@@ -63,7 +63,7 @@ class _RuleOfDayViewState extends State<RuleOfDayView> {
     final rule = strOf(card?['rule']);
     final example = strOf(card?['example']);
     return ShellScaffold(
-      title: tr('قاعدة اليوم'),
+      title: tr('بطاقة اليوم'),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
         children: [
@@ -78,7 +78,7 @@ class _RuleOfDayViewState extends State<RuleOfDayView> {
           else if (card == null)
             MessageView(
                 icon: '📇',
-                title: tr('قاعدة اليوم'),
+                title: tr('بطاقة اليوم'),
                 detail: tr('مفيش بطاقة النهاردة'))
           else ...[
             if (strOf(card['title']).isNotEmpty)

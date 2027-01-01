@@ -1,29 +1,43 @@
 # Photographs the Windows build itself, so a screenshot of the desktop app is
-# real evidence and not a drawing of it. It builds with --dart-define
-# SHOT_PAGE=books, which opens the كتب والملازم page straight away (that switch
-# is empty in every shipped build), runs the exe on the runner and captures its
-# window.
+# real evidence and not a drawing of it. One job per screen: the build opens the
+# page with --dart-define SHOT_PAGE (empty in every shipped build), the exe runs
+# on the runner, its window is set to 1920x1080 and painted with PrintWindow.
 name: windows-shot
 
 on:
   workflow_dispatch:
     inputs:
-      page:
-        description: 'Page to open (books, menu or home for the signed-in app)'
-        required: false
-        default: 'books'
-      login:
-        description: 'Test student phone to sign in with (empty = no sign-in)'
-        required: false
-        default: ''
-      password:
-        description: 'Test student password'
+      only:
+        description: 'Point numbers to shoot, comma separated (empty = all)'
         required: false
         default: ''
 
 jobs:
   shot:
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - {n: '01', name: 'home-cards', page: 'platform-home', scroll: '0'}
+          - {n: '02', name: 'courses-grid', page: 'courses', scroll: '0'}
+          - {n: '03', name: 'books-grid', page: 'books', scroll: '0'}
+          - {n: '04', name: 'teachers-3', page: 'platform-home', scroll: '1150'}
+          - {n: '05', name: 'see-all', page: 'platform-home', scroll: '420'}
+          - {n: '06', name: 'platform-icons', page: 'platform-home', scroll: '2700'}
+          - {n: '07', name: 'free-courses-3', page: 'catalog', scroll: '0'}
+          - {n: '08', name: 'tools-2', page: 'tools', scroll: '0'}
+          - {n: '09', name: 'magazine-2', page: 'platform-home', scroll: '1950'}
+          - {n: '10', name: 'dashboard-3-3', page: 'home', scroll: '1500'}
+          - {n: '11', name: 'no-side-gap', page: 'exams', scroll: '0'}
+          - {n: '12', name: 'side-menu', page: 'menu', scroll: '0'}
+          - {n: '13', name: 'pdf-nav', page: 'pdf', scroll: '0'}
+          - {n: '14', name: 'day-card-zoom', page: 'home', scroll: '2300'}
+          - {n: '15', name: 'notif-message', page: 'home', scroll: '420'}
+          - {n: '16', name: 'leaderboard-full', page: 'leaderboard', scroll: '0'}
+          - {n: '17', name: 'banner-strip', page: 'home', scroll: '0'}
+          - {n: '18', name: 'exam-question', page: 'exam-question', scroll: '0', id: '05f6e458dedd352c'}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,16 +53,23 @@ jobs:
       - run: flutter config --enable-windows-desktop
       - run: flutter pub get
 
-      - name: Build the Windows app opening the requested page
-        run: flutter build windows --release --dart-define=SHOT_PAGE=${{ github.event.inputs.page || 'books' }} --dart-define=SHOT_LOGIN=${{ github.event.inputs.login }} --dart-define=SHOT_PASS=${{ github.event.inputs.password }}
+      - name: Build the Windows app opening this page
+        run: flutter build windows --release --dart-define=SHOT_PAGE=${{ matrix.page }} --dart-define=SHOT_SCROLL=${{ matrix.scroll }} --dart-define=SHOT_ID=${{ matrix.id }} --dart-define=SHOT_LOGIN=01000008877 --dart-define=SHOT_PASS=MasarTest2027!
 
       - name: Run it and photograph the window
         shell: pwsh
-        run: ./tool/windows_shot.ps1
+        run: |
+          ./tool/windows_shot.ps1
+          if (Test-Path shot-1920.png) {
+            Copy-Item shot-1920.png "${{ matrix.n }}-${{ matrix.name }}.png"
+            Write-Host "shot: ${{ matrix.n }}-${{ matrix.name }}.png"
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-shot
-          path: shot-*.png
+          name: shot-${{ matrix.n }}-${{ matrix.name }}
+          path: |
+            ${{ matrix.n }}-${{ matrix.name }}.png
+            shot-1920.png
           if-no-files-found: warn

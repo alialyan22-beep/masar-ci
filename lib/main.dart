@@ -8,7 +8,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
 import 'platform.dart';
+import 'screens/account.dart';
 import 'screens/books.dart';
+import 'screens/catalog.dart';
+import 'screens/courses.dart';
+import 'screens/exams.dart';
+import 'screens/leaderboard.dart';
+import 'screens/notifications.dart';
+import 'screens/platform_home.dart';
+import 'screens/tools.dart';
 import 'screens/menu.dart';
 import 'screens/login.dart';
 import 'screens/main_tabs.dart';
@@ -32,6 +40,11 @@ const String kShotPage = String.fromEnvironment('SHOT_PAGE');
 /// Both are empty in every shipped build.
 const String kShotLogin = String.fromEnvironment('SHOT_LOGIN');
 const String kShotPass = String.fromEnvironment('SHOT_PASS');
+/// How far down the photographed page is scrolled before the camera goes off,
+/// so a section that sits low on a long page can be a picture of its own.
+const int kShotScroll = int.fromEnvironment('SHOT_SCROLL');
+/// The id the photographed page needs (an exam, a lesson file).
+const String kShotId = String.fromEnvironment('SHOT_ID');
 const String kAppVersion = '1.5.11';
 // Ali (30 Dec): the academy's number, the same one the platform's own settings
 // carry (/api/public/lookups -> settings.whatsapp = 201143982522).
@@ -259,13 +272,105 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
           child: content,
         );
       },
-      home: kShotPage == 'books'
-          ? const BooksView()
-          : kShotPage == 'menu'
-              ? const MenuView()
-              : const RootView(),
+      home: kShotPage.isEmpty || kShotPage == 'home'
+          ? const RootView()
+          : _ShotHost(child: _shotPage()),
     );
   }
+}
+
+/// One page of the app, opened straight away for the screenshot job.
+Widget _shotPage() {
+  switch (kShotPage) {
+    case 'books':
+      return const BooksView();
+    case 'menu':
+      return const MenuView();
+    case 'platform-home':
+      return const PlatformHomeView();
+    case 'courses':
+      return const CoursesView();
+    case 'exams':
+      return const ExamsView();
+    case 'tools':
+      return const ToolsView();
+    case 'catalog':
+      return const CatalogView();
+    case 'notifications':
+      return const NotificationsView();
+    case 'account':
+      return const AccountView();
+    case 'leaderboard':
+      return const LeaderboardView();
+    case 'exam-question':
+      return ExamRunnerView(examId: kShotId, title: '');
+    case 'pdf':
+      // The lesson viewer needs a document to draw; it is photographed from the
+      // library instead, so this page is deliberately empty.
+      return const SizedBox.shrink();
+    default:
+      return const MenuView();
+  }
+}
+
+/// Signs the shot build in with the academy's test student, gives the page time
+/// to load, then scrolls it by [kShotScroll]. Only ever reached from a build made
+/// with SHOT_PAGE set, which no shipped build is.
+class _ShotHost extends StatefulWidget {
+  const _ShotHost({required this.child});
+  final Widget child;
+
+  @override
+  State<_ShotHost> createState() => _ShotHostState();
+}
+
+class _ShotHostState extends State<_ShotHost> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    if (kShotLogin.isNotEmpty && kShotPass.isNotEmpty) {
+      try {
+        await Session.i.login(kShotLogin, kShotPass, true);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _ready = true);
+    if (kShotScroll > 0) {
+      await Future<void>.delayed(const Duration(seconds: 6));
+      _scrollBy(kShotScroll.toDouble());
+      await Future<void>.delayed(const Duration(seconds: 2));
+      _scrollBy(kShotScroll.toDouble());
+    }
+  }
+
+  /// Walks the tree for the page's scroll view and moves it down, so a section
+  /// low on a long page can be photographed on its own.
+  void _scrollBy(double dy) {
+    void visit(Element e) {
+      if (e is StatefulElement && e.state is ScrollableState) {
+        final st = e.state as ScrollableState;
+        if (!st.position.hasContentDimensions) return;
+        final target = (st.position.pixels + dy)
+            .clamp(0.0, st.position.maxScrollExtent)
+            .toDouble();
+        st.position.jumpTo(target);
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _ready ? widget.child : const SizedBox.shrink();
 }
 
 class RootView extends StatefulWidget {

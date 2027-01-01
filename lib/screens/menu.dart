@@ -17,6 +17,35 @@ import 'contact.dart';
 import 'orders.dart';
 import '../i18n.dart';
 
+/// True while the side menu page is on screen. The hamburger that opens it is
+/// the same tap that closes it, in Arabic and in English (Ali, 1 Jan).
+final ValueNotifier<bool> menuOpen = ValueNotifier<bool>(false);
+
+Future<void> toggleMenu(
+  BuildContext context, {
+  VoidCallback? onHome,
+  VoidCallback? onCourses,
+  VoidCallback? onAccount,
+}) async {
+  if (menuOpen.value) {
+    Navigator.of(context).maybePop();
+    return;
+  }
+  menuOpen.value = true;
+  try {
+    await Navigator.of(context).push(PageRouteBuilder(
+      opaque: true,
+      pageBuilder: (_, __, ___) => MenuView(
+        onHome: onHome,
+        onCourses: onCourses,
+        onAccount: onAccount,
+      ),
+    ));
+  } finally {
+    menuOpen.value = false;
+  }
+}
+
 class _MenuItem {
   _MenuItem(this.icon, this.label, this.onTap);
   final IconData icon;
@@ -178,8 +207,8 @@ class MenuView extends StatelessWidget {
       // Arabic / English, one tap from anywhere: the same switch that lives in
       // «حسابي», put where the student actually looks.
       if (id == 'language') continue;
-      out.add(_row(context, icons[id] ?? item.icon, labels[id] ?? item.label,
-          item.onTap));
+      out.add(_row(
+          context, icons[id] ?? item.icon, _label(id, item, labels), item.onTap));
     }
     // The language row sits just before «حسابي», as it always has.
     final lang = _MenuItem(Icons.translate, tr('اللغة'), () {});
@@ -188,7 +217,7 @@ class MenuView extends StatelessWidget {
       builder: (context, langCode, _) => _row(
         context,
         icons['language'] ?? lang.icon,
-        '${labels['language'] ?? lang.label}: '
+        '${_label('language', lang, labels)}: '
         '${I18n.isEn ? tr('English') : tr('العربية')}',
         () async {
           await I18n.toggle();
@@ -205,6 +234,15 @@ class MenuView extends StatelessWidget {
       out.insert(at < 0 ? out.length : at, langRow);
     }
     return out;
+  }
+
+  /// The platform sends the Arabic wording only, so an English app would keep
+  /// reading Arabic in the drawer (Ali, 1 Jan). In English the app's own
+  /// translation wins; in Arabic the platform's wording is kept.
+  String _label(String id, _MenuItem item, Map<String, String> labels) {
+    final platform = (labels[id] ?? '').trim();
+    if (!I18n.isEn && platform.isNotEmpty) return platform;
+    return item.label;
   }
 
   /// The platform sends a Font Awesome name («fas fa-home») or a plain name

@@ -66,7 +66,7 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
                     children: [
                       _avatar(context),
                       const SizedBox(width: 10),
-                      Expanded(child: _titleArea()),
+                      Expanded(child: _titleArea(context)),
                       _iconButton(Icons.notifications_none, tr('الإشعارات'), () {
                         onNotifications?.call();
                       }),
@@ -134,7 +134,7 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// pushed one.
   String get _greeting => tr('أهلاً');
 
-  Widget _titleArea() {
+  Widget _titleArea(BuildContext context) {
     final t = (title ?? '').trim();
     if (t.isEmpty && onBack == null) {
       return Padding(
@@ -176,8 +176,14 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
             radius: 22,
             child: Padding(
               padding: EdgeInsets.all(6),
-              child: Icon(Icons.arrow_forward,
-                  size: 22, color: Theme2.navy),
+              // The back arrow points the way the language reads: right in
+            // Arabic, left in English (Ali, 1 Jan).
+            child: Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.arrow_forward
+                    : Icons.arrow_back,
+                size: 22,
+                color: Theme2.navy),
             ),
           ),
         Expanded(
@@ -242,15 +248,19 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _menuButton(BuildContext context) {
-    return Tooltip(
-      message: tr('القائمة'),
-      child: InkWell(
-        onTap: () => _menuSheet(context),
-        borderRadius: BorderRadius.circular(12),
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(Icons.menu, size: 23, color: Theme2.navy.withOpacity(0.75)),
+    return ValueListenableBuilder<bool>(
+      valueListenable: menuOpen,
+      builder: (context, open, _) => Tooltip(
+        message: tr('القائمة'),
+        child: InkWell(
+          onTap: () => _menuSheet(context),
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(open ? Icons.close : Icons.menu,
+                size: 23, color: Theme2.navy.withOpacity(0.75)),
+          ),
         ),
       ),
     );
@@ -286,16 +296,12 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   /// The side menu from the Android app: four card rows, then «حسابي» and
   /// «تسجيل الخروج». Everything it opens stays inside the app.
-  void _menuSheet(BuildContext context) {
-    Navigator.of(context).push(PageRouteBuilder(
-      opaque: true,
-      pageBuilder: (_, __, ___) => MenuView(
+  void _menuSheet(BuildContext context) => toggleMenu(
+        context,
         onHome: onDashboard,
         onCourses: onCourses,
         onAccount: onAccount,
-      ),
-    ));
-  }
+      );
 }
 
 

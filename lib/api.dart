@@ -205,6 +205,12 @@ class Api {
         r = await httpClient
             .get(uri, headers: headers)
             .timeout(wait);
+      } else if (method == 'DELETE') {
+        // A real DELETE with no body: the platform's photo route reads a body
+        // as an upload and refuses it (Ali, 1 Jan: «حذف الصورة» failed).
+        r = await httpClient
+            .delete(uri, headers: headers)
+            .timeout(wait);
       } else if (method == 'PUT') {
         r = await httpClient
             .put(uri, headers: headers, body: jsonEncode(json ?? {}))

@@ -144,6 +144,9 @@ class Push {
       FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
       final messaging = FirebaseMessaging.instance;
 
+      // The phone's current answer first (no prompt), then the one prompt the
+      // launch shows.
+      await refreshPermission();
       await _askOnce(messaging);
       await _subscribeOnce(messaging);
       await _initLocal();
@@ -183,9 +186,29 @@ class Push {
 
   static bool get ready => _ready;
 
-  /// False once the student (or the phone) has refused notifications, so a
-  /// screen can offer to turn them on again (Ali, 1 Jan).
-  static bool permissionGranted = true;
+  /// Whether the phone allows notifications. It starts **false**: until the
+  /// app has actually read the phone's answer, notifications are not known to
+  /// be allowed, so the «فعّل الإشعارات ليصلك كل جديد» card shows instead of
+  /// hiding behind a wrong default (Ali, 1 Jan: he never saw the button).
+  static bool permissionGranted = false;
+
+  /// True once the phone's own answer has been read, so a screen can tell
+  /// «مرفوضة» from «لسه مش معروفة».
+  static bool permissionKnown = false;
+
+  /// Reads the phone's current permission without showing any prompt. Safe to
+  /// call any time; a failure leaves the answer unknown, never «allowed».
+  static Future<void> refreshPermission() async {
+    try {
+      final s = await FirebaseMessaging.instance.getNotificationSettings();
+      permissionGranted = s.authorizationStatus ==
+              AuthorizationStatus.authorized ||
+          s.authorizationStatus == AuthorizationStatus.provisional;
+      permissionKnown = true;
+    } catch (_) {
+      permissionKnown = false;
+    }
+  }
 
   /// Asks the phone again. Returns true when notifications are allowed.
   static Future<bool> askPermission() async {
@@ -195,6 +218,7 @@ class Push {
       permissionGranted = s.authorizationStatus ==
               AuthorizationStatus.authorized ||
           s.authorizationStatus == AuthorizationStatus.provisional;
+      permissionKnown = true;
       if (permissionGranted) await registerToken();
       return permissionGranted;
     } catch (_) {
@@ -217,6 +241,7 @@ class Push {
       permissionGranted =
           status.authorizationStatus == AuthorizationStatus.authorized ||
               status.authorizationStatus == AuthorizationStatus.provisional;
+      permissionKnown = true;
     } catch (_) {}
     await prefs.setBool(_askedKey, true);
   }

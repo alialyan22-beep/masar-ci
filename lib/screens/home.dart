@@ -120,6 +120,10 @@ class _HomeViewState extends State<HomeView> {
   /// `bannerDirection`: `right` (the platform's direction) or `left`.
   String _bannerDir = 'right';
 
+  /// «لاحقاً» on the notification card: the student said not now, so the card
+  /// stays closed and nothing else waits on notifications (Ali, 1 Jan).
+  bool _notifLater = false;
+
   /// Where the next lesson sits inside its course (real course structure).
   int? _contIndex;
   int? _contTotal;
@@ -533,6 +537,13 @@ class _HomeViewState extends State<HomeView> {
                 direction: _bannerDir,
                 seconds: _bannerSeconds,
               ),
+              const SizedBox(height: 12),
+            ],
+            // Ali (1 Jan): the notification button was only on the
+            // notifications screen, so he never saw it. It is on the dashboard
+            // too, as soon as the phone does not (yet) allow notifications.
+            if (!Push.permissionGranted && !_notifLater) ...[
+              _notifyCard(),
               const SizedBox(height: 12),
             ],
             // A live session scheduled for today comes right under the strip,
@@ -1962,6 +1973,68 @@ class _HomeViewState extends State<HomeView> {
             // a photo with his name under it; a touch stops it and lets the
             // student drag it himself.
             LeaderStrip(rows: _lbRows.map(mapOf).toList()),
+        ],
+      ),
+    );
+  }
+
+  /// The dashboard's notification card: the same words as the notifications
+  /// screen, one tap to ask the phone, and «لاحقاً» to close it. Nothing here
+  /// blocks the app: notifications are optional (Apple 4.5.4 / 5.1.2).
+  Widget _notifyCard() {
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.notifications_active_outlined,
+                  size: 20, color: Theme2.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(tr('فعّل الإشعارات ليصلك كل جديد'),
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Theme2.text)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+              Push.permissionKnown
+                  ? tr('الإشعارات مقفولة في الموبايل. تقدر تفتحها من هنا في أي وقت.')
+                  : tr('عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان.'),
+              style: TextStyle(fontSize: 12, height: 1.7, color: Theme2.muted)),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: PrimaryButton(tr('فعّل الإشعارات ليصلك كل جديد'),
+                      onTap: () async {
+                    final ok = await Push.askPermission();
+                    if (!mounted) return;
+                    setState(() {});
+                    if (ok) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(tr('الإشعارات اتفعّلت'))));
+                    }
+                  }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TextButton(
+                onPressed: () => setState(() => _notifLater = true),
+                child: Text(tr('لاحقاً'),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.muted)),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -240,10 +241,30 @@ class _VideoOfDayViewState extends State<VideoOfDayView> {
           'accept-language': 'ar',
         }),
       );
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      // Ali (1 Jan): the day video opens full screen like a reel - never a
+      // small player box on the page.
+      _openReels();
     } catch (_) {
       if (mounted) setState(() => _error = tr('الفيديو مش راضي يشتغل'));
     }
+  }
+
+  void _openReels() {
+    final c = _controller;
+    if (c == null) return;
+    final v = _d['video'] == null ? null : mapOf(_d['video']);
+    final title = strOf(v?['title']);
+    Navigator.of(context)
+        .push(MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => ReelsVideoView(controller: c, title: title),
+        ))
+        // Closing the reel returns to the dashboard, not to a small box.
+        .then((_) {
+      if (mounted) Navigator.of(context).maybePop();
+    });
   }
 
   @override
@@ -280,19 +301,12 @@ class _VideoOfDayViewState extends State<VideoOfDayView> {
                         fontWeight: FontWeight.w800,
                         color: Theme2.navy)),
               ),
-            if (kind == 'file' && _controller != null)
-              GestureDetector(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => ReelsVideoView(
-                        controller: _controller!,
-                        title: strOf(v['title'])))),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Video(controller: _controller!),
-                  ),
-                ),
+            if (kind == 'file')
+              // The reel itself is full screen (Ali, 1 Jan); this page only
+              // holds the moment before it opens.
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
               )
             else if (link.isNotEmpty)
               CardBox(
@@ -708,10 +722,30 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
 /// «فيديو اليوم» full screen: the video runs the whole height of the phone, the
 /// way reels do (Ali, 1 Jan). Nothing here locks the orientation: with the
 /// phone's auto-rotate on it turns with the device, and without it stays tall.
-class ReelsVideoView extends StatelessWidget {
+class ReelsVideoView extends StatefulWidget {
   const ReelsVideoView({super.key, required this.controller, this.title = ''});
   final VideoController controller;
   final String title;
+
+  @override
+  State<ReelsVideoView> createState() => _ReelsVideoViewState();
+}
+
+class _ReelsVideoViewState extends State<ReelsVideoView> {
+  @override
+  void initState() {
+    super.initState();
+    // Ali (1 Jan): the reel is portrait, full stop - it never turns sideways,
+    // even if the phone is turned. The lock is put back the moment the reel
+    // closes, so no other screen is affected.
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setPreferredOrientations(const []);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -720,7 +754,7 @@ class ReelsVideoView extends StatelessWidget {
       body: Stack(
         children: [
           Positioned.fill(
-            child: Video(controller: controller, fit: BoxFit.cover),
+            child: Video(controller: widget.controller, fit: BoxFit.cover),
           ),
           SafeArea(
             child: Align(
@@ -738,13 +772,13 @@ class ReelsVideoView extends StatelessWidget {
               ),
             ),
           ),
-          if (title.isNotEmpty)
+          if (widget.title.isNotEmpty)
             SafeArea(
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                  child: Text(title,
+                  child: Text(widget.title,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

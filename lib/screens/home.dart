@@ -156,10 +156,10 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  /// The card shows while the student has not answered it and the phone does
-  /// not allow notifications. Nothing else decides it.
-  bool get _showNotifCard =>
-      _notifFlag.isEmpty && !Push.permissionGranted;
+  /// The card shows whenever the phone does not allow notifications, and
+  /// «لاحقاً» only closes it for this session — so a student who refused, or
+  /// turned them off later, always sees it again on the next open (Ali, 1 Jan).
+  bool get _showNotifCard => !Push.permissionGranted && !_notifLater;
 
   /// Where the next lesson sits inside its course (real course structure).
   int? _contIndex;
@@ -445,7 +445,10 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     try {
       await Api.loadSettings();
     } catch (_) {}
-    final st = Api.settings;
+    // `/api/public/banners` carries the slides and their interval; the flat
+    // settings stay the fallback.
+    final live = await Api.publicBanners();
+    final st = live.isEmpty ? Api.settings : {...Api.settings, ...live};
     final ads = bannerAdsFromSettings(st);
     final secs = bannerIntervalFromSettings(st);
     final strip = bannerTextsFromSettings(st);
@@ -2093,7 +2096,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                       onTap: () async {
                     final ok = await Push.askPermission();
                     if (!mounted) return;
-                    await _setNotifFlag('asked');
                     if (!mounted) return;
                     setState(() {});
                     if (ok) {
@@ -2105,10 +2107,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               ),
               const SizedBox(width: 10),
               TextButton(
-                onPressed: () {
-                  _setNotifFlag('dismissed');
-                  setState(() => _notifLater = true);
-                },
+                onPressed: () => setState(() => _notifLater = true),
                 child: Text(tr('لاحقاً'),
                     style: TextStyle(
                         fontSize: 13,

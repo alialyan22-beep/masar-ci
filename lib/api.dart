@@ -442,6 +442,17 @@ class Api {
     return full;
   }
 
+  /// The platform's banner block: the slides, their interval and every
+  /// appearance setting the owner controls. The dashboard reads this first and
+  /// falls back to the flat settings when it is not there.
+  static Future<Map<String, dynamic>> publicBanners() async {
+    try {
+      return _asMap(await publicGet('/api/public/banners'));
+    } catch (_) {
+      return <String, dynamic>{};
+    }
+  }
+
   /// Signs several paths in **one** request (`files` is the field the platform
   /// reads) and returns path → signed link. A path the platform did not answer
   /// for is simply absent, so the caller can say so plainly.

@@ -511,7 +511,11 @@ List<BannerAd> bannerAdsFromSettings(Map<String, dynamic> settings) {
 
 /// The rotation speed set in the panel, in seconds (default 5).
 int bannerIntervalFromSettings(Map<String, dynamic> settings) {
-  final v = settings['bannerInterval'] ?? settings['bannerSeconds'];
+  // `interval` is what /api/public/banners sends; the other two are the older
+  // keys the flat settings use.
+  final v = settings['interval'] ??
+      settings['bannerInterval'] ??
+      settings['bannerSeconds'];
   final n = int.tryParse('${v ?? ''}') ?? 0;
   if (n < 2) return 5;
   if (n > 60) return 60;

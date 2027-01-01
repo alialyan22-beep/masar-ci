@@ -1,27 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../api.dart';
 import '../i18n.dart';
 import '../ui.dart';
-
-/// The platform's own price wording (`priceTxt` in its own JS): «مجاني» for a
-/// free course, otherwise the amount to two decimals and the currency label
-/// from the platform's settings (defaultCurrency).
-String _priceText(Map<String, dynamic> course) {
-  final free = course['isFree'] == true;
-  final p = numOf(course['price']) ?? 0;
-  if (free || p <= 0) return tr('مجاني');
-  final code = strOf(Api.settings['defaultCurrency']).trim().toUpperCase();
-  const labels = {
-    'EGP': 'ج.م',
-    'USD': r'$',
-    'SAR': 'ر.س',
-    'AED': 'د.إ',
-    'EUR': '€',
-  };
-  final label = labels[code] ?? labels['EGP']!;
-  return '${p.toStringAsFixed(2)} $label';
-}
 
 /// The platform's own course card. The old drawn card (preset colours, the
 /// teacher's photo riding over the title, the 3:2 autocard.js layout) is gone
@@ -248,15 +228,6 @@ class MasarCourseCard extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             color: Color(0xFFB0203F))),
                   ],
-                  // The platform's own card carries the price line above the
-                  // two buttons (Ali, 1 Jan).
-                  const SizedBox(height: 6),
-                  Text(_priceText(course),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFB0203F))),
                   if (showButtons) ...[
                     const SizedBox(height: 10),
                     _cardButtons(free: free),

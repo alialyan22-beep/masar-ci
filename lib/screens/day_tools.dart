@@ -341,6 +341,14 @@ class _MistakesViewState extends State<MistakesView> {
   List<Map<String, dynamic>> get _mastered =>
       listOf(_d['mastered']).map(mapOf).toList();
 
+  /// «امتحن أخطائي» carries the multiple-choice questions only, each with one
+  /// right answer — the platform's quiz endpoint takes a single index per
+  /// question (Ali, 1 Jan).
+  List<Map<String, dynamic>> get _quizable => _active
+      .where((m) =>
+          listOf(m['options']).isNotEmpty && m['answer'] is! List)
+      .toList();
+
   @override
   Widget build(BuildContext context) {
     final active = _active;
@@ -379,13 +387,15 @@ class _MistakesViewState extends State<MistakesView> {
                       SizedBox(
                         width: 132,
                         child: PrimaryButton(tr('امتحن أخطائي'),
-                            onTap: () async {
-                              await Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => MistakesQuizView(
-                                          mistakes: active)));
-                              _load();
-                            }),
+                            onTap: _quizable.isEmpty
+                                ? null
+                                : () async {
+                                    await Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                            builder: (_) => MistakesQuizView(
+                                                mistakes: _quizable)));
+                                    _load();
+                                  }),
                       ),
                     ],
                   ),
@@ -494,13 +504,6 @@ class _MistakesViewState extends State<MistakesView> {
                 ],
               ),
             ),
-          if (strOf(m['explain']).isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(strOf(m['explain']),
-                  style: TextStyle(
-                      fontSize: 13, height: 1.8, color: Theme2.muted)),
-            ),
         ],
       ),
     );
@@ -546,6 +549,52 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
     }
   }
 
+  Map<String, dynamic> _mistakeOf(String id) {
+    for (final m in widget.mistakes) {
+      if (strOf(m['id']) == id) return m;
+    }
+    return const {};
+  }
+
+  /// One answered question in the result: its text, right or wrong, and when it
+  /// was wrong the correct answer — no explanation line (Ali, 1 Jan).
+  Widget _resultRow(Map<String, dynamic> d) {
+    final m = _mistakeOf(strOf(d['id']));
+    final ok = boolOf(d['ok']) == true;
+    final options = listOf(m['options']).map((e) => '$e').toList();
+    final right = answerIndexes(d['answer']);
+    final rightText =
+        right.map((i) => i >= 0 && i < options.length ? options[i] : '').join('، ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(ok ? Icons.check_circle : Icons.cancel,
+                size: 18,
+                color: ok ? const Color(0xFF16A34A) : const Color(0xFFB0203F)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(strOf(m['text']),
+                  style: TextStyle(
+                      fontSize: 13.5, height: 1.8, color: Theme2.navy)),
+            ),
+          ],
+        ),
+        if (!ok && rightText.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('${tr('الإجابة الصح')}: $rightText',
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF16A34A))),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _result;
@@ -570,26 +619,7 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
             for (final d in listOf(r['details']).map(mapOf))
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: CardBox(
-                  child: Row(
-                    children: [
-                      Icon(
-                          boolOf(d['ok']) == true
-                              ? Icons.check_circle
-                              : Icons.cancel,
-                          size: 18,
-                          color: boolOf(d['ok']) == true
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFFB0203F)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(strOf(d['explain']),
-                            style: TextStyle(
-                                fontSize: 13, height: 1.8, color: Theme2.navy)),
-                      ),
-                    ],
-                  ),
-                ),
+                child: CardBox(child: _resultRow(d)),
               ),
           ] else ...[
             for (final m in widget.mistakes) ...[

@@ -34,6 +34,14 @@ jobs:
 
       - run: flutter pub get
 
+      # android/gradle.properties keeps a 1 GB heap for the small local build
+      # box; the runner has plenty, and 1 GB dies on compressDebugAssets.
+      - name: Give Gradle room on the runner
+        run: |
+          sed -i 's/-Xmx1000m/-Xmx4g/' android/gradle.properties
+          sed -i 's/MaxMetaspaceSize=384m/MaxMetaspaceSize=1024m/' android/gradle.properties
+          cat android/gradle.properties
+
       - name: Build the debug APK the emulator will run
         run: flutter build apk --debug
 

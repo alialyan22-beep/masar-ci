@@ -298,7 +298,8 @@ void main() {
     // (the side menu carries the same label and used to steal the shot).
     try {
       await scroll(t, -5000);
-      await scrollUntil(t, find.byType(LeaderStrip));
+      // The dashboard is long and lazy: walk it down until the strip is built.
+      await scrollUntil(t, find.byType(LeaderStrip), steps: 45, dy: 500);
       final strip = find.byType(LeaderStrip);
       if (strip.evaluate().isEmpty) {
         debugPrint('SHOT NOTE no leaderboard strip: this account has not joined');
@@ -322,7 +323,7 @@ void main() {
     // row on the dashboard, not an entry in the side menu.
     try {
       await scroll(t, -5000);
-      await scrollUntil(t, find.text('فيديو اليوم'));
+      await scrollUntil(t, find.text('فيديو اليوم'), steps: 20, dy: 400);
       final row = find.text('فيديو اليوم');
       if (row.evaluate().isEmpty) throw 'no فيديو اليوم row on the dashboard';
       await t.tap(row.first);

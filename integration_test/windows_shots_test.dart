@@ -17,6 +17,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:ali_student/main.dart' as app;
 import 'package:ali_student/widgets/course_card.dart';
 import 'package:ali_student/widgets/auto_card.dart';
+import 'package:ali_student/screens/home.dart' show LeaderStrip;
 
 const String kLogin = String.fromEnvironment('SMOKE_LOGIN');
 const String kPass = String.fromEnvironment('SMOKE_PASS');
@@ -266,13 +267,33 @@ void main() {
       debugPrint('SHOT FAIL 07 :: $e');
     }
 
-    // 16 — the leaderboard across the page (a dashboard section)
+    // 16 — the leaderboard strip across the page. The strip only exists once
+    // the account has joined, so it is found by its widget, never by the text
+    // (the side menu carries the same label and used to steal the shot).
     try {
-      await scrollTo(t, 'المتصدرين');
-      await shot(t, '16-leaderboard-full');
-      await scroll(t, -5000);
+      final strip = find.byType(LeaderStrip);
+      if (strip.evaluate().isEmpty) {
+        debugPrint('SHOT NOTE no leaderboard strip: this account has not joined');
+      } else {
+        await scrollTo(t, 'لوحة المتصدرين');
+        await shot(t, '16-leaderboard-full');
+        await scroll(t, -5000);
+      }
     } catch (e) {
       debugPrint('SHOT FAIL 16 :: $e');
+    }
+
+    // 19 — فيديو اليوم playing inside the app, no page in between. It is a
+    // row on the dashboard, not an entry in the side menu.
+    try {
+      final row = find.text('فيديو اليوم');
+      if (row.evaluate().isEmpty) throw 'no فيديو اليوم row on the dashboard';
+      await t.tap(row.first);
+      await settle(t, 14000);
+      await shot(t, '19-video-of-day');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 19 :: $e');
     }
 
     // 1, 4, 5, 6, 9 — the platform home: courses, teachers, عرض الكل, the icons

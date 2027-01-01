@@ -1139,7 +1139,8 @@ class _FreeCoursesViewState extends State<FreeCoursesView> {
             .where((c) => c['active'] != false)
             .where((c) =>
                 boolOf(c['isFree']) == true || (numOf(c['price']) ?? 0) <= 0)
-            .where(inMyGrade)
+            // Ali (1 Jan): the page says "every free course on the platform",
+            // so it shows all of them - no grade filter.
             .toList();
         _loading = false;
       });

@@ -126,6 +126,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// `bannerDirection`: `right` (the platform's direction) or `left`.
   String _bannerDir = 'right';
 
+  /// `bannerMarquee` — the panel's «تحريك» switch.
+  bool _bannerRotate = true;
+
   /// «لاحقاً» on the notification card: the student said not now, so the card
   /// stays closed and nothing else waits on notifications (Ali, 1 Jan).
   bool _notifLater = false;
@@ -493,6 +496,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       _bannerImages = bannerImagesFromSettings(st);
       _bannerCourseIds = bannerCourseIdsFromSettings(st);
       _bannerDir = bannerDirectionFromSettings(st);
+      _bannerRotate = bannerMarqueeFromSettings(st);
     });
   }
 
@@ -629,6 +633,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                 borderWidth: _marqueeBorderW,
                 direction: _bannerDir,
                 seconds: _bannerSeconds,
+                rotate: _bannerRotate,
               ),
               const SizedBox(height: 12),
             ],

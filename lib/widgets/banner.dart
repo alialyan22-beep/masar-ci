@@ -160,6 +160,7 @@ class BannerMarquee extends StatefulWidget {
     this.borderWidth = 0,
     this.direction = 'right',
     this.seconds = 5,
+    this.rotate = true,
   });
 
   final List<BannerText> items;
@@ -196,6 +197,12 @@ class BannerMarquee extends StatefulWidget {
 
   /// `bannerInterval` — how long each slide stays before the next one.
   final int seconds;
+
+  /// `bannerMarquee` from the owner panel: true rotates the slides, false
+  /// keeps the banner still — the same switch that moves the platform's own
+  /// strip. Reading it the other way round is what made the app static while
+  /// the panel was on (Ali, 1 Jan).
+  final bool rotate;
 
   @override
   State<BannerMarquee> createState() => _BannerMarqueeState();
@@ -240,12 +247,13 @@ class _BannerMarqueeState extends State<BannerMarquee> {
   /// the rotation (Ali, 1 Jan: it stopped flipping on the phone).
   void _start() {
     _timer?.cancel();
+    if (!widget.rotate) return;
     if (widget.items.length < 2) return;
     _timer = Timer(Duration(seconds: widget.seconds), _advance);
   }
 
   void _advance() {
-    if (!mounted) return;
+    if (!mounted || !widget.rotate) return;
     if (widget.items.length < 2) return;
     if (_pc.hasClients) {
       final at = (_pc.page ?? _page.toDouble()).round();
@@ -592,6 +600,16 @@ double bannerHeightFromSettings(Map<String, dynamic> settings) {
 String bannerDirectionFromSettings(Map<String, dynamic> settings) {
   final v = '${settings['bannerDirection'] ?? ''}'.trim().toLowerCase();
   return v == 'left' ? 'left' : 'right';
+}
+
+/// `bannerMarquee` — the owner panel's «تحريك» switch: true means the banner
+/// moves (so the app rotates its slides), false means it stays still. Missing
+/// counts as on, the way the platform treats it.
+bool bannerMarqueeFromSettings(Map<String, dynamic> settings) {
+  final v = settings['bannerMarquee'];
+  if (v == null) return true;
+  final s = '$v'.trim().toLowerCase();
+  return s != 'false' && s != '0';
 }
 
 /// The hairline's width in pixels (`bannerBorderWidth`); 0 draws none.

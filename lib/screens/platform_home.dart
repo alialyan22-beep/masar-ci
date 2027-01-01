@@ -387,6 +387,7 @@ class _AdsStripState extends State<_AdsStrip> {
   String _border = '';
   double _borderW = 0;
   double _size = 20;
+  bool _marqueeOn = true;
 
   @override
   void initState() {
@@ -419,6 +420,7 @@ class _AdsStripState extends State<_AdsStrip> {
       _ink = strOf(st['bannerTextColor']).trim();
       _border = strOf(st['bannerBorderColor']).trim();
       _size = double.tryParse('${st['bannerFontSize'] ?? ''}') ?? 20;
+      _marqueeOn = bannerMarqueeFromSettings(st);
     });
   }
 
@@ -435,6 +437,7 @@ class _AdsStripState extends State<_AdsStrip> {
         height: _height,
         direction: _dir,
         seconds: _seconds,
+        rotate: _marqueeOn,
         bgColor: _bg,
         textColor: _ink,
         borderColor: _border,

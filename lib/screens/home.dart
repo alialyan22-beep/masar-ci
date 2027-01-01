@@ -1167,6 +1167,16 @@ class _HomeViewState extends State<HomeView> {
   /// from the platform's own `/api/student/home` (`nextLive`): the title and
   /// the time. The grade is the server's business — it sends a student only
   /// the sessions of his own grade.
+  /// «7:00 م» — the same 12-hour wording the rest of the app uses, without the
+  /// weekday and the date.
+  String _clockLabel(String raw) {
+    final d = Fmt.date(raw);
+    if (d == null) return '';
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final m = d.minute.toString().padLeft(2, '0');
+    return '$h:$m ${d.hour < 12 ? tr('ص') : tr('م')}';
+  }
+
   Widget _liveTodayBanner() {
     final live = _nextLive ?? _firstLiveToday;
     if (live == null) return const SizedBox.shrink();
@@ -1212,13 +1222,33 @@ class _HomeViewState extends State<HomeView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF14532D))),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF14532D))),
+                      ),
+                      if (_clockLabel(rawAt).isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                            [
+                              _clockLabel(rawAt),
+                              if ((intOf(live['duration']) ?? 0) > 0)
+                                '${intOf(live['duration'])} ${tr('دقيقة')}',
+                            ].join(' · '),
+                            maxLines: 1,
+                            style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF15803D))),
+                      ],
+                    ],
+                  ),
                   if (!hasLink)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),

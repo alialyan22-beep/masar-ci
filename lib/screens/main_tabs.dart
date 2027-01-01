@@ -125,52 +125,57 @@ class _MainTabsState extends State<MainTabs> {
           Expanded(
             child: Column(
               children: [
-          MasarTopBar(
-            onNotifications: () => openNotifications(context),
-            onDashboard: () => goBottomTab(0),
-            onCourses: () => goBottomTab(1),
-            onExams: () => goBottomTab(2),
-            onAccount: () => goBottomTab(4),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: ShellHost(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: NotificationListener<ScrollNotification>(
-                        onNotification: _onScroll,
-                        child: Center(
-                          child: ConstrainedBox(
-                            // A 1280 window keeps the reading column narrow:
-                            // the same page, not a stretched phone.
-                            constraints: BoxConstraints(
-                                maxWidth: kIsDesktop ? 980 : double.infinity),
-                            child: IndexedStack(
-                          index: _index,
-                          children: const [
-                            HomeView(),
-                            CoursesView(),
-                            ExamsView(),
-                            MessagesView(activeTab: 3),
-                            AccountView(),
-                          ],
-                        ),
+                MasarTopBar(
+                  onNotifications: () => openNotifications(context),
+                  onDashboard: () => goBottomTab(0),
+                  onCourses: () => goBottomTab(1),
+                  onExams: () => goBottomTab(2),
+                  onAccount: () => goBottomTab(4),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: ShellHost(
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _onScroll,
+                              child: Center(
+                                child: ConstrainedBox(
+                                  // A 1280 window keeps the reading column narrow:
+                                  // the same page, not a stretched phone. A wide
+                                  // window widens it in step, so four cards fit
+                                  // across it instead of the page staying at 980
+                                  // and squeezing them (Ali, 1 Jan).
+                                  constraints: BoxConstraints(
+                                      maxWidth: kIsDesktop
+                                          ? desktopContentWidth(context)
+                                          : double.infinity),
+                                  child: IndexedStack(
+                                    index: _index,
+                                    children: const [
+                                      HomeView(),
+                                      CoursesView(),
+                                      ExamsView(),
+                                      MessagesView(activeTab: 3),
+                                      AccountView(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          // Only on لوحة التحكم: on other tabs it sat over the
+                          // content (the exam buttons, the last course row).
+                          if (_index == 0)
+                            const Positioned(
+                                right: 16, bottom: 20, child: ContactFab()),
+                        ],
                       ),
                     ),
-                    // Only on لوحة التحكم: on other tabs it sat over the
-                    // content (the exam buttons, the last course row).
-                    if (_index == 0)
-                      const Positioned(
-                          right: 16, bottom: 20, child: ContactFab()),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ),
               ],
             ),
           ),
@@ -203,8 +208,7 @@ class _MainTabsState extends State<MainTabs> {
           // التنقل كبيرة»). The label sizes move with it, so the rail keeps
           // the same proportion instead of turning into small icons beside
           // big text.
-          selectedIconTheme:
-              IconThemeData(color: Theme2.primary, size: 18),
+          selectedIconTheme: IconThemeData(color: Theme2.primary, size: 18),
           unselectedIconTheme:
               IconThemeData(color: Theme2.navy.withOpacity(0.66), size: 18),
           // The labels keep the app's own font: only the weight changes, so

@@ -64,12 +64,35 @@ void main() {
     }
   }
 
-  Future<void> menu(WidgetTester t) async {
-    final m = find.byIcon(Icons.menu);
-    if (m.evaluate().isNotEmpty) {
-      await t.tap(m.first);
-      await settle(t, 1200);
+  /// Opens the side menu and says whether it really opened. The menu is the
+  /// way to every screen that has no tab of its own; after a screen that was
+  /// pushed on top, the first tap can land on the wrong arrow, so this retries
+  /// instead of silently staying where it was (the tools card once came out as
+  /// a second copy of the exams screen).
+  Future<bool> openMenu(WidgetTester t) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      await dismiss(t);
+      final m = find.byIcon(Icons.menu);
+      if (m.evaluate().isNotEmpty) {
+        await t.tap(m.first);
+        await settle(t, 1600);
+        if (find.text('الأدوات').evaluate().isNotEmpty ||
+            find.text('تسجيل الخروج').evaluate().isNotEmpty) {
+          return true;
+        }
+      }
+      await back(t);
+      await settle(t, 800);
     }
+    return false;
+  }
+
+  Future<void> openMenuItem(WidgetTester t, String label) async {
+    if (!await openMenu(t)) throw 'the side menu did not open';
+    final b = find.text(label);
+    if (b.evaluate().isEmpty) throw 'no $label in the menu';
+    await t.tap(b.first);
+    await settle(t, 3000);
   }
 
   testWidgets('store cards', (t) async {
@@ -159,13 +182,7 @@ void main() {
     await step('back-from-exam', () => back(t));
 
     // 7 — الكتب والملازم
-    await step('books', () async {
-      await menu(t);
-      final b = find.text('كتبي');
-      if (b.evaluate().isEmpty) throw 'no كتبي in the menu';
-      await t.tap(b.first);
-      await settle(t, 3000);
-    });
+    await step('books', () => openMenuItem(t, 'كتبي'));
     await shot('07-books');
     await step('back-from-books', () => back(t));
 
@@ -180,24 +197,12 @@ void main() {
     await step('back-from-notifications', () => back(t));
 
     // 9 — أدوات المذاكرة
-    await step('tools', () async {
-      await menu(t);
-      final b = find.text('الأدوات');
-      if (b.evaluate().isEmpty) throw 'no الأدوات in the menu';
-      await t.tap(b.first);
-      await settle(t, 3000);
-    });
+    await step('tools', () => openMenuItem(t, 'الأدوات'));
     await shot('09-tools');
     await step('back-from-tools', () => back(t));
 
     // 10 — حسابي
-    await step('account', () async {
-      await menu(t);
-      final b = find.text('حسابي');
-      if (b.evaluate().isEmpty) throw 'no حسابي in the menu';
-      await t.tap(b.first);
-      await settle(t, 3000);
-    });
+    await step('account', () => openMenuItem(t, 'حسابي'));
     await shot('10-account');
   });
 }

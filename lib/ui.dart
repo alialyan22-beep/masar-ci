@@ -87,7 +87,8 @@ class MaterialAppTheme {
         dialogTheme: DialogTheme(backgroundColor: pal.card),
         snackBarTheme: SnackBarThemeData(
           backgroundColor: pal.isDark ? pal.cardAlt : pal.navy,
-          contentTextStyle: TextStyle(color: pal.isDark ? pal.text : Colors.white),
+          contentTextStyle:
+              TextStyle(color: pal.isDark ? pal.text : Colors.white),
         ),
       );
 }
@@ -114,7 +115,8 @@ class CardBox extends StatelessWidget {
       child: child,
     );
     if (onTap == null) return box;
-    return GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: box);
+    return GestureDetector(
+        onTap: onTap, behavior: HitTestBehavior.opaque, child: box);
   }
 }
 
@@ -196,8 +198,7 @@ class PageHeader extends StatelessWidget {
                         color: Theme2.navy)),
                 const SizedBox(height: 3),
                 Text(subtitle,
-                    style: TextStyle(
-                        fontSize: 12.5, color: Theme2.muted)),
+                    style: TextStyle(fontSize: 12.5, color: Theme2.muted)),
               ],
             ),
           ),
@@ -252,8 +253,8 @@ class PrimaryButton extends StatelessWidget {
             ? const SizedBox(
                 width: 20,
                 height: 20,
-                child:
-                    CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white))
             : Text(title,
                 style:
                     const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
@@ -267,8 +268,7 @@ class LoadingBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(
-            child: CircularProgressIndicator(color: Theme2.primary)),
+        child: Center(child: CircularProgressIndicator(color: Theme2.primary)),
       );
 }
 
@@ -305,7 +305,8 @@ class MessageView extends StatelessWidget {
             const SizedBox(height: 6),
             Text(detail!,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Theme2.muted, height: 1.7)),
+                style:
+                    TextStyle(fontSize: 13, color: Theme2.muted, height: 1.7)),
           ],
           if (actionTitle != null) ...[
             const SizedBox(height: 12),
@@ -389,19 +390,22 @@ class DiskImage extends ImageProvider<DiskImage> {
     final dir = await _imgDir();
     final file = dir == null ? null : File('${dir.path}/${_imgKey(url)}.img');
     final meta = dir == null ? null : File('${dir.path}/${_imgKey(url)}.at');
-    if (file != null && file.existsSync() && meta != null && meta.existsSync()) {
+    if (file != null &&
+        file.existsSync() &&
+        meta != null &&
+        meta.existsSync()) {
       final at = int.tryParse(meta.readAsStringSync().trim()) ?? 0;
       final age = DateTime.now().millisecondsSinceEpoch - at;
       if (age < _imgTtl.inMilliseconds) return file.readAsBytes();
     }
     try {
-      final r = await Api.httpClient.get(Uri.parse(url), headers: Api.imageHeaders);
+      final r =
+          await Api.httpClient.get(Uri.parse(url), headers: Api.imageHeaders);
       if (r.statusCode >= 200 && r.statusCode < 300 && r.bodyBytes.isNotEmpty) {
         if (file != null) {
           try {
             file.writeAsBytesSync(r.bodyBytes, flush: true);
-            meta?.writeAsStringSync(
-                '${DateTime.now().millisecondsSinceEpoch}');
+            meta?.writeAsStringSync('${DateTime.now().millisecondsSinceEpoch}');
           } catch (_) {}
         }
         return r.bodyBytes;
@@ -472,8 +476,8 @@ class RemoteImage extends StatelessWidget {
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 1.6,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  Theme2.muted.withOpacity(0.35)),
+              valueColor:
+                  AlwaysStoppedAnimation<Color>(Theme2.muted.withOpacity(0.35)),
             ),
           ),
         ),
@@ -629,28 +633,28 @@ bool? boolOf(dynamic v) {
 
 class Fmt {
   static List<String> get _months => [
-    tr('يناير'),
-    tr('فبراير'),
-    tr('مارس'),
-    tr('أبريل'),
-    tr('مايو'),
-    tr('يونيو'),
-    tr('يوليو'),
-    tr('أغسطس'),
-    tr('سبتمبر'),
-    tr('أكتوبر'),
-    tr('نوفمبر'),
-    tr('ديسمبر')
-  ];
+        tr('يناير'),
+        tr('فبراير'),
+        tr('مارس'),
+        tr('أبريل'),
+        tr('مايو'),
+        tr('يونيو'),
+        tr('يوليو'),
+        tr('أغسطس'),
+        tr('سبتمبر'),
+        tr('أكتوبر'),
+        tr('نوفمبر'),
+        tr('ديسمبر')
+      ];
   static List<String> get _weekdays => [
-    tr('الاثنين'),
-    tr('الثلاثاء'),
-    tr('الأربعاء'),
-    tr('الخميس'),
-    tr('الجمعة'),
-    tr('السبت'),
-    tr('الأحد')
-  ];
+        tr('الاثنين'),
+        tr('الثلاثاء'),
+        tr('الأربعاء'),
+        tr('الخميس'),
+        tr('الجمعة'),
+        tr('السبت'),
+        tr('الأحد')
+      ];
 
   static DateTime? date(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -679,7 +683,6 @@ class Fmt {
   }
 }
 
-
 /// A value that reads left to right — an email, a link, a code — sitting inside
 /// an Arabic line. Wrapping it keeps the characters in their own order instead
 /// of letting the right-to-left paragraph flip them.
@@ -702,23 +705,49 @@ class LtrText extends StatelessWidget {
       );
 }
 
-/// Cards across a wide window: one column on a phone, two from 700 px of
-/// content width, three from 1180 px (Ali, 1 Jan: «الكروت طالعة كارت تحت
-/// كارت في عمود واحد» على ويندوز). Each card keeps a readable width instead of
-/// stretching, and the block stays centred like the rest of the page.
+/// How wide the page column gets on a desktop window. A 1280-wide window keeps
+/// the narrow reading column it had; past that it widens in step with the
+/// window so the card grid has room for three and then four cards across
+/// (Ali, 1 Jan), up to a ceiling that stops a very wide window from stretching
+/// one page across the whole screen.
+double desktopContentWidth(BuildContext context) {
+  final window = MediaQuery.sizeOf(context).width;
+  if (window < 1400) return 980;
+  final room = window - 196 - 48; // the extended rail, then the page margins
+  return room > 1600 ? 1600 : room;
+}
+
+/// Cards across a wide window. Ali (1 Jan): four across a wide desktop
+/// window, three in the middle, two from 700 px of content width, one on a
+/// phone — and never a card squeezed below a width you can still read. The
+/// column count comes from how many cards of [minCardWidth] fit, so the cards
+/// keep their proportion and the block stays centred like the rest of the page.
 Widget cardColumns(List<Widget> cards,
-    {double maxCardWidth = 560, double gap = 12}) {
+    {double maxCardWidth = 560,
+    double gap = 12,
+    double runGap = 12,
+    double minCardWidth = 280}) {
   if (cards.isEmpty) return const SizedBox.shrink();
   return LayoutBuilder(builder: (context, box) {
     final w = box.maxWidth;
-    final cols = w >= 1180 ? 3 : (w >= 700 ? 2 : 1);
+    int fits(int n) => w >= minCardWidth * n + gap * (n - 1) ? n : 0;
+    var cols = 4;
+    for (var n = 4; n >= 1; n--) {
+      if (fits(n) != 0) {
+        cols = n;
+        break;
+      }
+    }
+    // A phone keeps one column whatever its width; two only from 700 px, so a
+    // narrow window never turns into two cramped cards.
+    if (cols > 1 && w < 700) cols = 1;
     final cardW = cols == 1
         ? (w > maxCardWidth ? maxCardWidth : w)
         : (w - gap * (cols - 1)) / cols;
     return Center(
       child: Wrap(
         spacing: gap,
-        runSpacing: gap,
+        runSpacing: runGap,
         alignment: WrapAlignment.center,
         children: [
           for (final c in cards) SizedBox(width: cardW, child: c),
@@ -733,7 +762,8 @@ Widget cardColumns(List<Widget> cards,
 Widget brandLogo(double height) {
   final url = strOf(Api.appBrand['logo']).trim();
   if (url.isEmpty) {
-    return Image.asset('assets/ali_gray.png', height: height, fit: BoxFit.contain);
+    return Image.asset('assets/ali_gray.png',
+        height: height, fit: BoxFit.contain);
   }
   return Image.network(
     Api.abs(url),

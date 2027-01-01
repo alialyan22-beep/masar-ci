@@ -81,6 +81,8 @@ jobs:
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk || true
             adb shell pm grant com.alielian.app android.permission.POST_NOTIFICATIONS || true
+            adb shell settings put secure immersive_mode_confirmations confirmed || true
+            adb shell settings put global policy_control immersive.full=* || true
             flutter drive --driver=test_driver/integration_test.dart --target=${{ github.event.inputs.target || 'integration_test/app_smoke_test.dart' }} -d emulator-5554 --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' > drive.log 2>&1
             status=$?
             echo "=== SMOKE SUMMARY ==="

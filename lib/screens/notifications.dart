@@ -32,6 +32,9 @@ class _NotificationsViewState extends State<NotificationsView> {
   String? _error;
   bool _marking = false;
   bool _askedAgain = false;
+  /// «لاحقاً»: the student said not now, so the card stays closed and nothing
+  /// else in the app waits on notifications.
+  bool _later = false;
 
   @override
   void initState() {
@@ -109,9 +112,14 @@ class _NotificationsViewState extends State<NotificationsView> {
                 style: TextStyle(
                     fontSize: 12, height: 1.7, color: Theme2.muted)),
             const SizedBox(height: 10),
-            SizedBox(
-              height: 40,
-              child: PrimaryButton(tr('تفعيل الإشعار الآن'), onTap: () async {
+            // Ali (1 Jan): notifications are optional (Apple 4.5.4 / 5.1.2).
+            // «لاحقاً» closes the card and the app keeps working as it is.
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: PrimaryButton(tr('فعّل الإشعارات ليصلك كل جديد'), onTap: () async {
                 final ok = await Push.askPermission();
                 if (!mounted) return;
                 setState(() {
@@ -121,7 +129,19 @@ class _NotificationsViewState extends State<NotificationsView> {
                   ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr('الإشعارات اتفعّلت'))));
                 }
-              }),
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                TextButton(
+                  onPressed: () => setState(() => _later = true),
+                  child: Text(tr('لاحقاً'),
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Theme2.muted)),
+                ),
+              ],
             ),
           ],
         ),
@@ -141,7 +161,7 @@ class _NotificationsViewState extends State<NotificationsView> {
           children: [
             // Ali (1 Jan): if the phone refused notifications, the screen says
             // so and offers to ask again instead of staying silent.
-            if (!Push.permissionGranted) _permissionCard(),
+            if (!Push.permissionGranted && !_later) _permissionCard(),
             if (_loading)
               const LoadingBox()
             else if (_error != null)

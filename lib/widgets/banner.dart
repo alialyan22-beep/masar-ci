@@ -144,6 +144,9 @@ class BannerMarquee extends StatefulWidget {
     this.bgColor = '',
     this.textColor = '',
     this.borderColor = '',
+    this.height = 112,
+    this.borderWidth = 0,
+    this.direction = 'right',
   });
 
   final List<BannerText> items;
@@ -167,6 +170,17 @@ class BannerMarquee extends StatefulWidget {
   /// `bannerBorderColor` — a hairline around the strip; empty draws none.
   final String borderColor;
 
+  /// `bannerHeight` — the banner's height in pixels, set in the owner panel.
+  /// Ali (1 Jan): the thin 56 strip is gone; the default is twice that (112)
+  /// and the owner can make it any height from the panel.
+  final double height;
+
+  /// `bannerBorderWidth` — the hairline's width in pixels; 0 draws none.
+  final double borderWidth;
+
+  /// `bannerDirection` — `right` (the platform's own direction) or `left`.
+  final String direction;
+
   @override
   State<BannerMarquee> createState() => _BannerMarqueeState();
 }
@@ -174,30 +188,51 @@ class BannerMarquee extends StatefulWidget {
 class _BannerMarqueeState extends State<BannerMarquee> {
   final ScrollController _c = ScrollController();
 
+  /// The moving row, measured so the strip can wrap at exactly one copy
+  /// instead of jumping through empty space (that jump is what made the
+  /// movement look like a shake).
+  final GlobalKey _rowKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _run());
   }
 
+  /// The width of one copy of the strip: the row holds two identical copies,
+  /// so half of its width is one full turn.
+  double _copyWidth() {
+    final rb = _rowKey.currentContext?.findRenderObject();
+    if (rb is RenderBox && rb.hasSize) return rb.size.width / 2;
+    return 0;
+  }
+
   /// One full turn, then again from the start: the platform's endless strip.
+  /// The turn runs inside one copy and wraps onto the identical second copy,
+  /// so nothing jumps on screen.
   Future<void> _run() async {
     while (mounted) {
       if (!_c.hasClients) {
         await Future<void>.delayed(const Duration(milliseconds: 250));
         continue;
       }
-      final max = _c.position.maxScrollExtent;
-      if (max <= 0) {
+      final copy = _copyWidth();
+      if (copy <= 1) {
         await Future<void>.delayed(const Duration(milliseconds: 400));
         continue;
       }
-      final ms = (max / 35 * 1000).clamp(4000, 40000).toInt();
-      await _c.animateTo(max,
+      final ms = (copy / 35 * 1000).clamp(4000, 40000).toInt();
+      // `bannerDirection`: the platform moves its words to the right
+      // (`@keyframes sb-move`); in a right-to-left scroll that is the offset
+      // running from one copy back to the start.
+      final toRight = widget.direction.trim().toLowerCase() != 'left';
+      _c.jumpTo(toRight ? copy : 0);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted || !_c.hasClients) return;
+      await _c.animateTo(toRight ? 0 : copy,
           duration: Duration(milliseconds: ms), curve: Curves.linear);
       if (!mounted || !_c.hasClients) return;
-      _c.jumpTo(0);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
     }
   }
 
@@ -219,50 +254,64 @@ class _BannerMarqueeState extends State<BannerMarquee> {
 
   @override
   Widget build(BuildContext context) {
-    final base = widget.color ?? Theme2.primary;
-    // Ali (31 Dec): one line, smaller than the platform's 30 — 20 to 22 at
-    // most, whatever the panel says.
-    final size = widget.fontSize.clamp(14.0, 22.0);
+    final h = widget.height;
     final bgRaw = widget.bgColor.trim().toLowerCase();
     final transparent = bgRaw == 'transparent' || bgRaw == 'none';
     final bg = _marqueeColor(bgRaw);
     final ink = _marqueeColor(widget.textColor.trim().toLowerCase()) ??
         (transparent ? Theme2.navy : Colors.white);
     final border = _marqueeColor(widget.borderColor.trim().toLowerCase());
-    final height = size < 20 ? 48.0 : 56.0;
+    // The panel's `bannerColor`, or the platform's own banner gradient
+    // (`.sb-slide` in site.css: 135deg from #f43f5e to #be123c). A colour from
+    // the panel replaces the gradient, and «transparent» removes both.
+    final gradient = (transparent || bg != null)
+        ? null
+        : const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF43F5E), Color(0xFFBE123C)],
+          );
+    // The panel's `bannerFontSize`, kept inside what the height allows so the
+    // title never spills out of the banner.
+    final size = widget.fontSize.clamp(14.0, (h * 0.22).clamp(16.0, 34.0));
+    final lineSize = (size * 0.62).clamp(11.0, 20.0);
+    final buttonBg = transparent ? Colors.white : ink;
+    final buttonInk = bg ?? const Color(0xFFBE123C);
     // Two copies so the line wraps around without a visible gap.
     final row = <Widget>[];
     for (var pass = 0; pass < 2; pass++) {
       for (final t in widget.items) {
         if (t.isImage) {
-          // A course picture: shown whole, never cropped, and the strip is
-          // tall enough to hold it.
-          // As tall as the strip allows, and as wide as the picture's own
-          // shape needs — so it is whole, never cropped.
+          // A picture in the banner: shown whole, never cropped, as tall as
+          // the banner allows.
           row.add(Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  height: height - 8,
+                  height: h - 20,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     child: _MarqueeImage(path: t.image),
                   ),
                 ),
-                // The card carries its own data next to the picture, so it is
-                // never a nameless block (Ali, 31 Dec).
+                // A picture with its own words beside it, so it is never a
+                // nameless block (Ali, 31 Dec).
                 if (t.text.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8),
-                    child: Text(
-                      t.text.replaceAll('\n', ' '),
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: ink,
+                    padding: const EdgeInsetsDirectional.only(start: 10),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      child: Text(
+                        t.text.replaceAll('\n', ' '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: lineSize,
+                          fontWeight: FontWeight.w800,
+                          color: ink,
+                        ),
                       ),
                     ),
                   ),
@@ -270,17 +319,43 @@ class _BannerMarqueeState extends State<BannerMarquee> {
             ),
           ));
         } else {
+          // The owner's line: its first line is the banner's title and the
+          // rest sit under it, the way the platform's `.sb-slide` reads.
+          final parts = t.text
+              .split('\n')
+              .map((v) => v.trim())
+              .where((v) => v.isNotEmpty)
+              .toList();
+          final title = parts.isEmpty ? '' : parts.first;
+          final rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
           row.add(Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              t.text.replaceAll('\n', ' '),
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
-                fontSize: size,
-                fontWeight: FontWeight.w700,
-                color: ink,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
+                    fontSize: size,
+                    fontWeight: FontWeight.w800,
+                    color: ink,
+                  ),
+                ),
+                if (rest.isNotEmpty)
+                  Text(
+                    rest,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: lineSize,
+                      fontWeight: FontWeight.w700,
+                      color: ink.withOpacity(0.95),
+                    ),
+                  ),
+              ],
             ),
           ));
         }
@@ -295,56 +370,51 @@ class _BannerMarqueeState extends State<BannerMarquee> {
       }
     }
     return Container(
-      height: height,
+      height: h,
       decoration: BoxDecoration(
-        // A chosen colour, a real transparent strip, or the platform red.
+        // A chosen colour, a real transparent banner, or the platform red.
         color: transparent ? Colors.transparent : bg,
-        gradient: (transparent || bg != null)
+        gradient: gradient,
+        border: border == null
             ? null
-            : LinearGradient(
-                begin: Alignment.centerRight,
-                end: Alignment.centerLeft,
-                colors: [base, Color.lerp(base, Colors.black, 0.25)!],
-              ),
-        border: border == null ? null : Border.all(color: border),
-        borderRadius: BorderRadius.circular(12),
+            : Border.all(
+                color: border, width: widget.borderWidth <= 0 ? 1 : widget.borderWidth),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(20),
               child: SingleChildScrollView(
                 controller: _c,
                 scrollDirection: Axis.horizontal,
                 physics: const NeverScrollableScrollPhysics(),
-                child: Row(children: row),
+                child: Row(key: _rowKey, children: row),
               ),
             ),
           ),
-          // Ali (1 Jan): the strip's own button is «تواصل مع الدعم» and opens
+          // Ali (1 Jan): the banner's own button is «تواصل مع الدعم» and opens
           // the academy's WhatsApp, whatever the panel's link says.
-          if (true)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: GestureDetector(
-                onTap: openWhatsApp,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  // Ali (31 Dec): the words in black, not the strip's red.
-                  child: Text(tr('تواصل مع الدعم'),
-                      style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.black)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: GestureDetector(
+              onTap: openWhatsApp,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: buttonBg,
+                  borderRadius: BorderRadius.circular(14),
                 ),
+                child: Text(tr('تواصل مع الدعم'),
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: buttonInk)),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -466,6 +536,82 @@ int bannerIntervalFromSettings(Map<String, dynamic> settings) {
   if (n < 2) return 5;
   if (n > 60) return 60;
   return n;
+}
+
+/// The banner's height in pixels, set in the owner panel (`bannerHeight`).
+/// Ali (1 Jan): 2× the old 56 strip, so 112 when the panel has no number.
+double bannerHeightFromSettings(Map<String, dynamic> settings) {
+  final n = double.tryParse('${settings['bannerHeight'] ?? ''}'.trim()) ?? 0;
+  if (n <= 0) return 112;
+  return n.clamp(60.0, 400.0);
+}
+
+/// The movement's direction (`bannerDirection`): `right` like the platform,
+/// or `left`. Anything else falls back to the platform's direction.
+String bannerDirectionFromSettings(Map<String, dynamic> settings) {
+  final v = '${settings['bannerDirection'] ?? ''}'.trim().toLowerCase();
+  return v == 'left' ? 'left' : 'right';
+}
+
+/// The hairline's width in pixels (`bannerBorderWidth`); 0 draws none.
+double bannerBorderWidthFromSettings(Map<String, dynamic> settings) {
+  final n = double.tryParse('${settings['bannerBorderWidth'] ?? ''}'.trim()) ?? 0;
+  if (n <= 0) return 0;
+  return n.clamp(0.0, 6.0);
+}
+
+/// The pictures the owner put in the banner (`bannerImages`): a list of paths,
+/// or of objects with an image field. Nothing is drawn for a value we cannot
+/// read, so the banner never shows a broken block.
+List<String> bannerImagesFromSettings(Map<String, dynamic> settings) {
+  dynamic raw = settings['bannerImages'];
+  if (raw is String) {
+    final t = raw.trim();
+    if (t.isEmpty) return const [];
+    try {
+      raw = jsonDecode(t);
+    } catch (_) {
+      return const [];
+    }
+  }
+  if (raw is! List) return const [];
+  final out = <String>[];
+  for (final m in raw) {
+    if (m is Map) {
+      final v = (m['img'] ?? m['image'] ?? m['src'] ?? m['url'] ?? '')
+          .toString()
+          .trim();
+      if (v.isNotEmpty) out.add(v);
+    } else {
+      final v = m.toString().trim();
+      if (v.isNotEmpty) out.add(v);
+    }
+  }
+  return out;
+}
+
+/// The course cards the owner put in the banner (`bannerCourses`): the ids of
+/// the courses, so the banner draws the platform's own card for each one.
+List<String> bannerCourseIdsFromSettings(Map<String, dynamic> settings) {
+  dynamic raw = settings['bannerCourses'];
+  if (raw is String) {
+    final t = raw.trim();
+    if (t.isEmpty) return const [];
+    try {
+      raw = jsonDecode(t);
+    } catch (_) {
+      return const [];
+    }
+  }
+  if (raw is! List) return const [];
+  final out = <String>[];
+  for (final m in raw) {
+    final v = m is Map
+        ? (m['id'] ?? m['courseId'] ?? '').toString().trim()
+        : m.toString().trim();
+    if (v.isNotEmpty) out.add(v);
+  }
+  return out;
 }
 
 /// «البنر الموسمي»: Ali's photo, the line and the button, exactly as the owner

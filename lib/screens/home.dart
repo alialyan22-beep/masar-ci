@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
@@ -103,6 +104,21 @@ class _HomeViewState extends State<HomeView> {
   String _marqueeBorder = '';
   String _marqueeSupportText = '';
   String _marqueeSupportUrl = '';
+
+  /// The banner's height and its hairline, both set in the owner panel
+  /// (`bannerHeight`, `bannerBorderWidth`). Ali (1 Jan): the banner is a big
+  /// one now, not the thin 56 strip.
+  double _marqueeHeight = 112;
+  double _marqueeBorderW = 0;
+
+  /// The pictures and the course cards the owner put in the banner
+  /// (`bannerImages`, `bannerCourses`); the app draws the platform's own card
+  /// for each course.
+  List<String> _bannerImages = const [];
+  List<String> _bannerCourseIds = const [];
+
+  /// `bannerDirection`: `right` (the platform's direction) or `left`.
+  String _bannerDir = 'right';
 
   /// Where the next lesson sits inside its course (real course structure).
   int? _contIndex;
@@ -343,8 +359,6 @@ class _HomeViewState extends State<HomeView> {
   // Build
   // ---------------------------------------------------------------------
 
-  @override
-
   /// The banner list comes from the owner panel only; when the panel has none
   /// the dashboard shows no banner at all.
   Future<void> _readBanners() async {
@@ -377,7 +391,42 @@ class _HomeViewState extends State<HomeView> {
           supportOn ? strOf(st['bannerSupportText']).trim() : '';
       _marqueeSupportUrl =
           supportOn ? strOf(st['bannerSupportUrl']).trim() : '';
+      _marqueeHeight = bannerHeightFromSettings(st);
+      _marqueeBorderW = bannerBorderWidthFromSettings(st);
+      _bannerImages = bannerImagesFromSettings(st);
+      _bannerCourseIds = bannerCourseIdsFromSettings(st);
+      _bannerDir = bannerDirectionFromSettings(st);
     });
+  }
+
+  /// Everything the banner shows, in the panel's order: the owner's lines,
+  /// then the pictures he added, then a card for every course he put in the
+  /// banner. Nothing is invented: a course the dashboard does not have is
+  /// skipped.
+  List<BannerText> get _bannerItems {
+    if (_bannerImages.isEmpty && _bannerCourseIds.isEmpty) return _marquee;
+    final out = <BannerText>[..._marquee];
+    for (final img in _bannerImages) {
+      out.add(BannerText(image: img));
+    }
+    for (final id in _bannerCourseIds) {
+      Map<String, dynamic>? found;
+      for (final e in _courses) {
+        final m = mapOf(e);
+        if (strOf(m['id']) == id) {
+          found = m;
+          break;
+        }
+      }
+      if (found == null) continue;
+      final img = strOf(found['image']).trim();
+      final title = strOf(found['cardTitle']).isNotEmpty
+          ? strOf(found['cardTitle'])
+          : strOf(found['title']);
+      if (img.isEmpty && title.isEmpty) continue;
+      out.add(BannerText(image: img, text: title));
+    }
+    return out;
   }
 
   /// The lesson number inside its course, taken from the course's own sections
@@ -469,9 +518,9 @@ class _HomeViewState extends State<HomeView> {
             // Ali (1 Jan): the moving ad strip is the first thing on the
             // page, above everything - the panel's image banner and the live
             // banner are not above it.
-            if (_marquee.isNotEmpty && _blockShown('banner')) ...[
+            if (_bannerItems.isNotEmpty && _blockShown('banner')) ...[
               BannerMarquee(
-                items: _marquee,
+                items: _bannerItems,
                 supportText: _marqueeSupportText,
                 supportUrl: _marqueeSupportUrl,
                 color: _marqueeColor,
@@ -479,6 +528,9 @@ class _HomeViewState extends State<HomeView> {
                 bgColor: _marqueeBg,
                 textColor: _marqueeInk,
                 borderColor: _marqueeBorder,
+                height: _marqueeHeight,
+                borderWidth: _marqueeBorderW,
+                direction: _bannerDir,
               ),
               const SizedBox(height: 12),
             ],
@@ -2070,32 +2122,50 @@ class LeaderStrip extends StatefulWidget {
   State<LeaderStrip> createState() => _LeaderStripState();
 }
 
-class _LeaderStripState extends State<LeaderStrip> {
+class _LeaderStripState extends State<LeaderStrip>
+    with SingleTickerProviderStateMixin {
   final ScrollController _c = ScrollController();
-  Timer? _timer;
+  Ticker? _ticker;
   Timer? _resume;
   bool _held = false;
+  Duration _last = Duration.zero;
+
+  /// One student's slot: the 64 box plus the 14 gap between two of them. The
+  /// list is drawn twice, so a turn is exactly this many pixels per student.
+  static const double _slot = 78;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 40), (_) => _step());
+    // Ali (1 Jan): «بيهتز يمين وشمال ومش بيتحرك». The old loop moved the strip
+    // with a 40ms Timer calling jumpTo(offset + 1.1) and wrapped at the very
+    // end of the doubled list, so the offset never matched a frame (visible
+    // shake) and the wrap ran backwards through the whole list (the sideways
+    // jolt). Now the movement is frame-synced and wraps after one copy.
+    _ticker = createTicker(_tick)..start();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _ticker?.dispose();
     _resume?.cancel();
     _c.dispose();
     super.dispose();
   }
 
-  void _step() {
-    if (!mounted || _held || !_c.hasClients) return;
-    final max = _c.position.maxScrollExtent;
-    if (max <= 0) return;
-    final next = _c.offset + 1.1;
-    _c.jumpTo(next >= max ? 0 : next);
+  /// 45 pixels a second, one frame at a time, so the movement is even.
+  void _tick(Duration now) {
+    final dt = _last == Duration.zero
+        ? 0.0
+        : (now - _last).inMicroseconds / 1000.0;
+    _last = now;
+    if (!mounted || _held || !_c.hasClients || dt <= 0) return;
+    final copy = widget.rows.length * _slot;
+    if (copy <= 0) return;
+    var next = _c.offset + dt * 0.045;
+    if (next >= copy) next -= copy;
+    if (next < 0) next = 0;
+    _c.jumpTo(next);
   }
 
   void _pause() {
@@ -2124,7 +2194,9 @@ class _LeaderStripState extends State<LeaderStrip> {
         child: ListView.separated(
           controller: _c,
           scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
+          // No bounce: a bouncing strip springs back and forth instead of
+          // moving (Ali, 1 Jan).
+          physics: const ClampingScrollPhysics(),
           itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(width: 14),
           itemBuilder: (context, i) {

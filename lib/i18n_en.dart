@@ -437,7 +437,7 @@ const Map<String, String> kEn = {
   'ماسنجر': 'Messenger',
 
   // ── notifications ─────────────────────────────────────────────────────────
-  'تفعيل الإشعار الآن': 'Turn on notifications now',
+  'فعّل الإشعارات ليصلك كل جديد': 'Turn on notifications to get everything new',
   'الإشعارات': 'Notifications',
   'علّم الكل كمقروء': 'Mark all as read',
   'كل الإشعارات مقروءة': 'All notifications are read',
@@ -773,6 +773,7 @@ const Map<String, String> kEn = {
   'مفيش مواعيد جاية': 'No upcoming appointments',
   'العربية': 'Arabic',
   'English': 'English',
+  'لاحقاً': 'Later',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

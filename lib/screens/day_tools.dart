@@ -258,7 +258,6 @@ class _VideoOfDayViewState extends State<VideoOfDayView> {
     final title = strOf(v?['title']);
     Navigator.of(context)
         .push(MaterialPageRoute(
-          fullscreenDialog: true,
           builder: (_) => ReelsVideoView(controller: c, title: title),
         ))
         // Closing the reel returns to the dashboard, not to a small box.
@@ -719,9 +718,41 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
 }
 
 
-/// «فيديو اليوم» full screen: the video runs the whole height of the phone, the
-/// way reels do (Ali, 1 Jan). Nothing here locks the orientation: with the
-/// phone's auto-rotate on it turns with the device, and without it stays tall.
+/// The reel's frame: the very same layout «بطاقة اليوم» uses - a page with the
+/// app's own top bar and the content filling the rest of the screen, with pinch
+/// to zoom and drag to move once zoomed (Ali, 1 Jan: «خليه يفتح بالطول جوه
+/// التطبيق زي بطاقة اليوم بالظبط»). No full-screen dialog, no overflow box.
+class ReelsStage extends StatelessWidget {
+  const ReelsStage({super.key, required this.video, this.title = ''});
+  final Widget video;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShellScaffold(
+      title: title.isEmpty ? tr('فيديو اليوم') : title,
+      child: Column(
+        children: [
+          Expanded(
+            // Hard clip: whatever the zoom does, it stays inside the screen.
+            child: ClipRect(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 6.0,
+                panEnabled: true,
+                scaleEnabled: true,
+                child: SizedBox.expand(child: video),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «فيديو اليوم» full screen: the video is the page's body, the way «بطاقة
+/// اليوم» is, and the phone stays portrait while it is open.
 class ReelsVideoView extends StatefulWidget {
   const ReelsVideoView({super.key, required this.controller, this.title = ''});
   final VideoController controller;
@@ -736,8 +767,7 @@ class _ReelsVideoViewState extends State<ReelsVideoView> {
   void initState() {
     super.initState();
     // Ali (1 Jan): the reel is portrait, full stop - it never turns sideways,
-    // even if the phone is turned. The lock is put back the moment the reel
-    // closes, so no other screen is affected.
+    // even when zoomed. The lock is put back the moment the reel closes.
     SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
   }
 
@@ -749,50 +779,12 @@ class _ReelsVideoViewState extends State<ReelsVideoView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Video(controller: widget.controller, fit: BoxFit.cover),
-          ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Material(
-                  color: Colors.black45,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (widget.title.isNotEmpty)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                  child: Text(widget.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          shadows: [
-                            Shadow(blurRadius: 8, color: Colors.black87)
-                          ])),
-                ),
-              ),
-            ),
-        ],
+    return ReelsStage(
+      title: widget.title,
+      video: Video(
+        controller: widget.controller,
+        fit: BoxFit.contain,
+        controls: NoVideoControls,
       ),
     );
   }

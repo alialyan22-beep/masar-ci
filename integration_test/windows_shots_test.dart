@@ -100,6 +100,14 @@ void main() {
     await settle(t, 900);
   }
 
+  Future<void> rail(WidgetTester t, IconData icon) async {
+    await dismiss(t);
+    final f = find.byIcon(icon);
+    if (f.evaluate().isEmpty) throw 'no rail icon';
+    await t.tap(f.first);
+    await settle(t, 2600);
+  }
+
   Finder anyCard() {
     final a = find.byType(MasarCourseCard);
     if (a.evaluate().isNotEmpty) return a;
@@ -229,9 +237,7 @@ void main() {
 
     // 16 — the leaderboard across the page (a dashboard section)
     try {
-      await t.tap(find.text('لوحة التحكم').last);
-      await settle(t, 2400);
-      await scroll(t, 2600);
+      await scroll(t, 2400);
       await shot(t, '16-leaderboard-full');
       await scroll(t, -4000);
     } catch (e) {
@@ -259,8 +265,7 @@ void main() {
 
     // 11 — a page with no side gap
     try {
-      await t.tap(find.text('امتحاناتي').last);
-      await settle(t, 2600);
+      await rail(t, Icons.assignment_outlined);
       await shot(t, '11-no-side-gap');
     } catch (e) {
       debugPrint('SHOT FAIL 11 :: $e');
@@ -268,8 +273,7 @@ void main() {
 
     // 13 — the lesson file viewer with التالي / الرجوع under the page
     try {
-      await t.tap(find.text('كورساتي').last);
-      await settle(t, 2600);
+      await rail(t, Icons.menu_book_outlined);
       await t.tap(anyCard().first);
       await settle(t, 3200);
       final file = find.byIcon(Icons.picture_as_pdf);

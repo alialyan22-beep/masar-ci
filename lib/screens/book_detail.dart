@@ -70,7 +70,10 @@ class BookDetailView extends StatelessWidget {
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+              // The page fills the window next to the rail on a desktop
+              // window (Ali, 1 Jan: no empty space on either side).
+              constraints:
+                  BoxConstraints(maxWidth: desktopContentWidth(context)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

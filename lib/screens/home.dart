@@ -861,39 +861,81 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         ),
         borderRadius: BorderRadius.circular(22),
       ),
-      child: Column(
-        children: [
-          if (_blockShown('greeting'))
-            Text(tr(name.isEmpty ? 'أهلاً 👋' : 'أهلاً $name 👋'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white)),
-          const SizedBox(height: 8),
-          Text(line,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, color: Color(0xEBFFFFFF))),
-          if (d != null) ...[
-            const SizedBox(height: 20),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 10,
-              runSpacing: 10,
+      // Desktop: a strip across the page, greeting on one side and the four
+      // chips on the other, the way the website's dashboard draws it — not a
+      // phone-shaped square (Ali, 1 Jan).
+      child: kIsDesktop
+          ? Row(
               children: [
-                _pill('⭐', tr('${intOf(d['points']) ?? 0} نقطة')),
-                _pill('🔥',
-                    tr('$streak ${streak == 1 ? 'يوم' : 'أيام'} متواصلة')),
-                _pill('📖', tr('${intOf(d['lessonsDone']) ?? 0} درس')),
-                _pill('🎓', tr('شهاداتي'), onTap: () {
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const CertificatesView()));
-                }),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_blockShown('greeting'))
+                        Text(tr(name.isEmpty ? 'أهلاً 👋' : 'أهلاً $name 👋'),
+                            style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white)),
+                      const SizedBox(height: 6),
+                      Text(line,
+                          style: const TextStyle(
+                              fontSize: 15, color: Color(0xEBFFFFFF))),
+                    ],
+                  ),
+                ),
+                if (d != null)
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _pill('⭐', tr('${intOf(d['points']) ?? 0} نقطة')),
+                      _pill('🔥',
+                          tr('$streak ${streak == 1 ? 'يوم' : 'أيام'} متواصلة')),
+                      _pill('📖', tr('${intOf(d['lessonsDone']) ?? 0} درس')),
+                      _pill('🎓', tr('شهاداتي'), onTap: () {
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => const CertificatesView()));
+                      }),
+                    ],
+                  ),
+              ],
+            )
+          : Column(
+              children: [
+                if (_blockShown('greeting'))
+                  Text(tr(name.isEmpty ? 'أهلاً 👋' : 'أهلاً $name 👋'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
+                const SizedBox(height: 8),
+                Text(line,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 15, color: Color(0xEBFFFFFF))),
+                if (d != null) ...[
+                  const SizedBox(height: 20),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      _pill('⭐', tr('${intOf(d['points']) ?? 0} نقطة')),
+                      _pill('🔥',
+                          tr('$streak ${streak == 1 ? 'يوم' : 'أيام'} متواصلة')),
+                      _pill('📖', tr('${intOf(d['lessonsDone']) ?? 0} درس')),
+                      _pill('🎓', tr('شهاداتي'), onTap: () {
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => const CertificatesView()));
+                      }),
+                    ],
+                  ),
+                ],
               ],
             ),
-          ],
-        ],
-      ),
     );
   }
 

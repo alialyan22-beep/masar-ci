@@ -748,11 +748,17 @@ Widget cardColumns(List<Widget> cards,
     final cardW = cols == 1
         ? (w > maxCardWidth ? maxCardWidth : w)
         : (w - gap * (cols - 1)) / cols;
-    return Center(
+    // No Center: the row fills the page width and starts at the leading edge,
+    // so a short row leaves its empty slot at the end, not a gap on both sides
+    // (Ali, 1 Jan).
+    return SizedBox(
+      width: double.infinity,
       child: Wrap(
         spacing: gap,
         runSpacing: runGap,
-        alignment: WrapAlignment.center,
+        // RTL: the row starts at the right edge, so a short row leaves its
+        // empty slot at the end instead of gaps on both sides (Ali, 1 Jan).
+        alignment: WrapAlignment.start,
         children: [
           for (final c in cards) SizedBox(width: cardW, child: c),
         ],

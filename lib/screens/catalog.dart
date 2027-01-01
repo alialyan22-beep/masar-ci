@@ -592,9 +592,11 @@ class _CatalogViewState extends State<CatalogView> {
         color: Theme2.primary,
         onRefresh: _load,
         child: LayoutBuilder(builder: (context, box) {
-          // Same rule as the books page: the cards stop at 760 and stay centred
-          // on a wide window (Ali, 31 Dec).
-          final side = box.maxWidth > 800 ? (box.maxWidth - 760) / 2 : 16.0;
+          // The page fills the window next to the rail on a desktop window,
+          // the way the books page does (Ali, 1 Jan: «مفيش فراغ»).
+          final column = desktopContentWidth(context);
+          final side =
+              box.maxWidth > column ? (box.maxWidth - column) / 2 : 16.0;
           return ListView(
             padding: EdgeInsets.fromLTRB(side, 16, side, 140),
             children: [

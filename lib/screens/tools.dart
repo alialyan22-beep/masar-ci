@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import '../platform.dart';
 import '../ui.dart';
 import '../widgets/shell.dart';
 import 'tools_study.dart';
@@ -40,7 +41,11 @@ Future<Map<String, dynamic>> plannerEnvelope() async {
   if (d is List) return <String, dynamic>{'items': d};
   return <String, dynamic>{
     'items': <dynamic>[],
-    'tasks': <String, dynamic>{'a': <String>[], 'b': <String>[], 'c': <String>[]},
+    'tasks': <String, dynamic>{
+      'a': <String>[],
+      'b': <String>[],
+      'c': <String>[]
+    },
   };
 }
 
@@ -67,14 +72,14 @@ String toolUid() =>
 
 /// السبت … الجمعة, the week the platform's planner uses.
 List<String> get toolWeekDays => [
-  tr('السبت'),
-  tr('الأحد'),
-  tr('الاثنين'),
-  tr('الثلاثاء'),
-  tr('الأربعاء'),
-  tr('الخميس'),
-  tr('الجمعة'),
-];
+      tr('السبت'),
+      tr('الأحد'),
+      tr('الاثنين'),
+      tr('الثلاثاء'),
+      tr('الأربعاء'),
+      tr('الخميس'),
+      tr('الجمعة'),
+    ];
 
 /// Same illustrations the platform puts on its tool cards (/img/tools/*.svg).
 class ToolDef {
@@ -129,18 +134,32 @@ List<ToolDef> studyTools() {
 }
 
 final List<ToolDef> kStudyTools = [
-  ToolDef('flashcards', 'assets/tools/flashcards.png', tr('بطاقات الحفظ'),
+  ToolDef(
+      'flashcards',
+      'assets/tools/flashcards.png',
+      tr('بطاقات الحفظ'),
       tr('احفظ بالبطاقات ومراجعة متباعدة تذكرك في الوقت المناسب'),
       (_) => const FlashcardsView()),
-  ToolDef('countdown', 'assets/tools/countdown.png', tr('العد التنازلي للامتحان'),
+  ToolDef(
+      'countdown',
+      'assets/tools/countdown.png',
+      tr('العد التنازلي للامتحان'),
       tr('عدّاد للأيام والساعات المتبقية على امتحانك القادم'),
       (_) => const CountdownView()),
-  ToolDef('planner', 'assets/tools/planner.png', tr('مخطط المذاكرة الأسبوعي'),
-      tr('وزّع مذاكرتك على أيام الأسبوع وتابع إنجازك'), (_) => const PlannerView()),
+  ToolDef(
+      'planner',
+      'assets/tools/planner.png',
+      tr('مخطط المذاكرة الأسبوعي'),
+      tr('وزّع مذاكرتك على أيام الأسبوع وتابع إنجازك'),
+      (_) => const PlannerView()),
   ToolDef('grades', 'assets/tools/grades.png', tr('متتبع الدرجات'),
       tr('سجّل درجاتك واعرف متوسطك في كل مادة'), (_) => const GradesView()),
-  ToolDef('notes', 'assets/tools/notes.png', tr('الملاحظات السريعة'),
-      tr('اكتب ملاحظاتك واربطها بالدرس اللي بتذاكره'), (_) => const NotesView()),
+  ToolDef(
+      'notes',
+      'assets/tools/notes.png',
+      tr('الملاحظات السريعة'),
+      tr('اكتب ملاحظاتك واربطها بالدرس اللي بتذاكره'),
+      (_) => const NotesView()),
   ToolDef('grammar', 'assets/tools/grammar.png', tr('تحدي النحو اليومي'),
       tr('سؤال نحو كل يوم وتكسب نقاط'), (_) => const GrammarView()),
   ToolDef('goals', 'assets/tools/goals.png', tr('الهدف اليومي وسلسلة المذاكرة'),
@@ -176,46 +195,86 @@ class _ToolsViewState extends State<ToolsView> {
           const SizedBox(height: 18),
           SectionTitle(tr('أدوات المذاكرة')),
           const SizedBox(height: 10),
-          for (final t in studyTools())
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: CardBox(
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: t.open)),
-                child: Row(
-                  children: [
-                    // A platform picture when it sends one, the shipped
-                    // drawing otherwise.
-                    t.asset.startsWith('http')
-                        ? RemoteImage(t.asset, width: 46, height: 46, corner: 10)
-                        : Image.asset(t.asset, width: 46, height: 46),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t.title,
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 2),
-                          Text(t.description,
-                              style: TextStyle(
-                                  fontSize: 11.5, color: Theme2.muted)),
-                        ],
+          // The same grid as «كتبي» on a desktop window: three cards across
+          // instead of one narrow column (Ali, 1 Jan).
+          if (kIsDesktop)
+            cardColumns([
+              for (final t in studyTools())
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _toolCard(context, t),
+                ),
+            ])
+          else
+            for (final t in studyTools())
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: CardBox(
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: t.open)),
+                  child: Row(
+                    children: [
+                      // A platform picture when it sends one, the shipped
+                      // drawing otherwise.
+                      t.asset.startsWith('http')
+                          ? RemoteImage(t.asset,
+                              width: 46, height: 46, corner: 10)
+                          : Image.asset(t.asset, width: 46, height: 46),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(t.title,
+                                style: const TextStyle(
+                                    fontSize: 15, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text(t.description,
+                                style: TextStyle(
+                                    fontSize: 11.5, color: Theme2.muted)),
+                          ],
+                        ),
                       ),
-                    ),
-                    Icon(Icons.chevron_left,
-                        size: 18, color: Theme2.muted),
-                  ],
+                      Icon(Icons.chevron_left, size: 18, color: Theme2.muted),
+                    ],
+                  ),
                 ),
               ),
+        ],
+      ),
+    );
+  }
+
+  /// One study tool as a card of the grid.
+  Widget _toolCard(BuildContext context, dynamic t) {
+    return CardBox(
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute(builder: t.open)),
+      child: Row(
+        children: [
+          t.asset.startsWith('http')
+              ? RemoteImage(t.asset, width: 46, height: 46, corner: 10)
+              : Image.asset(t.asset, width: 46, height: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.title,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(t.description,
+                    style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+              ],
             ),
+          ),
+          Icon(Icons.chevron_left, size: 18, color: Theme2.muted),
         ],
       ),
     );
   }
 }
-
 
 /// A panel heading with the platform's own illustration next to it.
 Widget _panelTitle(String title, String asset) => Padding(
@@ -343,8 +402,8 @@ class _TasksPanelState extends State<TasksPanel> {
                     hintText: tr('مهمة جديدة'),
                     filled: true,
                     fillColor: Theme2.bg,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide.none),
@@ -377,8 +436,7 @@ class _TasksPanelState extends State<TasksPanel> {
                         color: Theme2.navy)),
                 const SizedBox(width: 6),
                 Text('${_cols[k]!.length}',
-                    style: TextStyle(
-                        fontSize: 11, color: Theme2.muted)),
+                    style: TextStyle(fontSize: 11, color: Theme2.muted)),
               ],
             ),
             if (_cols[k]!.isEmpty)
@@ -403,9 +461,7 @@ class _TasksPanelState extends State<TasksPanel> {
                         child: Text(_cols[k]![i],
                             style: TextStyle(
                                 fontSize: 13,
-                                color: k == 'c'
-                                    ? Theme2.muted
-                                    : Theme2.text,
+                                color: k == 'c' ? Theme2.muted : Theme2.text,
                                 decoration: k == 'c'
                                     ? TextDecoration.lineThrough
                                     : null)),
@@ -426,8 +482,7 @@ class _TasksPanelState extends State<TasksPanel> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         onPressed: () => _delete(k, i),
-                        icon: Icon(Icons.close,
-                            size: 18, color: Theme2.danger),
+                        icon: Icon(Icons.close, size: 18, color: Theme2.danger),
                         tooltip: tr('حذف'),
                       ),
                     ],
@@ -558,11 +613,11 @@ class TipPanel extends StatefulWidget {
 
 class _TipPanelState extends State<TipPanel> {
   static List<String> get _fallback => [
-    tr('ابدأ بأصعب مادة وأنت في أنشط حالاتك.'),
-    tr('ذاكر 25 دقيقة ثم خذ راحة 5 دقائق.'),
-    tr('الشرح لزميلك أفضل طريقة للحفظ.'),
-    tr('نوم كافٍ ليلة الامتحان أهم من مراجعة إضافية.'),
-  ];
+        tr('ابدأ بأصعب مادة وأنت في أنشط حالاتك.'),
+        tr('ذاكر 25 دقيقة ثم خذ راحة 5 دقائق.'),
+        tr('الشرح لزميلك أفضل طريقة للحفظ.'),
+        tr('نوم كافٍ ليلة الامتحان أهم من مراجعة إضافية.'),
+      ];
 
   List<String> _tips = _fallback;
   int _i = 0;

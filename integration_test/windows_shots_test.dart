@@ -246,6 +246,10 @@ void main() {
     // 7 — the catalogue (free courses), three across
     try {
       await openMenuItem(t, 'الكورسات المجانية');
+      await settle(t, 2500);
+      // The page opens on its header; the three free courses sit under it, so
+      // the picture is taken with the whole first row in view.
+      await scroll(t, 300);
       await shot(t, '07-free-courses-3');
       await back(t);
     } catch (e) {

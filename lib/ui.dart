@@ -702,6 +702,32 @@ class LtrText extends StatelessWidget {
       );
 }
 
+/// Cards across a wide window: one column on a phone, two from 700 px of
+/// content width, three from 1180 px (Ali, 1 Jan: «الكروت طالعة كارت تحت
+/// كارت في عمود واحد» على ويندوز). Each card keeps a readable width instead of
+/// stretching, and the block stays centred like the rest of the page.
+Widget cardColumns(List<Widget> cards,
+    {double maxCardWidth = 560, double gap = 12}) {
+  if (cards.isEmpty) return const SizedBox.shrink();
+  return LayoutBuilder(builder: (context, box) {
+    final w = box.maxWidth;
+    final cols = w >= 1180 ? 3 : (w >= 700 ? 2 : 1);
+    final cardW = cols == 1
+        ? (w > maxCardWidth ? maxCardWidth : w)
+        : (w - gap * (cols - 1)) / cols;
+    return Center(
+      child: Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        alignment: WrapAlignment.center,
+        children: [
+          for (final c in cards) SizedBox(width: cardW, child: c),
+        ],
+      ),
+    );
+  });
+}
+
 /// The platform's brand logo (app.brand.logo) with the drawing shipped in the
 /// app as the fallback, so a missing or broken link never leaves an empty spot.
 Widget brandLogo(double height) {

@@ -108,11 +108,9 @@ class _ExamsViewState extends State<ExamsView> {
                 detail: tr('أول ما يبقى فيه امتحان لصفك هتلاقيه هنا.'),
               )
             else
-              for (final item in _shownExams)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _examCard(mapOf(item)),
-                ),
+              cardColumns([
+                for (final item in _shownExams) _examCard(mapOf(item)),
+              ]),
           ],
         ),
       ),

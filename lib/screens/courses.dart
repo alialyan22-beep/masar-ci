@@ -279,21 +279,11 @@ class _CoursesViewState extends State<CoursesView> {
         ),
       ];
     }
+    // Two cards in a row on a desktop window, one on a phone (Ali, 1 Jan).
     return [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                for (final c in courses)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _courseCard(c),
-                  ),
-              ],
-            ),
-          ),
-        ),
+      cardColumns([
+        for (final c in courses) _courseCard(c),
+      ]),
     ];
   }
 

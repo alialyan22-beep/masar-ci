@@ -150,7 +150,18 @@ class _CalendarViewState extends State<CalendarView> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    for (final d in [tr('ح'), tr('ن'), tr('ث'), tr('ر'), tr('خ'), tr('ج'), tr('س')])
+                    // Saturday first, then Sunday…Friday, and full enough
+                    // names that no letter is left to guess (Ali, 1 Jan: the
+                    // single letters read as gibberish).
+                    for (final d in [
+                      tr('سبت'),
+                      tr('أحد'),
+                      tr('اثنين'),
+                      tr('ثلاثاء'),
+                      tr('أربع'),
+                      tr('خميس'),
+                      tr('جمعة')
+                    ])
                       Expanded(
                         child: Text(d,
                             textAlign: TextAlign.center,
@@ -204,8 +215,8 @@ class _CalendarViewState extends State<CalendarView> {
   List<Widget> _monthRows(BuildContext context) {
     final first = DateTime(_month.year, _month.month, 1);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    // Sunday-first grid, like the platform's calendar.
-    final leading = first.weekday % 7;
+    // Saturday-first grid: the header row starts with «سبت» (Ali, 1 Jan).
+    final leading = (first.weekday + 1) % 7;
     final cells = <Widget>[];
     for (var i = 0; i < leading; i++) {
       cells.add(const SizedBox.shrink());

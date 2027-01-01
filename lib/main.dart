@@ -235,15 +235,34 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (context, child) => Directionality(
-        textDirection: I18n.direction,
-        // «حجم الخط» from «حسابي» scales every screen at once.
-        child: MediaQuery.withClampedTextScaling(
-          minScaleFactor: ThemeCtl.scale.value,
-          maxScaleFactor: ThemeCtl.scale.value,
-          child: child ?? const SizedBox.shrink(),
-        ),
-      ),
+      builder: (context, child) {
+        // A desktop window reports logical pixels already divided by the
+        // Windows display scale (200% gives a 960-wide window on a 1920
+        // screen). Scaling the text on top of that doubled everything, so on
+        // the desktop the text stays at 1.0 and only the window grows.
+        final scale = kIsDesktop ? 1.0 : ThemeCtl.scale.value;
+        final content = Directionality(
+          textDirection: I18n.direction,
+          // «حجم الخط» from «حسابي» scales every screen at once.
+          child: MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+        if (!kIsDesktop) return content;
+        // One centred column of at most 1100 logical pixels instead of a
+        // layout stretched across a wide monitor.
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: content,
+            ),
+          ),
+        );
+      },
       home: kShotPage == 'books'
           ? const BooksView()
           : kShotPage == 'menu'

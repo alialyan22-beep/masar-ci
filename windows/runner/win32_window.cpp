@@ -187,6 +187,16 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
+    case WM_GETMINMAXINFO: {
+      // Below this the desktop layout has no room to breathe; the logical
+      // minimum is scaled by the window's DPI so it holds at 100% and 200%.
+      auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      const double dpi_scale = GetDpiForWindow(hwnd) / 96.0;
+      info->ptMinTrackSize.x = static_cast<LONG>(900 * dpi_scale);
+      info->ptMinTrackSize.y = static_cast<LONG>(600 * dpi_scale);
+      return 0;
+    }
+
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
       LONG newWidth = newRectSize->right - newRectSize->left;

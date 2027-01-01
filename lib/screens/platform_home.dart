@@ -6,6 +6,7 @@ import '../widgets/banner.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import 'blog.dart';
+import 'books.dart';
 import 'catalog.dart';
 import 'courses.dart' show CourseDetailView;
 import '../i18n.dart';
@@ -38,61 +39,57 @@ class PlatformHomeView extends StatelessWidget {
               .map((w) => strOf(mapOf(w)['message']))
               .firstWhere((m) => m.isNotEmpty, orElse: () => '');
 
+          // Ali (1 Jan): the home page in this exact order, top to bottom -
+          // banner, courses, books, teachers, testimonials, magazine, and the
+          // «المنصة الدولية» block last.
+          final products = listOf(d['products']);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
             children: [
-              // 1) البنر الوحيد في الرئيسية (Ali, 29 Dec): إعلانات البانل لو
-              // فيه إعلانات، وإلا كارت المنصة الثابت. مش الاتنين مع بعض.
+              // 1) البانر العلوي: إعلانات البانل لو فيه، وإلا كارت المنصة.
               _AdsStrip(
                 title: title,
                 description: description,
                 welcome: welcomeLine,
               ),
 
-              // 3) المسارات: every branch on the platform.
-              if (categories.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                SectionTitle(tr('المسارات التعليميـــــة')),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final c in categories)
-                      _branchChip(context, strOf(mapOf(c)['name'])),
-                  ],
-                ),
-              ],
-
-              // 4) كل كورسات المنصة.
+              // 2) الكورسات: أربعة و«عرض الكل».
               if (courses.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                SectionTitle(tr('كل الكورسات (${courses.length})'),
-                    action: tr('الكتالوج'),
+                SectionTitle(tr('الكورسات'),
+                    action: tr('عرض الكل'),
                     onAction: () => Navigator.of(context).push(
                         MaterialPageRoute(
                             builder: (_) => const CatalogView()))),
                 const SizedBox(height: 8),
-                for (final c in courses) _courseRow(context, mapOf(c)),
+                for (final c in courses.take(4)) _courseRow(context, mapOf(c)),
               ],
 
-              // 4) ما يميز المنصة.
-              if (features.isNotEmpty) ...[
+              // 3) الكتب: أربعة و«عرض الكل».
+              if (products.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                SectionTitle(tr('ليه المنصة الدولية؟')),
+                SectionTitle(tr('الكتب'),
+                    action: tr('عرض الكل'),
+                    onAction: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const BooksView()))),
                 const SizedBox(height: 8),
-                for (final f in features) _featureRow(mapOf(f)),
+                for (final b in products.take(4)) _bookRow(mapOf(b)),
               ],
 
-              // 5) المعلمون.
+              // 4) المعلمون المتميزون: أربعة، و«عرض الكل» يفتح الباقي.
               if (teachers.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                SectionTitle(tr('المعلمــون المتمــيزون')),
-                const SizedBox(height: 8),
-                for (final t in teachers) _teacherRow(context, mapOf(t)),
+                _ShowMore(
+                  title: tr('المعلمون المتميزون'),
+                  allLabel: tr('عرض الكل'),
+                  items: [
+                    for (final t in teachers) _teacherRow(context, mapOf(t)),
+                  ],
+                  initial: 4,
+                ),
               ],
 
-              // 6) آراء أولياء الأمور.
+              // 5) آراء أولياء الأمور.
               if (testimonials.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 SectionTitle(tr('آراء أوليــــاء الأمــــور')),
@@ -100,7 +97,7 @@ class PlatformHomeView extends StatelessWidget {
                 for (final t in testimonials) _quoteCard(mapOf(t)),
               ],
 
-              // 7) المدونة.
+              // 6) المجلة.
               if (blogs.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 SectionTitle(tr('المجلة'),
@@ -109,6 +106,14 @@ class PlatformHomeView extends StatelessWidget {
                         MaterialPageRoute(builder: (_) => const BlogView()))),
                 const SizedBox(height: 8),
                 for (final b in blogs.take(3)) _blogRow(context, mapOf(b)),
+              ],
+
+              // 7) آخر حاجة: بلوك «المنصة الدولية».
+              if (features.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                SectionTitle(tr('المنصة الدولية')),
+                const SizedBox(height: 8),
+                for (final f in features) _featureRow(mapOf(f)),
               ],
             ],
           );
@@ -191,6 +196,43 @@ class PlatformHomeView extends StatelessWidget {
               Icon(Icons.chevron_left, color: Theme2.muted),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// One book from the platform's store, the row the home page shows.
+  Widget _bookRow(Map<String, dynamic> b) {
+    final title = strOf(b['title']);
+    final image = strOf(b['image']);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Theme2.border),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: RemoteImage(image,
+                  height: 56, width: 44, corner: 10, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: Theme2.navy)),
+            ),
+            Icon(Icons.chevron_left, color: Theme2.muted),
+          ],
         ),
       ),
     );
@@ -422,6 +464,48 @@ class _AdsStripState extends State<_AdsStrip> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// A section that shows the first few rows and opens the rest behind
+/// «عرض الكل» (Ali, 1 Jan: four teachers, then the icon shows the rest).
+class _ShowMore extends StatefulWidget {
+  const _ShowMore({
+    required this.title,
+    required this.items,
+    required this.initial,
+    required this.allLabel,
+  });
+  final String title;
+  final List<Widget> items;
+  final int initial;
+  final String allLabel;
+
+  @override
+  State<_ShowMore> createState() => _ShowMoreState();
+}
+
+class _ShowMoreState extends State<_ShowMore> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.items;
+    final shown = _open || all.length <= widget.initial
+        ? all
+        : all.take(widget.initial).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(
+          widget.title,
+          action: _open ? null : widget.allLabel,
+          onAction: _open ? null : () => setState(() => _open = true),
+        ),
+        const SizedBox(height: 8),
+        ...shown,
+      ],
     );
   }
 }

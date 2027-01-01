@@ -145,7 +145,18 @@ class PlatformHomeView extends StatelessWidget {
                     onAction: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const BlogView()))),
                 const SizedBox(height: 8),
-                for (final b in blogs.take(3)) _blogRow(context, mapOf(b)),
+                // Ali (1 Jan): the magazine is a grid too - two to a row (three
+                // when the items are short enough for it), never one column.
+                if (kIsDesktop)
+                  cardColumns(columns: 2, [
+                    for (final b in blogs.take(4))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _blogRow(context, mapOf(b)),
+                      ),
+                  ])
+                else
+                  for (final b in blogs.take(3)) _blogRow(context, mapOf(b)),
               ],
 
               // 7) آخر حاجة: بلوك «المنصة الدولية».

@@ -13,6 +13,7 @@ import '../ui.dart';
 import '../i18n.dart';
 import '../screens/blog.dart';
 import '../screens/books.dart';
+import '../main.dart' show openWhatsApp;
 import '../screens/certificates.dart';
 import '../screens/contact.dart';
 import '../screens/library.dart';
@@ -321,11 +322,13 @@ class _BannerMarqueeState extends State<BannerMarquee> {
               ),
             ),
           ),
-          if (widget.supportUrl.isNotEmpty && widget.supportText.isNotEmpty)
+          // Ali (1 Jan): the strip's own button is «تواصل مع الدعم» and opens
+          // the academy's WhatsApp, whatever the panel's link says.
+          if (true)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: GestureDetector(
-                onTap: _support,
+                onTap: openWhatsApp,
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -334,7 +337,7 @@ class _BannerMarqueeState extends State<BannerMarquee> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   // Ali (31 Dec): the words in black, not the strip's red.
-                  child: Text(widget.supportText,
+                  child: Text(tr('تواصل مع الدعم'),
                       style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
@@ -726,16 +729,10 @@ class _BannerCarouselState extends State<BannerCarousel> {
                       widthFactor: 1,
                       heightFactor: 1,
                       child: GestureDetector(
-                        onTap: () {
-                          if (ad.buttonUrl.trim().isEmpty) {
-                            // «تواصل مع الدعم» with no link of its own goes to
-                            // the contact screen.
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => const ContactView()));
-                            return;
-                          }
-                          _open(context, ad);
-                        },
+                        // Ali (1 Jan): the banner's button is «تواصل مع الدعم»
+                        // and opens the academy's WhatsApp - not the panel's
+                        // «ابدأ خطة المراجعة» label.
+                        onTap: openWhatsApp,
                         child: Container(
                           height: widget.compact ? 32 : 40,
                           padding: EdgeInsets.symmetric(
@@ -747,10 +744,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                  ad.buttonText.trim().isEmpty
-                                      ? tr('تواصل مع الدعم')
-                                      : ad.buttonText,
+                              Text(tr('تواصل مع الدعم'),
                                   maxLines: 1,
                                   style: TextStyle(
                                       fontSize: widget.compact ? 12.5 : 13.5,

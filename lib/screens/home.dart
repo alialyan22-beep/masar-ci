@@ -466,15 +466,24 @@ class _HomeViewState extends State<HomeView> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
-            // Ali (1 Jan): the owner panel's ad banner is the first thing on
-            // the page, then the four tool rows, then the search box.
-            if (_bannerShown) ...[
-              BannerCarousel(
-                  ads: _ads, seconds: _bannerSeconds, compact: kBannerShort),
-              const SizedBox(height: 0),
+            // Ali (1 Jan): the moving ad strip is the first thing on the
+            // page, above everything - the panel's image banner and the live
+            // banner are not above it.
+            if (_marquee.isNotEmpty && _blockShown('banner')) ...[
+              BannerMarquee(
+                items: _marquee,
+                supportText: _marqueeSupportText,
+                supportUrl: _marqueeSupportUrl,
+                color: _marqueeColor,
+                fontSize: _marqueeSize,
+                bgColor: _marqueeBg,
+                textColor: _marqueeInk,
+                borderColor: _marqueeBorder,
+              ),
+              const SizedBox(height: 12),
             ],
-            // A live session scheduled for today comes right under the ad
-            // banner, with its own title and one button that opens it.
+            // A live session scheduled for today comes right under the strip,
+            // with its own title and one button that opens it.
             _liveTodayBanner(),
             // The four new tools in Ali's order — تحدي النحو اليومي، قاعدة
             // اليوم، فيديو اليوم، أخطائي — each only when the platform sends it.
@@ -506,21 +515,6 @@ class _HomeViewState extends State<HomeView> {
                 ),
               ),
             ),
-            // The owner panel's red strip, the same words the platform scrolls
-            // above its own home page (Ali, 31 Dec).
-            if (_marquee.isNotEmpty && _blockShown('banner')) ...[
-              BannerMarquee(
-                items: _marquee,
-                supportText: _marqueeSupportText,
-                supportUrl: _marqueeSupportUrl,
-                color: _marqueeColor,
-                fontSize: _marqueeSize,
-                bgColor: _marqueeBg,
-                textColor: _marqueeInk,
-                borderColor: _marqueeBorder,
-              ),
-              const SizedBox(height: 12),
-            ],
             if (_loading) ...[
               const SizedBox(height: 16),
               const LoadingBox(),
@@ -535,7 +529,7 @@ class _HomeViewState extends State<HomeView> {
                 ),
               )
             else ...[
-              SizedBox(height: _bannerShown ? 0 : 14),
+              const SizedBox(height: 14),
               // The blocks, their order and their wording come from the
               // platform (app.homeBlocks).
               ..._orderedBlocks(),

@@ -712,10 +712,11 @@ class LtrText extends StatelessWidget {
 double desktopContentWidth(BuildContext context) {
   final window = MediaQuery.sizeOf(context).width;
   const rail = 196.0; // the extended navigation rail
-  const margins = 48.0; // the page margins either side of the column
-  final room = window - rail - margins;
+  // No outer margin: the page starts at the rail and runs to the window edge
+  // (Ali, 1 Jan: he saw a white band on both sides of every page).
+  final room = window - rail;
   if (room < 320) return 320;
-  return room > 1900 ? 1900 : room;
+  return room > 2600 ? 2600 : room;
 }
 
 /// Cards across a wide window. Ali (1 Jan): four across a wide desktop

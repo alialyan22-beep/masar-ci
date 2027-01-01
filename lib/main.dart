@@ -251,16 +251,12 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
           ),
         );
         if (!kIsDesktop) return content;
-        // One centred column of at most 1100 logical pixels instead of a
-        // layout stretched across a wide monitor.
+        // Ali (1 Jan): no white bands down the sides of any page. The window
+        // is the page; each screen keeps its own small inner padding, and the
+        // tab pages take their width from the rail instead of a fixed column.
         return ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
-              child: content,
-            ),
-          ),
+          child: content,
         );
       },
       home: kShotPage == 'books'

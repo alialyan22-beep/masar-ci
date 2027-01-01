@@ -705,16 +705,17 @@ class LtrText extends StatelessWidget {
       );
 }
 
-/// How wide the page column gets on a desktop window. A 1280-wide window keeps
-/// the narrow reading column it had; past that it widens in step with the
-/// window so the card grid has room for three and then four cards across
-/// (Ali, 1 Jan), up to a ceiling that stops a very wide window from stretching
-/// one page across the whole screen.
+/// How wide the page column gets on a desktop window. The website is the
+/// reference (Ali, 1 Jan): its container is 1200 px with 15 px of padding, so
+/// the content sits in 1170 px however wide the screen is. The app's desktop
+/// window keeps that column, minus the side rail that the app adds.
 double desktopContentWidth(BuildContext context) {
   final window = MediaQuery.sizeOf(context).width;
-  if (window < 1400) return 980;
-  final room = window - 196 - 48; // the extended rail, then the page margins
-  return room > 1600 ? 1600 : room;
+  const rail = 196.0; // the extended navigation rail
+  const margins = 48.0; // the page margins either side of the column
+  final room = window - rail - margins;
+  if (room < 320) return 320;
+  return room > 1170 ? 1170 : room;
 }
 
 /// Cards across a wide window. Ali (1 Jan): four across a wide desktop
@@ -726,7 +727,7 @@ Widget cardColumns(List<Widget> cards,
     {double maxCardWidth = 560,
     double gap = 12,
     double runGap = 12,
-    double minCardWidth = 280}) {
+    double minCardWidth = 330}) {
   if (cards.isEmpty) return const SizedBox.shrink();
   return LayoutBuilder(builder: (context, box) {
     final w = box.maxWidth;

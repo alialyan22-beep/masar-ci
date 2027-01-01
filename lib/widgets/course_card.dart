@@ -239,9 +239,44 @@ class MasarCourseCard extends StatelessWidget {
         ),
       );
     }
-    // No picture from the platform: the current card, built from the course
-    // fields themselves (Ali, 29 Dec). Badge on top, then the title, then the
-    // description - no teacher photo riding over the title.
+    // No picture from the platform: the platform's own generated card
+    // (autocard.js), drawn from the course fields exactly as its site does -
+    // the preset gradient, the badge pill, the title, the teacher's cut-out
+    // photo, the subject and the teacher's name (Ali, 1 Jan).
+    return _autoCard();
+  }
+
+  /// The platform's presets, straight from its own autocard.js.
+  static const Map<String, List<String>> _presets = {
+    'peach': ['#ea580c', '#fdba74'],
+    'red': ['#6c1e4a', '#d71e48'],
+    'blue': ['#1e3a8a', '#2f7bf0'],
+    'green': ['#14532d', '#22a559'],
+    'purple': ['#4c1d95', '#a24ee8'],
+    'orange': ['#9a3412', '#fbbf24'],
+    'teal': ['#134e4a', '#14b8a6'],
+    'dark': ['#111827', '#4b5563'],
+    'sky': ['#0284c7', '#7dd3fc'],
+    'pink': ['#db2777', '#f9a8d4'],
+    'gold': ['#d97706', '#fcd34d'],
+    'mint': ['#059669', '#6ee7b7'],
+    'lavender': ['#7c3aed', '#c4b5fd'],
+    'lime': ['#65a30d', '#bef264'],
+    'aqua': ['#0891b2', '#67e8f9'],
+  };
+
+  static Color? _hex(dynamic v) {
+    final t = strOf(v).trim();
+    if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(t)) return null;
+    return Color(int.parse('FF${t.substring(1)}', radix: 16));
+  }
+
+  Widget _autoCard() {
+    final preset =
+        _presets[strOf(course['cardPreset']).trim().toLowerCase()] ??
+            _presets['peach']!;
+    final c1 = _hex(course['cardC1']) ?? _hex(preset[0])!;
+    final c2 = _hex(course['cardC2']) ?? _hex(preset[1])!;
     final badge = strOf(course['cardBadge']).isNotEmpty
         ? strOf(course['cardBadge'])
         : yearName;
@@ -255,79 +290,115 @@ class MasarCourseCard extends StatelessWidget {
         ? strOf(course['cardTeacher'])
         : strOf(course['teacher']);
     final desc = strOf(course['cardTeacherDesc']);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        color: Theme2.softBrand,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme2.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (badge.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: Theme2.card,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Theme2.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.school_outlined, size: 13, color: Theme2.navy),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(badge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Theme2.navy)),
+    final photo = strOf(course['cardTeacherImg']).isNotEmpty
+        ? strOf(course['cardTeacherImg'])
+        : '/img/teacher-ali-cut.webp';
+    return AspectRatio(
+      aspectRatio: ratio <= 0 ? 1 : ratio,
+      child: Container(
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [c1, c2],
+          ),
+        ),
+        child: LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth;
+          // The platform sizes everything in cqw (1% of the card width).
+          final badgeFs = (w * 0.036).clamp(9.0, 15.0);
+          final titleFs = (w * 0.072).clamp(13.0, 26.0);
+          final subFs = (w * 0.034).clamp(9.0, 14.0);
+          final nameFs = (w * 0.034).clamp(9.5, 15.0);
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (badge.isNotEmpty)
+                Container(
+                  margin: EdgeInsets.only(top: w * 0.04),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: w * 0.035, vertical: w * 0.012),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(40),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.school,
+                          size: badgeFs + 1, color: const Color(0xFF1E1B4B)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(badge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: badgeFs,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF1E1B4B))),
+                      ),
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: w * 0.05),
+                child: Text(title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: titleFs,
+                        height: 1.15,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white)),
               ),
-            ),
-          const SizedBox(height: 10),
-          Text(title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  height: 1.3)),
-          if (subject.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(subject,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Theme2.primary)),
-          ],
-          if (teacher.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(teacher,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Theme2.navy)),
-          ],
-          if (desc.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(desc,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
-          ],
-        ],
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(top: w * 0.02),
+                  child: RemoteImage(photo,
+                      height: double.infinity,
+                      fit: BoxFit.contain,
+                      cacheWidth: 640),
+                ),
+              ),
+              if (subject.isNotEmpty)
+                Text(subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: subFs,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white)),
+              if (teacher.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(top: w * 0.01),
+                  child: Text(teacher,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: nameFs,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white)),
+                ),
+              if (desc.isNotEmpty && w > 180)
+                Padding(
+                  padding: EdgeInsets.only(bottom: w * 0.035, top: 2),
+                  child: Text(desc,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: (w * 0.026).clamp(8.0, 11.5),
+                          color: Colors.white70)),
+                )
+              else
+                SizedBox(height: w * 0.04),
+            ],
+          );
+        }),
       ),
     );
   }

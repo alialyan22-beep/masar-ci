@@ -113,12 +113,17 @@ void main() {
   Future<void> scrollTo(WidgetTester t, String label) async {
     final f = find.textContaining(label);
     if (f.evaluate().isEmpty) throw 'no $label on this page';
-    await Scrollable.ensureVisible(
+    // The animation only advances while frames are pumped, so the future is
+    // waited on alongside settle() instead of before it (awaiting it alone
+    // hangs the whole run).
+    final done = Scrollable.ensureVisible(
       f.first.evaluate().first,
       alignment: 0.08,
       duration: const Duration(milliseconds: 400),
     );
-    await settle(t, 1000);
+    await settle(t, 900);
+    await done.timeout(const Duration(seconds: 3), onTimeout: () {});
+    await settle(t, 500);
   }
 
   Finder anyCard() {

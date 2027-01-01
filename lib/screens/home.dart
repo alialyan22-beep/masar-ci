@@ -1457,8 +1457,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       rows.add(_toolRow(
           Icon(Icons.ondemand_video_outlined, size: 18, color: Theme2.primary),
           tr('فيديو اليوم'),
-          () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const VideoOfDayView()))));
+          () => openVideoOfDay(context)));
     }
     if (b?['mistakes'] != null) {
       final count = intOf(mapOf(b!['mistakes'])['count']) ?? 0;

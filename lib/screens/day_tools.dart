@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart'
+    show YoutubeExplode, VideoId;
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../api.dart';
@@ -167,6 +169,91 @@ class _RuleOfDayViewState extends State<RuleOfDayView> {
 // ---------------------------------------------------------------------------
 // فيديو اليوم — GET /api/student/video-of-day
 // ---------------------------------------------------------------------------
+
+/// The video id inside any YouTube link shape (watch, shorts, youtu.be).
+String? youtubeIdOf(String link) {
+  final uri = Uri.tryParse(link.trim());
+  if (uri == null) return null;
+  final host = uri.host.toLowerCase();
+  if (host.contains('youtu.be')) {
+    final seg = uri.pathSegments.isEmpty ? '' : uri.pathSegments.first;
+    return seg.isEmpty ? null : seg;
+  }
+  if (!host.contains('youtube.com') && !host.contains('youtube-nocookie.com')) {
+    return null;
+  }
+  final v = uri.queryParameters['v'];
+  if (v != null && v.isNotEmpty) return v;
+  final segs = uri.pathSegments;
+  for (var i = 0; i < segs.length - 1; i++) {
+    if (segs[i] == 'shorts' || segs[i] == 'embed' || segs[i] == 'live') {
+      return segs[i + 1];
+    }
+  }
+  return null;
+}
+
+/// «فيديو اليوم» opens the player itself
+
+/// «فيديو اليوم» opens the player itself: one tap on the dashboard and the reel
+/// is on screen. No page in between, and a YouTube link is resolved to a direct
+/// stream so it plays inside the app instead of a browser (Ali, 1 Jan).
+Future<void> openVideoOfDay(BuildContext context) async {
+  MediaKit.ensureInitialized();
+  final player = Player();
+  final controller = VideoController(player);
+  await Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => ReelsVideoView(
+      controller: controller,
+      title: tr('فيديو اليوم'),
+      autoplay: () => _playDayVideo(player),
+    ),
+  ));
+  try {
+    await player.dispose();
+  } catch (_) {}
+}
+
+/// Loads the day's video into [player]: the platform's own file when it sends
+/// one, otherwise its link resolved to a stream.
+Future<void> _playDayVideo(Player player) async {
+  final r = await Api.get('/api/student/video-of-day');
+  final v = r['video'] == null ? null : mapOf(r['video']);
+  if (v == null) throw 'no video';
+  final kind = strOf(v['kind']);
+  final file = strOf(v['fileUrl']);
+  final link = strOf(v['url']);
+  if (kind == 'file' && file.isNotEmpty) {
+    await player.open(Media(Api.abs(file), httpHeaders: {
+      'cookie': Api.cookieHeader,
+      'user-agent': Api.userAgent,
+      'accept-language': 'ar',
+    }));
+    return;
+  }
+  if (link.isEmpty) throw 'no link';
+  final id = youtubeIdOf(link);
+  if (id == null) {
+    // Not a YouTube link: play it as a plain stream inside the app.
+    await player.open(Media(link));
+    return;
+  }
+  final yt = YoutubeExplode();
+  try {
+    final manifest =
+        await yt.videos.streamsClient.getManifest(VideoId(id));
+    final muxed = manifest.muxed.toList()
+      ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+    if (muxed.isEmpty) throw 'no stream';
+    final url = muxed.first.url;
+    await player.open(Media(url.toString(), httpHeaders: {
+      'user-agent': Api.userAgent,
+      'accept-language': 'ar',
+    }));
+  } finally {
+    yt.close();
+  }
+}
 
 class VideoOfDayView extends StatefulWidget {
   const VideoOfDayView({super.key});
@@ -744,21 +831,37 @@ class ReelsStage extends StatelessWidget {
 /// «فيديو اليوم» full screen: the video is the page's body, the way «بطاقة
 /// اليوم» is, and the phone stays portrait while it is open.
 class ReelsVideoView extends StatefulWidget {
-  const ReelsVideoView({super.key, required this.controller, this.title = ''});
+  const ReelsVideoView(
+      {super.key, required this.controller, this.title = '', this.autoplay});
   final VideoController controller;
   final String title;
+
+  /// Called once the reel is on screen, so the video starts by itself instead
+  /// of behind a page the student has to tap through (Ali, 1 Jan).
+  final Future<void> Function()? autoplay;
 
   @override
   State<ReelsVideoView> createState() => _ReelsVideoViewState();
 }
 
 class _ReelsVideoViewState extends State<ReelsVideoView> {
+  bool _failed = false;
   @override
   void initState() {
     super.initState();
     // Ali (1 Jan): the reel is portrait, full stop - it never turns sideways,
     // even when zoomed. The lock is put back the moment the reel closes.
     SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+    final start = widget.autoplay;
+    if (start != null) {
+      () async {
+        try {
+          await start();
+        } catch (_) {
+          if (mounted) setState(() => _failed = true);
+        }
+      }();
+    }
   }
 
   @override
@@ -769,6 +872,19 @@ class _ReelsVideoViewState extends State<ReelsVideoView> {
 
   @override
   Widget build(BuildContext context) {
+    if (_failed) {
+      return ReelsStage(
+        title: widget.title,
+        video: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(tr('الفيديو مش راضي يشتغل'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: Theme2.muted)),
+          ),
+        ),
+      );
+    }
     return ReelsStage(
       title: widget.title,
       video: Video(

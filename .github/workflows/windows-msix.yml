@@ -1,0 +1,58 @@
+# MSIX package for the Microsoft Store listing (product 9N68FSH2JN6J).
+# Builds on GitHub's own Windows runner: nobody needs Flutter or Visual Studio
+# on a laptop, and nothing here touches Ali's Store account.
+name: windows-msix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'windows/**'
+      - 'pubspec.yaml'
+      - '.github/workflows/windows-msix.yml'
+
+jobs:
+  guard:
+    name: Publish guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tool/check_public_snapshot.sh
+
+  msix:
+    needs: guard
+    name: Windows MSIX
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Visual Studio 2022 C++ build tools
+        shell: pwsh
+        run: |
+          choco install visualstudio2022buildtools --no-progress --limit-output `
+            --package-parameters "--quiet --wait --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" | Out-String | Write-Host
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get
+      - run: flutter build windows --release
+
+      - name: Package as MSIX
+        run: dart run msix:create --build-windows false
+
+      - name: Show what came out
+        shell: pwsh
+        run: |
+          Get-ChildItem build\windows\x64\runner\Release\*.msix | Select-Object Name,Length | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: masar-msix
+          path: build/windows/x64/runner/Release/*.msix
+          if-no-files-found: error

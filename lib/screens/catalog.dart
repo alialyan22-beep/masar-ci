@@ -27,7 +27,6 @@ class CoursePrice extends StatelessWidget {
   final dynamic isFree;
   final TextStyle style;
 
-
   @override
   Widget build(BuildContext context) {
     final label = priceLabel(price, isFree);
@@ -243,7 +242,8 @@ class _CatalogViewState extends State<CatalogView> {
       final subs = listOf(results[1]['subjects']).map(mapOf).toList()
         ..sort((a, b) =>
             (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
-      cats.sort((a, b) => (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
+      cats.sort(
+          (a, b) => (numOf(a['order']) ?? 0).compareTo(numOf(b['order']) ?? 0));
       setState(() {
         _courses = courses;
         _categories = cats;
@@ -279,7 +279,8 @@ class _CatalogViewState extends State<CatalogView> {
       if (!_matchYear(c)) return false;
       // «المادة», the platform's own filter (lookups.subjects -> course
       // subjectId), applied exactly like the year one.
-      if (_subject.isNotEmpty && strOf(c['subjectId']) != _subject) return false;
+      if (_subject.isNotEmpty && strOf(c['subjectId']) != _subject)
+        return false;
       final hay = '${strOf(c['title'])} ${strOf(c['description'])}';
       return hay.toLowerCase().contains(q.toLowerCase());
     }).toList();
@@ -292,9 +293,9 @@ class _CatalogViewState extends State<CatalogView> {
   bool _isFreeBranch(Map<String, dynamic> cat) =>
       strOf(cat['name']).replaceAll(tr('ـ'), '').contains(tr('مجان'));
 
-  Map<String, dynamic> _category(String id) => _categories.firstWhere(
-      (c) => strOf(c['id']) == id,
-      orElse: () => <String, dynamic>{});
+  Map<String, dynamic> _category(String id) =>
+      _categories.firstWhere((c) => strOf(c['id']) == id,
+          orElse: () => <String, dynamic>{});
 
   List<Map<String, dynamic>> _coursesIn(String categoryId) {
     final cat = _category(categoryId);
@@ -408,7 +409,6 @@ class _CatalogViewState extends State<CatalogView> {
     );
   }
 
-
   /// «المادة»: the platform's second filter, drawn from lookups.subjects and
   /// offering only the subjects the courses in this branch actually carry.
   Widget _subjectTabs() {
@@ -513,31 +513,32 @@ class _CatalogViewState extends State<CatalogView> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                  for (final o in options)
-                    InkWell(
-                      onTap: () => Navigator.of(ctx).pop(strOf(o['id'])),
-                      child: Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(strOf(o['name']),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: strOf(o['id']) == current
-                                          ? FontWeight.w800
-                                          : FontWeight.w500,
-                                      color: Theme2.text)),
-                            ),
-                            if (strOf(o['id']) == current)
-                              Icon(Icons.check, size: 18, color: Theme2.primary),
-                          ],
+                    for (final o in options)
+                      InkWell(
+                        onTap: () => Navigator.of(ctx).pop(strOf(o['id'])),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 13),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(strOf(o['name']),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: strOf(o['id']) == current
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
+                                        color: Theme2.text)),
+                              ),
+                              if (strOf(o['id']) == current)
+                                Icon(Icons.check,
+                                    size: 18, color: Theme2.primary),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -591,117 +592,134 @@ class _CatalogViewState extends State<CatalogView> {
         color: Theme2.primary,
         onRefresh: _load,
         child: LayoutBuilder(builder: (context, box) {
-        // Same rule as the books page: the cards stop at 760 and stay centred
-        // on a wide window (Ali, 31 Dec).
-        final side = box.maxWidth > 800 ? (box.maxWidth - 760) / 2 : 16.0;
-        return ListView(
-          padding: EdgeInsets.fromLTRB(side, 16, side, 140),
-          children: [
-            if (_loading)
-              const LoadingBox()
-            else if (_error != null)
-              MessageView(
-                title: tr('مش قادر أحمّل الكورسات'),
-                detail: _error,
-                actionTitle: tr('جرب تاني'),
-                onAction: _load,
-              )
-            else ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
-                decoration: BoxDecoration(
-                  gradient: Theme2.heroGradient,
-                  borderRadius: BorderRadius.circular(20),
+          // Same rule as the books page: the cards stop at 760 and stay centred
+          // on a wide window (Ali, 31 Dec).
+          final side = box.maxWidth > 800 ? (box.maxWidth - 760) / 2 : 16.0;
+          return ListView(
+            padding: EdgeInsets.fromLTRB(side, 16, side, 140),
+            children: [
+              if (_loading)
+                const LoadingBox()
+              else if (_error != null)
+                MessageView(
+                  title: tr('مش قادر أحمّل الكورسات'),
+                  detail: _error,
+                  actionTitle: tr('جرب تاني'),
+                  onAction: _load,
+                )
+              else ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+                  decoration: BoxDecoration(
+                    gradient: Theme2.heroGradient,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_t('coursesTitle', tr('استكشف الكورسات التعليمية')),
+                          style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white)),
+                      SizedBox(height: 4),
+                      Text(
+                          _t('coursesSubtitle',
+                              tr('اختار الكورس اللي يناسبك وابدأ من أول درس.')),
+                          style: TextStyle(
+                              fontSize: 12.5, color: Color(0xE6FFFFFF))),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_t('coursesTitle', tr('استكشف الكورسات التعليمية')),
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white)),
-                    SizedBox(height: 4),
-                    Text(
-                        _t('coursesSubtitle',
-                            tr('اختار الكورس اللي يناسبك وابدأ من أول درس.')),
-                        style: TextStyle(
-                            fontSize: 12.5, color: Color(0xE6FFFFFF))),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Theme2.card,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.search, size: 18, color: Theme2.muted),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        enableInteractiveSelection: false,
-                        onChanged: (v) => setState(() => _query = v),
-                        decoration: InputDecoration(
-                          hintText: tr('بحث بالاسم'),
-                          border: InputBorder.none,
-                          isDense: true,
+                const SizedBox(height: 14),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Theme2.card,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, size: 18, color: Theme2.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          enableInteractiveSelection: false,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            hintText: tr('بحث بالاسم'),
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _branchTabs(),
-              const SizedBox(height: 8),
-              _yearTabs(),
-              const SizedBox(height: 8),
-              _subjectTabs(),
-              const SizedBox(height: 12),
-              if (_query.trim().isNotEmpty)
-                if (_searched.isEmpty)
-                  MessageView(
-                    icon: '🔍',
-                    title: tr('مفيش كورسات بالبحث ده'),
-                    detail: tr('جرب كلمة تانية.'),
-                  )
-                else
-                  for (final c in _searched)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _courseRow(c),
+                const SizedBox(height: 12),
+                _branchTabs(),
+                const SizedBox(height: 8),
+                _yearTabs(),
+                const SizedBox(height: 8),
+                _subjectTabs(),
+                const SizedBox(height: 12),
+                if (_query.trim().isNotEmpty)
+                  if (_searched.isEmpty)
+                    MessageView(
+                      icon: '🔍',
+                      title: tr('مفيش كورسات بالبحث ده'),
+                      detail: tr('جرب كلمة تانية.'),
                     )
-              else if (_branch.isNotEmpty) ...[
-                if (_coursesIn(_branch).isEmpty)
-                  MessageView(
-                    icon: '📚',
-                    title: tr('مفيش كورسات'),
-                    detail: tr('لسه مفيش كورسات في الفرع ده.'),
-                  )
-                else
-                  for (final c in _coursesIn(_branch))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _courseRow(c),
-                    ),
-                const SizedBox(height: 6),
-                _booksCard(),
-              ] else ...[
-                for (final cat in _categories)
-                  if (!_isFreeBranch(cat) &&
-                      _coursesIn(strOf(cat['id'])).isNotEmpty)
-                    _categorySection(cat),
-                const SizedBox(height: 6),
-                _booksCard(),
+                  else if (kIsDesktop)
+                    cardColumns([
+                      for (final c in _searched)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _courseRow(c),
+                        ),
+                    ])
+                  else
+                    for (final c in _searched)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _courseRow(c),
+                      )
+                else if (_branch.isNotEmpty) ...[
+                  if (_coursesIn(_branch).isEmpty)
+                    MessageView(
+                      icon: '📚',
+                      title: tr('مفيش كورسات'),
+                      detail: tr('لسه مفيش كورسات في الفرع ده.'),
+                    )
+                  else if (kIsDesktop)
+                    cardColumns([
+                      for (final c in _coursesIn(_branch))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _courseRow(c),
+                        ),
+                    ])
+                  else
+                    for (final c in _coursesIn(_branch))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _courseRow(c),
+                      ),
+                  const SizedBox(height: 6),
+                  _booksCard(),
+                ] else ...[
+                  for (final cat in _categories)
+                    if (!_isFreeBranch(cat) &&
+                        _coursesIn(strOf(cat['id'])).isNotEmpty)
+                      _categorySection(cat),
+                  const SizedBox(height: 6),
+                  _booksCard(),
+                ],
               ],
             ],
-          ],
-        );
+          );
         }),
       ),
     );
@@ -736,28 +754,28 @@ class _CatalogViewState extends State<CatalogView> {
       child: Builder(
         key: _chipKeys.putIfAbsent(id, () => GlobalKey()),
         builder: (chipContext) => InkWell(
-        onTap: () => setState(() {
-          _branch = id;
-          if (id.isNotEmpty && _year.isNotEmpty) {
-            final ok = _years.map(mapOf).any((y) =>
-                strOf(y['id']) == _year && strOf(y['categoryId']) == id);
-            if (!ok) _year = '';
-          }
-        }),
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? Theme2.primary : Theme2.card,
-            borderRadius: BorderRadius.circular(20),
-            border:
-                Border.all(color: selected ? Theme2.primary : Theme2.border),
-          ),
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : Theme2.text)),
+          onTap: () => setState(() {
+            _branch = id;
+            if (id.isNotEmpty && _year.isNotEmpty) {
+              final ok = _years.map(mapOf).any((y) =>
+                  strOf(y['id']) == _year && strOf(y['categoryId']) == id);
+              if (!ok) _year = '';
+            }
+          }),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? Theme2.primary : Theme2.card,
+              borderRadius: BorderRadius.circular(20),
+              border:
+                  Border.all(color: selected ? Theme2.primary : Theme2.border),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : Theme2.text)),
           ),
         ),
       ),
@@ -831,8 +849,8 @@ class _CatalogViewState extends State<CatalogView> {
             padding: const EdgeInsets.only(top: 4),
             child: CoursePrice(c['price'],
                 isFree: c['isFree'],
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700)),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -849,7 +867,6 @@ class _CatalogViewState extends State<CatalogView> {
     );
   }
 
-
   Widget _booksCard() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -860,13 +877,14 @@ class _CatalogViewState extends State<CatalogView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(tr('الكتب والملازم جوه التطبيق'),
-                  style:
-                      TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               Text(
                   kIsIOS
-                      ? tr('شوف أغلفة الكتب والملازم وتفاصيلها هنا. للاستفسار عن توفر الكتب، كلّم الدعم.')
-                      : tr('شوف أغلفة الكتب والملازم وتفاصيلها هنا، ولو محتاج حاجة كلّمنا.'),
+                      ? tr(
+                          'شوف أغلفة الكتب والملازم وتفاصيلها هنا. للاستفسار عن توفر الكتب، كلّم الدعم.')
+                      : tr(
+                          'شوف أغلفة الكتب والملازم وتفاصيلها هنا، ولو محتاج حاجة كلّمنا.'),
                   style: TextStyle(fontSize: 12, color: Theme2.muted)),
               const SizedBox(height: 10),
               SizedBox(
@@ -883,8 +901,8 @@ class _CatalogViewState extends State<CatalogView> {
                         borderRadius: BorderRadius.circular(10)),
                   ),
                   child: Text(tr('افتح الكتب والملازم'),
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(height: 8),
@@ -901,8 +919,8 @@ class _CatalogViewState extends State<CatalogView> {
                         borderRadius: BorderRadius.circular(10)),
                   ),
                   child: Text(tr('تواصل معنا'),
-                      style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
               ),
             ],
@@ -911,7 +929,6 @@ class _CatalogViewState extends State<CatalogView> {
       ],
     );
   }
-
 }
 
 class CategoryCoursesView extends StatelessWidget {
@@ -940,8 +957,7 @@ class CategoryCoursesView extends StatelessWidget {
                   Text(strOf(c['description']),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 12, color: Theme2.muted)),
+                      style: TextStyle(fontSize: 12, color: Theme2.muted)),
                 CoursePrice(c['price'],
                     isFree: c['isFree'],
                     style: const TextStyle(
@@ -982,14 +998,15 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
   Future<void> _enrollFree() async {
     setState(() => _busy = true);
     try {
-      await Api.post('/api/student/free-enroll', {'courseId': strOf(course['id'])});
+      await Api.post(
+          '/api/student/free-enroll', {'courseId': strOf(course['id'])});
       if (!mounted) return;
       setState(() => _enrolled = true);
       // «كورساتي» is a live tab: bump the revision so it reloads and shows the
       // course the moment the student goes back to it.
       coursesRevision.value++;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('تم تسجيلك في الكورس، هتلاقيه في كورساتي'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('تم تسجيلك في الكورس، هتلاقيه في كورساتي'))));
       _openCourse();
     } on ApiException catch (e) {
       // «أنت مشترك بالفعل» is the platform saying the student is already in,
@@ -1045,8 +1062,8 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
           if (strOf(course['description']).isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(strOf(course['description']),
-                style: TextStyle(
-                    fontSize: 14, color: Theme2.muted, height: 1.8)),
+                style:
+                    TextStyle(fontSize: 14, color: Theme2.muted, height: 1.8)),
           ],
           const SizedBox(height: 12),
           CoursePrice(course['price'],
@@ -1060,7 +1077,9 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
             PrimaryButton(tr('افتح الكورس'), onTap: _openCourse)
           else if (_isFree && _freeOpen)
             PrimaryButton(
-                _busy ? '...' : (kIsIOS ? tr('سجّل مجاناً') : tr('اشترك مجاناً')),
+                _busy
+                    ? '...'
+                    : (kIsIOS ? tr('سجّل مجاناً') : tr('اشترك مجاناً')),
                 onTap: _busy ? null : _enrollFree)
           else
             // Ali (30 Dec): the one approved wording for a paid course is
@@ -1070,8 +1089,10 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
           Text(
               _isFree && _freeOpen && !_enrolled
                   ? (kIsIOS
-                      ? tr('الكورس مجاني — التسجيل بيتم من هنا وبيظهر فوراً في كورساتي.')
-                      : tr('الكورس مجاني — الاشتراك بيتم من هنا وبيظهر فوراً في كورساتي.'))
+                      ? tr(
+                          'الكورس مجاني — التسجيل بيتم من هنا وبيظهر فوراً في كورساتي.')
+                      : tr(
+                          'الكورس مجاني — الاشتراك بيتم من هنا وبيظهر فوراً في كورساتي.'))
                   : kIsIOS
                       ? tr('الكورس ده مش متاح على حسابك.')
                       : tr('للاشتراك كلّمنا من داخل التطبيق.'),

@@ -11,6 +11,7 @@ import '../push.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'book_detail.dart';
+import 'books.dart';
 import 'catalog.dart';
 import 'certificates.dart';
 import 'courses.dart';
@@ -162,7 +163,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// The card shows whenever the phone does not allow notifications, and
   /// «لاحقاً» only closes it for this session — so a student who refused, or
   /// turned them off later, always sees it again on the next open (Ali, 1 Jan).
-  bool get _showNotifCard => !Push.permissionGranted && !_notifLater;
+  bool get _showNotifCard =>
+      !Push.permissionGranted && !_notifLater && _notifFlag == '';
 
   /// Where the next lesson sits inside its course (real course structure).
   int? _contIndex;
@@ -198,12 +200,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     // the card sent him to.
     WidgetsBinding.instance.addObserver(this);
     _readNotifFlag();
-    // Ali (1 Jan): the notification question is a real dialog over the screen
-    // (not a card inside the list), asked on every open while the phone does
-    // not allow notifications.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _askNotificationsOnOpen();
-    });
+    // Ali (1 Jan): the notification question is a card at the top of the
+    // dashboard, asked once and answerable — a dialog whose buttons were dead
+    // (the overlay swallowed the taps) is gone.
     super.initState();
     _load();
     // Ali (30 Dec): an exam result he never saw is celebrated with its sound
@@ -289,9 +288,11 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           .where((c) => c['active'] != false)
           // Ali (30 Dec): another grade's course is never suggested.
           .where((c) {
-        final cy = strOf(c['yearId']);
-        return cy.isEmpty || year.isEmpty || cy == year;
-      }).where((c) => !mine.contains(strOf(c['id']))).toList();
+            final cy = strOf(c['yearId']);
+            return cy.isEmpty || year.isEmpty || cy == year;
+          })
+          .where((c) => !mine.contains(strOf(c['id'])))
+          .toList();
       final stage = all
           .where((c) =>
               (year.isEmpty || strOf(c['yearId']) == year) &&
@@ -321,10 +322,12 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       if (!mounted) return;
       // Ali (1 Jan): the suggested books are the student's own grade only — a
       // KG book stays open to everyone.
-      final year = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
+      final year =
+          strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
       final books = listOf(h['products']).map(mapOf).where((p) {
         final py = strOf(p['yearId']);
-        final name = '${strOf(p['gradeName'])} ${strOf(p['yearName'])}'.toUpperCase();
+        final name =
+            '${strOf(p['gradeName'])} ${strOf(p['yearName'])}'.toUpperCase();
         if (name.contains('KG')) return true;
         if (py.isEmpty || year.isEmpty) return true;
         return py == year;
@@ -652,8 +655,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: GestureDetector(
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const SearchView())),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SearchView())),
                 child: Container(
                   height: 44,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -754,6 +757,23 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     return out;
   }
 
+  /// «عرض الكل» under a desktop section: the way to the whole list, the same
+  /// word the website uses (Ali, 1 Jan).
+  Widget _seeAll(String label, VoidCallback onTap) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 14, top: 2),
+          child: TextButton(
+            onPressed: onTap,
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Theme2.primary)),
+          ),
+        ),
+      );
+
   Widget _blockTitle(String title) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(title,
@@ -845,11 +865,11 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         children: [
           if (_blockShown('greeting'))
             Text(tr(name.isEmpty ? 'أهلاً 👋' : 'أهلاً $name 👋'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white)),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white)),
           const SizedBox(height: 8),
           Text(line,
               textAlign: TextAlign.center,
@@ -919,8 +939,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       final open = () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => ExamRouteView(
               examId: strOf(e['id']),
-              kind:
-                  strOf(e['kind']).isEmpty ? 'electronic' : strOf(e['kind']),
+              kind: strOf(e['kind']).isEmpty ? 'electronic' : strOf(e['kind']),
               title: strOf(e['title']),
             ),
           ));
@@ -1214,7 +1233,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              Expanded(child: _blockTitle(_blockLabel('achievement', tr('إنجازك')))),
+              Expanded(
+                  child: _blockTitle(_blockLabel('achievement', tr('إنجازك')))),
               TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => const CertificatesView())),
@@ -1373,18 +1393,19 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       rows.add(_toolRow(
           Icon(Icons.spellcheck, size: 18, color: Theme2.primary),
           tr('تحدي النحو اليومي'),
-          () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const GrammarView()))));
+          () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const GrammarView()))));
     }
     if (b?['rule'] != null) {
-      rows.add(_toolRow(_dayCardIcon(), tr('بطاقة اليوم'),
-          () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RuleOfDayView()))));
+      rows.add(_toolRow(
+          _dayCardIcon(),
+          tr('بطاقة اليوم'),
+          () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const RuleOfDayView()))));
     }
     if (b?['video'] != null) {
       rows.add(_toolRow(
-          Icon(Icons.ondemand_video_outlined,
-              size: 18, color: Theme2.primary),
+          Icon(Icons.ondemand_video_outlined, size: 18, color: Theme2.primary),
           tr('فيديو اليوم'),
           () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const VideoOfDayView()))));
@@ -1394,8 +1415,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       rows.add(_toolRow(
           Icon(Icons.error_outline, size: 18, color: Theme2.primary),
           tr('أخطائي'),
-          () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const MistakesView())),
+          () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const MistakesView())),
           badge: count > 0 ? '$count' : null));
     }
     if (rows.isEmpty) return const [];
@@ -1626,8 +1647,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 
   void _toast(String message) {
-    Push.messengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text(message)));
+    Push.messengerKey.currentState
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _nextLiveBlock() {
@@ -2073,48 +2094,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     );
   }
 
-  bool _notifDialogOpen = false;
-
-  /// The dialog itself. Everything is inside try/catch so a failure can never
-  /// stop the app from drawing or from asking.
-  Future<void> _askNotificationsOnOpen() async {
-    if (_notifDialogOpen) return;
-    try {
-      await Push.refreshPermission();
-      if (!mounted || Push.permissionGranted) return;
-      _notifDialogOpen = true;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (c) => AlertDialog(
-          title: Text(tr('فعّل الإشعارات ليصلك كل جديد')),
-          content: Text(
-              tr('محتاجين إذن الإشعارات عشان نبلغك بالدروس والامتحانات.')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(c).pop(),
-              child: Text(tr('لاحقاً')),
-            ),
-            FilledButton(
-              onPressed: () async {
-                try {
-                  await Push.askPermission();
-                } catch (_) {}
-                if (c.mounted) Navigator.of(c).pop();
-                if (mounted) setState(() {});
-              },
-              child: Text(tr('فعّل الإشعارات')),
-            ),
-          ],
-        ),
-      );
-    } catch (_) {
-      // Never let the question break the screen.
-    } finally {
-      _notifDialogOpen = false;
-    }
-  }
-
   /// The dashboard's notification card: the same words as the notifications
   /// screen, one tap to ask the phone, and «لاحقاً» to close it. Nothing here
   /// blocks the app: notifications are optional (Apple 4.5.4 / 5.1.2).
@@ -2140,8 +2119,10 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           const SizedBox(height: 6),
           Text(
               Push.permissionKnown
-                  ? tr('الإشعارات مقفولة في الموبايل. تقدر تفتحها من هنا في أي وقت.')
-                  : tr('عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان.'),
+                  ? tr(
+                      'الإشعارات مقفولة في الموبايل. تقدر تفتحها من هنا في أي وقت.')
+                  : tr(
+                      'عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان.'),
               style: TextStyle(fontSize: 12, height: 1.7, color: Theme2.muted)),
           const SizedBox(height: 10),
           Row(
@@ -2152,19 +2133,22 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                   child: PrimaryButton(tr('فعّل الإشعارات ليصلك كل جديد'),
                       onTap: () async {
                     final ok = await Push.askPermission();
-                    if (!mounted) return;
+                    await _setNotifFlag('asked');
                     if (!mounted) return;
                     setState(() {});
                     if (ok) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(tr('الإشعارات اتفعّلت'))));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(tr('الإشعارات اتفعّلت'))));
                     }
                   }),
                 ),
               ),
               const SizedBox(width: 10),
               TextButton(
-                onPressed: () => setState(() => _notifLater = true),
+                onPressed: () async {
+                  setState(() => _notifLater = true);
+                  await _setNotifFlag('dismissed');
+                },
                 child: Text(tr('لاحقاً'),
                     style: TextStyle(
                         fontSize: 13,
@@ -2233,38 +2217,74 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       children: [
         if (_suggested.isNotEmpty) ...[
           _blockTitle(tr('الكورسات المقترحة')),
-          for (final c in _suggested)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              // The platform's own card shape, the same one «كورساتي» and the
-              // catalogue draw.
-              child: MasarCourseCard(
-                course: c,
-                // A free course opens its content at once.
-                onDetails: () => openCourse(context, c),
-                onPrimary: () => openCourse(context, c),
+          // Desktop: the same card grid the rest of the app uses, three across
+          // on a wide window, instead of one card stretched to the full page
+          // width with empty space either side (Ali, 1 Jan). The phone keeps
+          // the single column it has.
+          if (kIsDesktop)
+            cardColumns([
+              for (final c in _suggested)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: MasarCourseCard(
+                    course: c,
+                    onDetails: () => openCourse(context, c),
+                    onPrimary: () => openCourse(context, c),
+                  ),
+                ),
+            ])
+          else
+            for (final c in _suggested)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                // The platform's own card shape, the same one «كورساتي» and the
+                // catalogue draw.
+                child: MasarCourseCard(
+                  course: c,
+                  // A free course opens its content at once.
+                  onDetails: () => openCourse(context, c),
+                  onPrimary: () => openCourse(context, c),
+                ),
               ),
-            ),
+          if (kIsDesktop) _seeAll(tr('عرض الكل'), () => goBottomTab(1)),
         ],
         if (_suggestedBooks.isNotEmpty) ...[
           _blockTitle(tr('الكتب المقترحة')),
-          for (final b in _suggestedBooks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: BookCard(
-                product: b,
-                onTap: () => _openBook(b),
-                onDetails: () => _openBook(b),
+          if (kIsDesktop)
+            cardColumns(
+              runGap: 0,
+              [
+                for (final b in _suggestedBooks)
+                  BookCard(
+                    product: b,
+                    onTap: () => _openBook(b),
+                    onDetails: () => _openBook(b),
+                  ),
+              ],
+            )
+          else
+            for (final b in _suggestedBooks)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: BookCard(
+                  product: b,
+                  onTap: () => _openBook(b),
+                  onDetails: () => _openBook(b),
+                ),
               ),
-            ),
+          if (kIsDesktop)
+            _seeAll(
+                tr('عرض الكل'),
+                () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const BooksView()))),
         ],
       ],
     );
   }
 
   void _openBook(Map<String, dynamic> b) {
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => BookDetailView(product: b)));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => BookDetailView(product: b)));
   }
 
   Widget _statsGrid() {
@@ -2343,7 +2363,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   }
 }
 
-
 /// «لوحة المتصدرين» as a moving strip: the students sit side by side in one
 /// row, the row slides on its own and never stops, and a finger on it pauses
 /// the slide so it can be dragged by hand (Ali, 1 Jan).
@@ -2388,9 +2407,8 @@ class _LeaderStripState extends State<LeaderStrip>
 
   /// 45 pixels a second, one frame at a time, so the movement is even.
   void _tick(Duration now) {
-    final dt = _last == Duration.zero
-        ? 0.0
-        : (now - _last).inMicroseconds / 1000.0;
+    final dt =
+        _last == Duration.zero ? 0.0 : (now - _last).inMicroseconds / 1000.0;
     _last = now;
     if (!mounted || _held || !_c.hasClients || dt <= 0) return;
     final copy = widget.rows.length * _slot;
@@ -2450,8 +2468,8 @@ class _LeaderStripState extends State<LeaderStrip>
                             color: Theme2.cardAlt,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(Icons.person,
-                              size: 26, color: Theme2.muted),
+                          child:
+                              Icon(Icons.person, size: 26, color: Theme2.muted),
                         )
                       : RemoteImage(Api.abs(photo),
                           height: 56, width: 56, corner: 28),

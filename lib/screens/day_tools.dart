@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../main.dart' show openUrl;
 import '../ui.dart';
 import '../widgets/shell.dart';
+import '../platform.dart';
 
 /// The three daily tools the platform's control panel feeds: «بطاقة اليوم»,
 /// «فيديو اليوم» و«أخطائي». Everything they show comes from the platform's own
@@ -65,7 +66,11 @@ class _RuleOfDayViewState extends State<RuleOfDayView> {
     final example = strOf(card?['example']);
     // An image card fills the screen and can be pinched to zoom and dragged
     // around while zoomed (Ali, 1 Jan).
-    if (!_loading && _error == null && card != null && kind == 'image' && image.isNotEmpty) {
+    if (!_loading &&
+        _error == null &&
+        card != null &&
+        kind == 'image' &&
+        image.isNotEmpty) {
       return ShellScaffold(
         title: tr('بطاقة اليوم'),
         child: Column(
@@ -81,19 +86,9 @@ class _RuleOfDayViewState extends State<RuleOfDayView> {
                         color: Theme2.navy)),
               ),
             Expanded(
-              child: InteractiveViewer(
-                minScale: 1.0,
-                maxScale: 6.0,
-                panEnabled: true,
-                scaleEnabled: true,
-                child: SizedBox.expand(
-                  child: RemoteImage(image,
-                      height: double.infinity,
-                      width: double.infinity,
-                      fit: BoxFit.contain,
-                      cacheWidth: 1600,
-                      corner: 0),
-                ),
+              child: _ZoomableCard(
+                image: image,
+                showButtons: kIsDesktop,
               ),
             ),
           ],
@@ -258,8 +253,8 @@ class _VideoOfDayViewState extends State<VideoOfDayView> {
     final title = strOf(v?['title']);
     Navigator.of(context)
         .push(MaterialPageRoute(
-          builder: (_) => ReelsVideoView(controller: c, title: title),
-        ))
+      builder: (_) => ReelsVideoView(controller: c, title: title),
+    ))
         // Closing the reel returns to the dashboard, not to a small box.
         .then((_) {
       if (mounted) Navigator.of(context).maybePop();
@@ -401,8 +396,7 @@ class _MistakesViewState extends State<MistakesView> {
   /// right answer — the platform's quiz endpoint takes a single index per
   /// question (Ali, 1 Jan).
   List<Map<String, dynamic>> get _quizable => _active
-      .where((m) =>
-          listOf(m['options']).isNotEmpty && m['answer'] is! List)
+      .where((m) => listOf(m['options']).isNotEmpty && m['answer'] is! List)
       .toList();
 
   @override
@@ -481,15 +475,13 @@ class _MistakesViewState extends State<MistakesView> {
   Widget _tabs(int activeCount, int masteredCount) => Row(
         children: [
           Expanded(
-            child: _tabButton(
-                tr('أخطائي'), activeCount, _tab == 0, () {
+            child: _tabButton(tr('أخطائي'), activeCount, _tab == 0, () {
               setState(() => _tab = 0);
             }),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: _tabButton(
-                tr('أتقنتها'), masteredCount, _tab == 1, () {
+            child: _tabButton(tr('أتقنتها'), masteredCount, _tab == 1, () {
               setState(() => _tab = 1);
             }),
           ),
@@ -530,8 +522,8 @@ class _MistakesViewState extends State<MistakesView> {
                 style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
           const SizedBox(height: 6),
           Text(strOf(m['text']),
-              style: TextStyle(
-                  fontSize: 14.5, height: 1.8, color: Theme2.navy)),
+              style:
+                  TextStyle(fontSize: 14.5, height: 1.8, color: Theme2.navy)),
           const SizedBox(height: 8),
           for (var i = 0; i < options.length; i++)
             Padding(
@@ -554,8 +546,7 @@ class _MistakesViewState extends State<MistakesView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(options[i],
-                        style: TextStyle(
-                            fontSize: 13.5, color: Theme2.navy)),
+                        style: TextStyle(fontSize: 13.5, color: Theme2.navy)),
                   ),
                 ],
               ),
@@ -591,7 +582,8 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
         final p = _picked[id];
         if (id.isNotEmpty && p != null) answers[id] = p;
       }
-      final r = await Api.post('/api/student/mistakes/quiz', {'answers': answers});
+      final r =
+          await Api.post('/api/student/mistakes/quiz', {'answers': answers});
       if (!mounted) return;
       setState(() {
         _result = r;
@@ -619,8 +611,9 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
     final ok = boolOf(d['ok']) == true;
     final options = listOf(m['options']).map((e) => '$e').toList();
     final right = answerIndexes(d['answer']);
-    final rightText =
-        right.map((i) => i >= 0 && i < options.length ? options[i] : '').join('، ');
+    final rightText = right
+        .map((i) => i >= 0 && i < options.length ? options[i] : '')
+        .join('، ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -687,9 +680,7 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
                         style: TextStyle(
                             fontSize: 14.5, height: 1.8, color: Theme2.navy)),
                     const SizedBox(height: 8),
-                    for (var i = 0;
-                        i < listOf(m['options']).length;
-                        i++)
+                    for (var i = 0; i < listOf(m['options']).length; i++)
                       RadioListTile<int>(
                         value: i,
                         // ignore: deprecated_member_use
@@ -716,7 +707,6 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
     );
   }
 }
-
 
 /// The reel's frame: the very same layout «بطاقة اليوم» uses - a page with the
 /// app's own top bar and the content filling the rest of the screen, with pinch
@@ -786,6 +776,106 @@ class _ReelsVideoViewState extends State<ReelsVideoView> {
         fit: BoxFit.contain,
         controls: NoVideoControls,
       ),
+    );
+  }
+}
+
+/// «بطاقة اليوم» as an image the student can enlarge. Pinch and drag work on a
+/// phone; a desktop window has no pinch, so it also gets visible zoom buttons
+/// and a reset (Ali, 1 Jan: «مفيش أي أداة تكبير»).
+class _ZoomableCard extends StatefulWidget {
+  const _ZoomableCard({required this.image, this.showButtons = false});
+
+  final String image;
+  final bool showButtons;
+
+  @override
+  State<_ZoomableCard> createState() => _ZoomableCardState();
+}
+
+class _ZoomableCardState extends State<_ZoomableCard> {
+  final _tc = TransformationController();
+  double _scale = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _tc.addListener(() {
+      final s = _tc.value.getMaxScaleOnAxis();
+      if ((s - _scale).abs() > 0.01 && mounted) setState(() => _scale = s);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  void _zoomBy(double factor) {
+    final next = (_scale * factor).clamp(1.0, 6.0);
+    _tc.value = Matrix4.identity()..scale(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            transformationController: _tc,
+            minScale: 1.0,
+            maxScale: 6.0,
+            panEnabled: true,
+            scaleEnabled: true,
+            child: SizedBox.expand(
+              child: RemoteImage(widget.image,
+                  height: double.infinity,
+                  width: double.infinity,
+                  fit: BoxFit.contain,
+                  cacheWidth: 1600,
+                  corner: 0),
+            ),
+          ),
+        ),
+        if (widget.showButtons)
+          Positioned(
+            left: 16,
+            bottom: 16,
+            child: Material(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(24),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: tr('تصغير'),
+                      onPressed:
+                          _scale <= 1.001 ? null : () => _zoomBy(1 / 1.4),
+                      icon: const Icon(Icons.zoom_out, color: Colors.white),
+                    ),
+                    IconButton(
+                      tooltip: tr('تكبير'),
+                      onPressed: _scale >= 5.999 ? null : () => _zoomBy(1.4),
+                      icon: const Icon(Icons.zoom_in, color: Colors.white),
+                    ),
+                    IconButton(
+                      tooltip: tr('الحجم الأصلي'),
+                      onPressed: _scale <= 1.001
+                          ? null
+                          : () {
+                              _tc.value = Matrix4.identity();
+                            },
+                      icon: const Icon(Icons.fit_screen, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

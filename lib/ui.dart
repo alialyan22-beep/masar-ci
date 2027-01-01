@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'theme.dart';
+import 'platform.dart';
 
 /// The palette every screen draws with. The colours themselves live in
 /// theme.dart (one light direction, one dark); these names stay because the
@@ -705,17 +706,16 @@ class LtrText extends StatelessWidget {
       );
 }
 
-/// How wide the page column gets on a desktop window. The website is the
-/// reference (Ali, 1 Jan): its container is 1200 px with 15 px of padding, so
-/// the content sits in 1170 px however wide the screen is. The app's desktop
-/// window keeps that column, minus the side rail that the app adds.
+/// How wide the page column gets on a desktop window. Ali (1 Jan): the page
+/// fills the window next to the side rail instead of sitting in a narrow
+/// column with empty space either side.
 double desktopContentWidth(BuildContext context) {
   final window = MediaQuery.sizeOf(context).width;
   const rail = 196.0; // the extended navigation rail
   const margins = 48.0; // the page margins either side of the column
   final room = window - rail - margins;
   if (room < 320) return 320;
-  return room > 1170 ? 1170 : room;
+  return room > 1900 ? 1900 : room;
 }
 
 /// Cards across a wide window. Ali (1 Jan): four across a wide desktop
@@ -732,8 +732,11 @@ Widget cardColumns(List<Widget> cards,
   return LayoutBuilder(builder: (context, box) {
     final w = box.maxWidth;
     int fits(int n) => w >= minCardWidth * n + gap * (n - 1) ? n : 0;
-    var cols = 4;
-    for (var n = 4; n >= 1; n--) {
+    // Three across at most on a desktop window, like the website (Ali, 1 Jan);
+    // a phone keeps its single column.
+    final limit = kIsDesktop ? 3 : 1;
+    var cols = limit;
+    for (var n = limit; n >= 1; n--) {
       if (fits(n) != 0) {
         cols = n;
         break;

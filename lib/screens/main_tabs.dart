@@ -203,24 +203,31 @@ class _MainTabsState extends State<MainTabs> {
           labelType:
               wide ? NavigationRailLabelType.none : NavigationRailLabelType.all,
           backgroundColor: Colors.transparent,
-          indicatorColor: Theme2.primary.withOpacity(0.10),
+          // A solid maroon pill behind the active item: the brand colour the
+          // owner asked for, visible on the light panel.
+          indicatorColor: Theme2.primary.withOpacity(0.14),
           // Smaller than Flutter's 24 px default (Ali, 1 Jan: «أيقونات شريط
           // التنقل كبيرة»). The label sizes move with it, so the rail keeps
           // the same proportion instead of turning into small icons beside
           // big text.
           selectedIconTheme: IconThemeData(color: Theme2.primary, size: 18),
+          // Ali (1 Jan): the items were white on the light panel and could not
+          // be read. The unselected ones are now the app's navy, and the
+          // active one carries the brand maroon, so the main item is told from
+          // the rest at a glance.
           unselectedIconTheme:
-              IconThemeData(color: Theme2.navy.withOpacity(0.66), size: 18),
+              IconThemeData(color: Theme2.navy.withOpacity(0.92), size: 18),
           // The labels keep the app's own font: only the weight changes, so
           // the rail and the phone bar never drift apart.
           selectedLabelTextStyle: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w800,
               color: Theme2.primary,
               fontFamily: 'Cairo'),
           unselectedLabelTextStyle: TextStyle(
-              fontSize: 11.5,
-              color: Theme2.navy.withOpacity(0.66),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Theme2.navy.withOpacity(0.92),
               fontFamily: 'Cairo'),
           destinations: [
             for (var i = 0; i < kBottomLabels.length; i++)

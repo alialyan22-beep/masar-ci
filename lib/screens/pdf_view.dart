@@ -113,10 +113,7 @@ class _ZoomBoxState extends State<ZoomBox> {
 /// written to the device and there is no save, share or "open with" action.
 class PdfViewScreen extends StatefulWidget {
   const PdfViewScreen(
-      {super.key,
-      required this.bytes,
-      required this.title,
-      this.testPages});
+      {super.key, required this.bytes, required this.title, this.testPages});
   final Uint8List bytes;
   final String title;
 
@@ -376,7 +373,8 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                     width: 40,
                     height: 40,
                     child: CircularProgressIndicator(color: Colors.white70))
-                : Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: true),
+                : Image.memory(bytes,
+                    fit: BoxFit.contain, gaplessPlayback: true),
           ),
         );
       },
@@ -393,7 +391,10 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         child: Stack(
           children: [
             Positioned.fill(child: _body()),
-            if (_count > 1)
+            // Always on: a lesson file with a single page still needs the two
+            // words the student knows, and on a desktop window there was no
+            // bottom bar at all before (Ali, 1 Jan).
+            if (!_failed)
               Positioned(
                 left: 0,
                 right: 0,
@@ -413,9 +414,9 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                     textDirection: TextDirection.ltr,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _arrow(Icons.chevron_left, () => _go(1),
-                          _index < _count - 1),
-                      const SizedBox(width: 18),
+                      _navButton(tr('التالي'), Icons.chevron_left, _canForward,
+                          () => _step(1)),
+                      const SizedBox(width: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 6),
@@ -423,16 +424,16 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                           color: Colors.black54,
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text('${_index + 1} / $_count',
+                        child: Text('${_shownPage} / ${_shownCount}',
                             textDirection: TextDirection.ltr,
                             style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700)),
                       ),
-                      const SizedBox(width: 18),
-                      _arrow(Icons.chevron_right, () => _go(-1),
-                          _index > 0),
+                      const SizedBox(width: 14),
+                      _navButton(tr('الرجوع'), Icons.chevron_right, _canBack,
+                          () => _step(-1)),
                     ],
                   ),
                 ),
@@ -487,6 +488,74 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Where the viewer is: the app's own pager on Android, the plugin's
+  /// vertical viewer on Windows, which counts its own pages.
+  int get _shownCount {
+    if (Platform.isWindows) {
+      final n = _plain?.pagesCount ?? 0;
+      return n > 0 ? n : _count;
+    }
+    return _count;
+  }
+
+  int get _shownPage {
+    if (Platform.isWindows) {
+      final n = _plain?.page ?? 0;
+      return n > 0 ? n : _index + 1;
+    }
+    return _index + 1;
+  }
+
+  bool get _canForward => _shownPage < _shownCount;
+
+  bool get _canBack => _shownPage > 1;
+
+  /// One page forward (+1) or back (-1), on whichever viewer is showing.
+  void _step(int dir) {
+    if (Platform.isWindows) {
+      final c = _plain;
+      if (c == null) return;
+      if (dir > 0) {
+        c.nextPage(
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      } else {
+        c.previousPage(
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+      setState(() {});
+      return;
+    }
+    _go(dir);
+  }
+
+  /// A labelled pill instead of a bare chevron: «التالي» and «الرجوع» are the
+  /// two words the student already knows from the lesson viewer (Ali, 1 Jan).
+  Widget _navButton(
+      String label, IconData icon, bool enabled, VoidCallback onTap) {
+    final color = enabled ? Colors.white : Colors.white24;
+    return Material(
+      color: Colors.black54,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(
+                      color: color, fontSize: 13, fontWeight: FontWeight.w700)),
+            ],
+          ),
         ),
       ),
     );

@@ -15,6 +15,7 @@ import 'courses.dart';
 import 'exams.dart';
 import 'live.dart';
 import 'search.dart';
+import 'tools_study.dart';
 import '../widgets/banner.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
@@ -74,6 +75,10 @@ class _HomeViewState extends State<HomeView> {
   /// The id of the session being opened from today's banner, so a double tap
   /// cannot fire two join requests.
   String? _joiningLive;
+
+  /// «تحدي النحو اليومي» — the same payload the tool itself reads, so the card
+  /// on the dashboard and the screen behind it show the same question.
+  Map<String, dynamic>? _grammar;
 
   /// The real courses behind «كورسات مقترحة» at the end of the dashboard.
   List<Map<String, dynamic>> _suggested = [];
@@ -165,6 +170,7 @@ class _HomeViewState extends State<HomeView> {
         _exams = listOf(results[2]['exams']);
         _loading = false;
       });
+      _loadGrammar();
       _readBanners();
       _loadLeaderboard();
       _loadSuggested();
@@ -455,6 +461,10 @@ class _HomeViewState extends State<HomeView> {
             // top, above everything else, with its own title and one button
             // that opens it. No session today, no banner.
             _liveTodayBanner(),
+            // Ali (1 Jan): after the live banner come the platform's new tools
+            // in this order — تحدي النحو اليومي، قاعدة اليوم، أخطائي — each one
+            // only when the platform actually sends it.
+            ..._newToolsBlocks(),
             // The owner panel's red strip, the same words the platform scrolls
             // above its own home page (Ali, 31 Dec).
             if (_marquee.isNotEmpty && _blockShown('banner')) ...[
@@ -1167,6 +1177,66 @@ class _HomeViewState extends State<HomeView> {
   /// from the platform's own `/api/student/home` (`nextLive`): the title and
   /// the time. The grade is the server's business — it sends a student only
   /// the sessions of his own grade.
+  Future<void> _loadGrammar() async {
+    try {
+      final g = await Api.get('/api/student/grammar/today');
+      if (!mounted) return;
+      setState(() => _grammar = g);
+    } catch (_) {
+      // The card simply stays away when the platform does not answer.
+    }
+  }
+
+  /// The three new tools, in Ali's order, with no empty gap for one the
+  /// platform has not sent yet.
+  List<Widget> _newToolsBlocks() {
+    final out = <Widget>[];
+    for (final b in [_grammarTodayBlock()]) {
+      if (b != null) out.add(b);
+    }
+    return out;
+  }
+
+  /// «تحدي النحو اليومي» on the dashboard: the platform's own question, and a
+  /// tap opens the tool itself.
+  Widget? _grammarTodayBlock() {
+    final g = _grammar;
+    if (g == null || boolOf(g['empty']) == true) return null;
+    final q = strOf(g['q']).trim();
+    if (q.isEmpty) return null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: CardBox(
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const GrammarView())),
+        child: Row(
+          children: [
+            Icon(Icons.spellcheck, size: 22, color: Theme2.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(tr('تحدي النحو اليومي'),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: Theme2.navy)),
+                  const SizedBox(height: 4),
+                  Text(q, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12.5, height: 1.6, color: Theme2.muted)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_left, size: 18, color: Theme2.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// «7:00 م» — the same 12-hour wording the rest of the app uses, without the
   /// weekday and the date.
   String _clockLabel(String raw) {

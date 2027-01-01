@@ -22,6 +22,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The emulator binary in the SDK (37.x) links against libpulse, which the
+      # runner image does not ship: without it qemu dies with
+      # "libpulse.so.0: cannot open shared object file" and no device ever boots.
+      - name: Install the libraries the emulator binary needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpulse0 libnss3 || true
+          sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2 || true
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,6 +61,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          emulator-boot-timeout: 900
           disable-animations: false
           emulator-options: -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048
           script: |

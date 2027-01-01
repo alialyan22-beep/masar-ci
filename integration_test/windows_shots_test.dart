@@ -108,6 +108,19 @@ void main() {
     await settle(t, 2600);
   }
 
+  /// Brings a section to the top of the page, so each picture frames the thing
+  /// it is about instead of landing wherever a fixed scroll happened to stop.
+  Future<void> scrollTo(WidgetTester t, String label) async {
+    final f = find.textContaining(label);
+    if (f.evaluate().isEmpty) throw 'no $label on this page';
+    await Scrollable.ensureVisible(
+      f.first.evaluate().first,
+      alignment: 0.08,
+      duration: const Duration(milliseconds: 400),
+    );
+    await settle(t, 1000);
+  }
+
   Finder anyCard() {
     final a = find.byType(MasarCourseCard);
     if (a.evaluate().isNotEmpty) return a;
@@ -177,18 +190,22 @@ void main() {
     // 17 — the banner is a strip across the page
     await shot(t, '17-banner-strip');
 
-    // 15 — the notification message, no buttons
-    await scroll(t, 380);
-    await shot(t, '15-notif-message');
-
     // 10 — the dashboard's suggested courses and books, three across
-    await scroll(t, 1300);
-    await shot(t, '10-dashboard-3-3');
+    try {
+      await scrollTo(t, 'الكورسات المقترحة');
+      await shot(t, '10-dashboard-3-3');
+    } catch (e) {
+      debugPrint('SHOT FAIL 10 :: $e');
+    }
 
     // 14 — بطاقة اليوم zoom
-    await scroll(t, 900);
-    await shot(t, '14-day-card-zoom');
-    await scroll(t, -3000);
+    try {
+      await scrollTo(t, 'بطاقة اليوم');
+      await shot(t, '14-day-card-zoom');
+    } catch (e) {
+      debugPrint('SHOT FAIL 14 :: $e');
+    }
+    await scroll(t, -5000);
 
     // 12 — the side menu
     try {
@@ -237,9 +254,9 @@ void main() {
 
     // 16 — the leaderboard across the page (a dashboard section)
     try {
-      await scroll(t, 2400);
+      await scrollTo(t, 'المتصدرين');
       await shot(t, '16-leaderboard-full');
-      await scroll(t, -4000);
+      await scroll(t, -5000);
     } catch (e) {
       debugPrint('SHOT FAIL 16 :: $e');
     }
@@ -250,13 +267,13 @@ void main() {
       await openMenuItem(t, 'الرئيسية');
       await settle(t, 2500);
       await shot(t, '01-home-cards');
-      await scroll(t, 420);
+      await scrollTo(t, 'الكورسات');
       await shot(t, '05-see-all');
-      await scroll(t, 760);
+      await scrollTo(t, 'المعلمون المتميزون');
       await shot(t, '04-teachers-3');
-      await scroll(t, 700);
+      await scrollTo(t, 'المجلة');
       await shot(t, '09-magazine-2');
-      await scroll(t, 900);
+      await scrollTo(t, 'المنصة الدولية');
       await shot(t, '06-platform-icons');
       await back(t);
     } catch (e) {

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../platform.dart';
 
@@ -326,14 +327,17 @@ class _BannerMarqueeState extends State<BannerMarquee> {
               borderRadius: BorderRadius.circular(20),
               child: items.isEmpty
                   ? const SizedBox.shrink()
-                  : PageView.builder(
-                      controller: _pc,
-                      // `bannerDirection`: «right» is the platform's own
-                      // direction, so the next slide comes in from the left.
-                      reverse: widget.direction.trim().toLowerCase() != 'left',
-                      itemCount: items.length,
-                      onPageChanged: (i) => setState(() => _page = i),
-                      itemBuilder: (context, i) => _slide(
+                  // Ali (1 Jan): the strip carries every ad at once and moves
+                  // as a whole, the way the platform's own home page does it.
+                  // A PageView put one ad on screen at a time, so a strip of
+                  // five looked like a single ad sitting in the middle.
+                  : _MarqueeRow(
+                      items: items,
+                      height: h,
+                      reverse:
+                          widget.direction.trim().toLowerCase() != 'left',
+                      slot: kIsDesktop ? 420.0 : 320.0,
+                      builder: (i) => _slide(
                           items[i % items.length], h, ink, size, lineSize),
                     ),
             ),
@@ -604,6 +608,81 @@ String bannerDirectionFromSettings(Map<String, dynamic> settings) {
   return v == 'left' ? 'left' : 'right';
 }
 
+/// All the ads side by side, drifting one way for good: the list is drawn twice
+/// and wraps after one copy, so the movement never jumps back.
+class _MarqueeRow extends StatefulWidget {
+  const _MarqueeRow({
+    required this.items,
+    required this.height,
+    required this.reverse,
+    required this.slot,
+    required this.builder,
+  });
+  final List<BannerText> items;
+  final double height;
+  final bool reverse;
+  final double slot;
+  final Widget Function(int) builder;
+
+  @override
+  State<_MarqueeRow> createState() => _MarqueeRowState();
+}
+
+class _MarqueeRowState extends State<_MarqueeRow>
+    with SingleTickerProviderStateMixin {
+  final ScrollController _c = ScrollController();
+  Ticker? _ticker;
+  Duration _last = Duration.zero;
+  bool _held = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick)..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _tick(Duration now) {
+    final dt =
+        _last == Duration.zero ? 0.0 : (now - _last).inMicroseconds / 1000.0;
+    _last = now;
+    if (!mounted || _held || !_c.hasClients || dt <= 0) return;
+    final copy = widget.items.length * widget.slot;
+    if (copy <= 0) return;
+    var next = _c.offset + dt * 0.035;
+    if (next >= copy) next -= copy;
+    if (next < 0) next = 0;
+    _c.jumpTo(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _held = true,
+      onPointerUp: (_) => _held = false,
+      child: ListView.builder(
+        controller: _c,
+        scrollDirection:
+            widget.reverse ? Axis.horizontal : Axis.horizontal,
+        reverse: widget.reverse,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: widget.items.length * 2,
+        itemBuilder: (context, i) => SizedBox(
+          width: widget.slot,
+          height: widget.height,
+          child: widget.builder(i),
+        ),
+      ),
+    );
+  }
+}
+
 /// `bannerMarquee` — the owner panel's «تحريك» switch: true means the banner
 /// moves (so the app rotates its slides), false means it stays still. Missing
 /// counts as on, the way the platform treats it.
@@ -696,6 +775,106 @@ class BannerCarousel extends StatefulWidget {
 
   @override
   State<BannerCarousel> createState() => _BannerCarouselState();
+}
+
+/// Every ad at once, moving slowly across the page: the platform's own banner
+/// is a marquee of all the owner's slides, not one slide in the middle of an
+/// empty strip (Ali, 1 Jan).
+class _AdStrip extends StatefulWidget {
+  const _AdStrip({required this.ads, required this.height});
+  final List<BannerAd> ads;
+  final double height;
+
+  @override
+  State<_AdStrip> createState() => _AdStripState();
+}
+
+class _AdStripState extends State<_AdStrip>
+    with SingleTickerProviderStateMixin {
+  final ScrollController _c = ScrollController();
+  Ticker? _ticker;
+  Duration _last = Duration.zero;
+  bool _held = false;
+
+  static const double _slot = 332; // one ad box plus the gap after it
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick)..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  /// 40 pixels a second, one frame at a time, so the movement is even.
+  void _tick(Duration now) {
+    final dt =
+        _last == Duration.zero ? 0.0 : (now - _last).inMicroseconds / 1000.0;
+    _last = now;
+    if (!mounted || _held || !_c.hasClients || dt <= 0) return;
+    final copy = widget.ads.length * _slot;
+    if (copy <= 0) return;
+    var next = _c.offset + dt * 0.040;
+    if (next >= copy) next -= copy;
+    if (next < 0) next = 0;
+    _c.jumpTo(next);
+  }
+
+  Widget _box(BannerAd a) {
+    final text = [
+      a.badge,
+      a.title,
+      a.line,
+    ].where((x) => x.trim().isNotEmpty).join(' — ').trim();
+    return Container(
+      width: _slot - 12,
+      margin: const EdgeInsets.only(left: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      decoration: BoxDecoration(
+        color: Theme2.softBrand,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme2.primary.withOpacity(0.25)),
+      ),
+      child: Center(
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.4,
+            fontWeight: FontWeight.w700,
+            color: Theme2.primary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ads = widget.ads;
+    return Listener(
+      onPointerDown: (_) => setState(() => _held = true),
+      onPointerUp: (_) => setState(() => _held = false),
+      child: ListView.builder(
+        controller: _c,
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: ads.length * 2,
+        itemBuilder: (context, i) => SizedBox(
+          height: widget.height,
+          child: _box(ads[i % ads.length]),
+        ),
+      ),
+    );
+  }
 }
 
 class _BannerCarouselState extends State<BannerCarousel> {
@@ -811,6 +990,14 @@ class _BannerCarouselState extends State<BannerCarousel> {
                 : (kIsDesktop ? math.min(320.0, cons.maxWidth / 4.2) : 216)),
         child: Stack(
           children: [
+            if (kIsDesktop && ads.length > 1)
+              Positioned.fill(
+                child: _AdStrip(
+                  ads: ads,
+                  height: (widget.compact ? 158.0 : 150.0),
+                ),
+              )
+            else
             Positioned.fill(
               child: Listener(
                 onPointerDown: (_) => _pause(),

@@ -18,6 +18,7 @@ import 'pdf_view.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import '../i18n.dart';
+import '../main.dart' show openWhatsApp;
 
 /// Bumped when the student joins a course somewhere else in the app (the
 /// catalogue's «اشترك مجاناً»), so the live «كورساتي» tab reloads its list.
@@ -455,6 +456,15 @@ class CourseDetailView extends StatelessWidget {
         children: [
           Loader(
             errorTitle: tr('مش قادر أفتح الكورس'),
+            // Ali (1 Jan): a student who is not subscribed gets no «جرب تاني»;
+            // the button is «تواصل مع الدعم» and opens the academy's WhatsApp,
+            // the same route «اسأل عن الاشتراك» takes.
+            errorActionTitle: tr('تواصل مع الدعم'),
+            errorActionIcon: Icons.support_agent,
+            onErrorAction: openWhatsApp,
+            errorActionWhen: (e) =>
+                e is ApiException &&
+                (e.status == 403 || e.message.contains('مشترك')),
             load: () async {
               // The lesson rows need the course's download switch and the
               // student's own course list before they can decide what to show.

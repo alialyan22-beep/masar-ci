@@ -279,11 +279,13 @@ class MessageView extends StatelessWidget {
       required this.title,
       this.detail,
       this.actionTitle,
+      this.actionIcon,
       this.onAction});
   final String icon;
   final String title;
   final String? detail;
   final String? actionTitle;
+  final IconData? actionIcon;
   final VoidCallback? onAction;
 
   @override
@@ -307,12 +309,22 @@ class MessageView extends StatelessWidget {
           ],
           if (actionTitle != null) ...[
             const SizedBox(height: 12),
-            TextButton(
-              onPressed: onAction,
-              child: Text(actionTitle!,
-                  style: TextStyle(
-                      color: Theme2.primary, fontWeight: FontWeight.w700)),
-            ),
+            actionIcon == null
+                ? TextButton(
+                    onPressed: onAction,
+                    child: Text(actionTitle!,
+                        style: TextStyle(
+                            color: Theme2.primary,
+                            fontWeight: FontWeight.w700)),
+                  )
+                : TextButton.icon(
+                    onPressed: onAction,
+                    icon: Icon(actionIcon, size: 20),
+                    label: Text(actionTitle!,
+                        style: TextStyle(
+                            color: Theme2.primary,
+                            fontWeight: FontWeight.w700)),
+                  ),
           ],
         ],
       ),
@@ -514,10 +526,22 @@ class Loader extends StatefulWidget {
       {super.key,
       required this.load,
       required this.builder,
-      this.errorTitle = 'مش قادر أحمّل البيانات'});
+      this.errorTitle = 'مش قادر أحمّل البيانات',
+      this.errorActionTitle,
+      this.errorActionIcon,
+      this.onErrorAction,
+      this.errorActionWhen});
   final Future<dynamic> Function() load;
   final Widget Function(BuildContext, Map<String, dynamic>) builder;
   final String errorTitle;
+
+  /// A different button for some errors instead of the «جرب تاني» retry
+  /// (Ali, 1 Jan: a course the student is not subscribed to offers «تواصل مع
+  /// الدعم»).
+  final String? errorActionTitle;
+  final IconData? errorActionIcon;
+  final VoidCallback? onErrorAction;
+  final bool Function(Object? error)? errorActionWhen;
 
   @override
   State<Loader> createState() => _LoaderState();
@@ -545,11 +569,16 @@ class _LoaderState extends State<Loader> {
         if (snap.hasError) {
           final err = snap.error;
           final msg = err is ApiException ? err.message : '$err';
+          final custom = widget.onErrorAction != null &&
+              (widget.errorActionWhen?.call(err) ?? false);
           return MessageView(
             title: widget.errorTitle,
             detail: msg,
-            actionTitle: tr('جرب تاني'),
-            onAction: _retry,
+            actionTitle: custom
+                ? (widget.errorActionTitle ?? tr('تواصل مع الدعم'))
+                : tr('جرب تاني'),
+            actionIcon: custom ? widget.errorActionIcon : null,
+            onAction: custom ? widget.onErrorAction : _retry,
           );
         }
         final data = snap.data;

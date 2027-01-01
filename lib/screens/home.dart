@@ -195,6 +195,12 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     // the card sent him to.
     WidgetsBinding.instance.addObserver(this);
     _readNotifFlag();
+    // Ali (1 Jan): the notification question is a real dialog over the screen
+    // (not a card inside the list), asked on every open while the phone does
+    // not allow notifications.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _askNotificationsOnOpen();
+    });
     super.initState();
     _load();
     // Ali (30 Dec): an exam result he never saw is celebrated with its sound
@@ -609,12 +615,6 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             // Ali (1 Jan): the moving ad strip is the first thing on the
             // page, above everything - the panel's image banner and the live
             // banner are not above it.
-            // Ali (1 Jan): the notification card is the first thing on the
-            // page — above the banner — while the student has not answered it.
-            if (_showNotifCard) ...[
-              _notifyCard(),
-              const SizedBox(height: 12),
-            ],
             if (_bannerItems.isNotEmpty && _blockShown('banner')) ...[
               BannerMarquee(
                 items: _bannerItems,
@@ -2066,6 +2066,48 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
         ],
       ),
     );
+  }
+
+  bool _notifDialogOpen = false;
+
+  /// The dialog itself. Everything is inside try/catch so a failure can never
+  /// stop the app from drawing or from asking.
+  Future<void> _askNotificationsOnOpen() async {
+    if (_notifDialogOpen) return;
+    try {
+      await Push.refreshPermission();
+      if (!mounted || Push.permissionGranted) return;
+      _notifDialogOpen = true;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          title: Text(tr('فعّل الإشعارات ليصلك كل جديد')),
+          content: Text(
+              tr('محتاجين إذن الإشعارات عشان نبلغك بالدروس والامتحانات.')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(),
+              child: Text(tr('لاحقاً')),
+            ),
+            FilledButton(
+              onPressed: () async {
+                try {
+                  await Push.askPermission();
+                } catch (_) {}
+                if (c.mounted) Navigator.of(c).pop();
+                if (mounted) setState(() {});
+              },
+              child: Text(tr('فعّل الإشعارات')),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      // Never let the question break the screen.
+    } finally {
+      _notifDialogOpen = false;
+    }
   }
 
   /// The dashboard's notification card: the same words as the notifications

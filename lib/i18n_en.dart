@@ -787,6 +787,7 @@ const Map<String, String> kEn = {
   'توقيع الملف رجع فاضي — كود 200': 'The file signing came back empty - code 200',
   'الصفحات مش متاحة': 'The pages are not available',
   'صفحات الدرس مش موجودة على المنصة.': 'This lesson has no pages on the platform.',
+  'محتاجين إذن الإشعارات عشان نبلغك بالدروس والامتحانات.': 'We need notification permission to tell you about lessons and exams.',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

@@ -32,14 +32,45 @@ Future<void> toggleMenu(
     return;
   }
   menuOpen.value = true;
+  final menu = MenuView(
+    onHome: onHome,
+    onCourses: onCourses,
+    onAccount: onAccount,
+  );
   try {
+    // Ali (2 Jan): on a wide window the menu is a panel down the side, a
+    // quarter of the page at most, and the page stays visible behind it. The
+    // phone keeps the full page it had.
+    if (!kIsDesktop) {
+      await Navigator.of(context).push(PageRouteBuilder(
+        opaque: true,
+        pageBuilder: (_, __, ___) => menu,
+      ));
+      return;
+    }
     await Navigator.of(context).push(PageRouteBuilder(
-      opaque: true,
-      pageBuilder: (_, __, ___) => MenuView(
-        onHome: onHome,
-        onCourses: onCourses,
-        onAccount: onAccount,
-      ),
+      opaque: false,
+      barrierColor: Colors.black.withOpacity(0.35),
+      barrierDismissible: true,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (ctx, _, __) {
+        final w = MediaQuery.sizeOf(ctx).width;
+        final panelWidth = (w * 0.25).clamp(280.0, 380.0);
+        return Stack(
+          children: [
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: panelWidth,
+              child: Material(
+                color: Theme2.bg,
+                child: SafeArea(child: menu),
+              ),
+            ),
+          ],
+        );
+      },
     ));
   } finally {
     menuOpen.value = false;

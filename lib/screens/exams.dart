@@ -833,7 +833,14 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
             _questionProgress(_questions.length),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _questionCard(_index, mapOf(_questions[_index])),
+              child: kIsDesktop
+                  ? SizedBox(
+                      height: (MediaQuery.sizeOf(context).height * 0.78)
+                          .clamp(360.0, 1100.0),
+                      child: _questionCard(
+                          _index, mapOf(_questions[_index])),
+                    )
+                  : _questionCard(_index, mapOf(_questions[_index])),
             ),
             const SizedBox(height: 6),
             Row(
@@ -1040,7 +1047,7 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
     // the options take the room under it instead of a small stack at the top
     // with half the page left empty.
     final fill = kIsDesktop
-        ? (MediaQuery.sizeOf(context).height - 250).clamp(360.0, 980.0)
+        ? (MediaQuery.sizeOf(context).height * 0.78).clamp(360.0, 1100.0)
         : 0.0;
     final questionText = strOf(q['text']);
     final body = Column(

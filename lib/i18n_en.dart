@@ -437,6 +437,7 @@ const Map<String, String> kEn = {
   'ماسنجر': 'Messenger',
 
   // ── notifications ─────────────────────────────────────────────────────────
+  'تفعيل الإشعار الآن': 'Turn on notifications now',
   'الإشعارات': 'Notifications',
   'علّم الكل كمقروء': 'Mark all as read',
   'كل الإشعارات مقروءة': 'All notifications are read',

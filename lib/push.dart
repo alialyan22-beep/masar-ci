@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'firebase_config.dart';
 import 'ui.dart';
 import 'screens/certificates.dart';
 import 'screens/books.dart';
@@ -134,7 +135,12 @@ class Push {
   /// or a refused permission must not break the app.
   static Future<void> init() async {
     try {
-      await Firebase.initializeApp();
+      // The configuration is in the code, not in google-services.json: that
+      // file is not in the repository, so a CI build had no Firebase at all and
+      // registered no device token (Ali, 1 Jan).
+      await Firebase.initializeApp(
+        options: Platform.isAndroid ? FirebaseConfig.android : null,
+      );
       FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
       final messaging = FirebaseMessaging.instance;
 
@@ -177,41 +183,41 @@ class Push {
 
   static bool get ready => _ready;
 
+  /// False once the student (or the phone) has refused notifications, so a
+  /// screen can offer to turn them on again (Ali, 1 Jan).
+  static bool permissionGranted = true;
+
+  /// Asks the phone again. Returns true when notifications are allowed.
+  static Future<bool> askPermission() async {
+    try {
+      final s = await FirebaseMessaging.instance
+          .requestPermission(alert: true, badge: true, sound: true);
+      permissionGranted = s.authorizationStatus ==
+              AuthorizationStatus.authorized ||
+          s.authorizationStatus == AuthorizationStatus.provisional;
+      if (permissionGranted) await registerToken();
+      return permissionGranted;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static String? get token => _token;
 
-  /// One short explanation, then the system prompt, on the first launch only.
-  /// A refusal is remembered and never asked again; the student can still turn
-  /// notifications on from the phone's settings.
+  /// The phone's own permission prompt, right when the app opens (Ali, 1 Jan:
+  /// «أول ما التطبيق يفتح يطلب الصلاحية»). No in-app dialog in front of it -
+  /// the «تفعيل الإشعار الآن» button in the app is where the explanation lives.
+  /// Once the student has answered, every later launch still asks the system
+  /// quietly: an answer of «allowed» is what lets the token come through.
   static Future<void> _askOnce(FirebaseMessaging messaging) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(_askedKey) == true) {
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
-      return;
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    final ctx = appNavKey.currentContext;
-    if (ctx != null && ctx.mounted) {
-      await showDialog<void>(
-        context: ctx,
-        barrierDismissible: true,
-        builder: (c) => AlertDialog(
-          title: Text(tr('فعّل الإشعارات')),
-          content: Text(
-              tr('عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان أو رسالة من المدرس. '
-              'تقدر تقفلها في أي وقت من إعدادات الموبايل.'),
-              style: TextStyle(height: 1.7)),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(c).pop(),
-                child: Text(tr('مش دلوقتي'))),
-            TextButton(
-                onPressed: () => Navigator.of(c).pop(),
-                child: Text(tr('تمام'))),
-          ],
-        ),
-      );
-    }
-    await messaging.requestPermission(alert: true, badge: true, sound: true);
+    try {
+      final status = await messaging.requestPermission(
+          alert: true, badge: true, sound: true);
+      permissionGranted =
+          status.authorizationStatus == AuthorizationStatus.authorized ||
+              status.authorizationStatus == AuthorizationStatus.provisional;
+    } catch (_) {}
     await prefs.setBool(_askedKey, true);
   }
 

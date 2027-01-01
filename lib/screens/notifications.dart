@@ -31,6 +31,7 @@ class _NotificationsViewState extends State<NotificationsView> {
   bool _loading = true;
   String? _error;
   bool _marking = false;
+  bool _askedAgain = false;
 
   @override
   void initState() {
@@ -71,6 +72,63 @@ class _NotificationsViewState extends State<NotificationsView> {
     await _load();
   }
 
+  /// The banner shown when notifications are off: ask again, and if the phone
+  /// keeps refusing, say where to turn them on.
+  Widget _permissionCard() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme2.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Theme2.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.notifications_off_outlined,
+                    size: 20, color: Theme2.danger),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(tr('الإشعارات مقفولة'),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: Theme2.text)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+                _askedAgain
+                    ? tr('افتح إعدادات الموبايل وفعّل الإشعارات لتطبيق المنصة، وبعدها ارجع هنا.')
+                    : tr('عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان.'),
+                style: TextStyle(
+                    fontSize: 12, height: 1.7, color: Theme2.muted)),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 40,
+              child: PrimaryButton(tr('تفعيل الإشعار الآن'), onTap: () async {
+                final ok = await Push.askPermission();
+                if (!mounted) return;
+                setState(() {
+                  _askedAgain = !ok;
+                });
+                if (ok) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('الإشعارات اتفعّلت'))));
+                }
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ShellScaffold(
@@ -81,6 +139,9 @@ class _NotificationsViewState extends State<NotificationsView> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
           children: [
+            // Ali (1 Jan): if the phone refused notifications, the screen says
+            // so and offers to ask again instead of staying silent.
+            if (!Push.permissionGranted) _permissionCard(),
             if (_loading)
               const LoadingBox()
             else if (_error != null)

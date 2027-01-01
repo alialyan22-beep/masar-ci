@@ -783,6 +783,7 @@ const Map<String, String> kEn = {
   'مفيش بايتات وصلت — التحميل فشل': 'No bytes arrived - the download failed',
   'اتحمّل \$n بايت وفشل العرض': 'Downloaded \$n bytes and the view failed',
   'فشل التحميل — كود \$n': 'Download failed - code \$n',
+  'مش قادر أعرض الملف على الجهاز ده': 'This device cannot show the file',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

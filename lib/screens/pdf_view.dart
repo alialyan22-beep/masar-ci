@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:pdfx/pdfx.dart';
+import '../android_pdf.dart';
 import '../i18n.dart';
 
 /// Pinch to zoom + double tap to zoom in and back, around the point that was
@@ -141,6 +142,12 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   /// Pages that already had their one retry at full size.
   final Set<int> _retried = {};
   PdfDocument? _doc;
+
+  /// Android: the file on disk and the phone's own renderer draws its pages.
+  String _nativePath = '';
+
+  /// The phone's own renderer could not draw the file either.
+  bool _nativeFailed = false;
   int _count = 0;
   int _index = 0;
   bool _failed = false;
@@ -161,6 +168,26 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         }
       });
       return;
+    }
+    // Android draws the pages with the phone's own PdfRenderer: it handles the
+    // images-with-masks these files are made of, which the plugin's renderer
+    // refused (Ali, 1 Jan).
+    if (AndroidPdf.supported) {
+      try {
+        final dir = await Directory.systemTemp.createTemp('masar_pdf');
+        final file = File('${dir.path}/lesson.pdf');
+        await file.writeAsBytes(widget.bytes, flush: true);
+        final n = await AndroidPdf.pageCount(file.path);
+        if (n > 0 && mounted) {
+          setState(() {
+            _nativePath = file.path;
+            _count = n;
+          });
+          _render(0);
+          if (n > 1) _render(1);
+          return;
+        }
+      } catch (_) {}
     }
     try {
       // The bytes first; if the native renderer refuses them from memory (it
@@ -193,6 +220,32 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   }
 
   Future<void> _render(int i) async {
+    if (_nativePath.isNotEmpty) {
+      if (i < 0 || i >= _count) return;
+      if (_rendered.containsKey(i) || _rendering.contains(i)) return;
+      _rendering.add(i);
+      try {
+        final bytes = await AndroidPdf.render(_nativePath, i);
+        if (!mounted) return;
+        if (bytes == null) {
+          // One page that will not draw does not blank the file; if nothing at
+          // all drew, the screen says so with its own wording.
+          if (_rendered.isEmpty) {
+            setState(() {
+              _nativeFailed = true;
+              _failed = true;
+            });
+          }
+        } else {
+          setState(() => _rendered[i] = bytes);
+          _render(i + 1);
+          _render(i - 1);
+        }
+      } finally {
+        _rendering.remove(i);
+      }
+      return;
+    }
     final doc = _doc;
     if (doc == null || i < 0 || i >= _count) return;
     if (_rendered.containsKey(i) || _rendering.contains(i)) return;
@@ -269,7 +322,11 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(tr('تعذر عرض الملف'),
+            Text(
+                _nativeFailed
+                    ? tr('مش قادر أعرض الملف على الجهاز ده')
+                    : tr('تعذر عرض الملف'),
+                textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70)),
             const SizedBox(height: 8),
             Text(

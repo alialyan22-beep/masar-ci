@@ -776,6 +776,9 @@ const Map<String, String> kEn = {
   'لاحقاً': 'Later',
   'الكورسات المقترحة': 'Suggested courses',
   'الكتب المقترحة': 'Suggested books',
+  'الكورس ده لجريد تاني': 'This course is for another grade',
+  'الكورس المجاني متاح لجريده بس.': 'This free course is for its own grade only.',
+  'الكورس المجاني ده متاح لجريد \$grade بس.': 'This free course is for grade \$grade only.',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

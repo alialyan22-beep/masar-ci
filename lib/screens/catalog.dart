@@ -40,10 +40,27 @@ class CoursePrice extends StatelessWidget {
 /// his own grade. Ali (1 Jan): KG1/KG2 shows to its own students only - the
 /// same rule everywhere, «كورساتي» and «الكورسات المجانية» included.
 bool inMyGrade(Map<String, dynamic> c) {
+  // Ali (1 Jan): a KG course is open to every grade; every other course only
+  // to its own grade.
+  if (isKgCourse(c)) return true;
   final cy = strOf(c['yearId']);
   final my = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
   if (cy.isEmpty || my.isEmpty) return true;
   return cy == my;
+}
+
+/// A KG course (`gradeName` / `yearName` says so), which is open to everyone.
+bool isKgCourse(Map<String, dynamic> c) {
+  final n = '${strOf(c['gradeName'])} ${strOf(c['yearName'])}'.toUpperCase();
+  return n.contains('KG');
+}
+
+/// The grade the platform prints for a course, for the message a student sees
+/// when a free course belongs to another grade.
+String courseGradeLabel(Map<String, dynamic> c) {
+  final n = strOf(c['gradeName']).trim();
+  if (n.isNotEmpty) return n;
+  return strOf(c['yearName']).trim();
 }
 
 /// Ali (1 Jan): a free course opens its content at once - no data page and no
@@ -65,6 +82,11 @@ Route<void> courseRoute(Map<String, dynamic> c) {
             courseId: strOf(c['id']), title: strOf(c['title'])));
   }
   if (courseIsFree(c)) {
+    // Ali (1 Jan): a free course opens for its own grade only. Another grade's
+    // free course says so plainly instead of opening.
+    if (!inMyGrade(c)) {
+      return MaterialPageRoute(builder: (_) => WrongGradeView(course: c));
+    }
     return MaterialPageRoute(builder: (_) => FreeCourseOpenView(course: c));
   }
   return MaterialPageRoute(builder: (_) => CatalogCourseView(course: c));
@@ -72,6 +94,30 @@ Route<void> courseRoute(Map<String, dynamic> c) {
 
 void openCourse(BuildContext context, Map<String, dynamic> c) =>
     Navigator.of(context).push(courseRoute(c));
+
+/// A free course that belongs to another grade: one plain sentence, nothing
+/// to press, no way in (Ali, 1 Jan).
+class WrongGradeView extends StatelessWidget {
+  const WrongGradeView({super.key, required this.course});
+  final Map<String, dynamic> course;
+
+  @override
+  Widget build(BuildContext context) {
+    final grade = courseGradeLabel(course);
+    return ShellScaffold(
+      title: strOf(course['title']),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: MessageView(
+          title: tr('الكورس ده لجريد تاني'),
+          detail: grade.isEmpty
+              ? tr('الكورس المجاني متاح لجريده بس.')
+              : tr('الكورس المجاني ده متاح لجريد $grade بس.'),
+        ),
+      ),
+    );
+  }
+}
 
 /// A free course the student has not joined yet: it joins and opens the
 /// content itself, so the student never lands on a data page for a free
@@ -945,6 +991,25 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(tr('تم تسجيلك في الكورس، هتلاقيه في كورساتي'))));
       _openCourse();
+    } on ApiException catch (e) {
+      // «أنت مشترك بالفعل» is the platform saying the student is already in,
+      // which is not a failure (Ali, 1 Jan).
+      if (e.status == 400 ||
+          e.status == 409 ||
+          e.message.contains('مشترك بالفعل')) {
+        if (!mounted) return;
+        coursesRevision.value++;
+        setState(() => _enrolled = true);
+        _openCourse();
+        return;
+      }
+      if (mounted) {
+        final msg = e.message.trim();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(msg.isEmpty
+                ? tr('مش قادر أسجلك في الكورس دلوقتي، جرب تاني بعد شوية')
+                : msg)));
+      }
     } catch (e) {
       // Ali (30 Dec): a sentence the student understands, not the raw error.
       if (mounted) {

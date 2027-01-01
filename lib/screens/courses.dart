@@ -1099,6 +1099,15 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
   /// Ali (30 Dec): the file is downloaded from the platform and opened inside
   /// the app — no browser, no Google Drive folder, no «open with».
   Future<void> _run() async {
+    // The same rule as the row above: the lesson's pages when the platform has
+    // them, and the PDF itself only when it does not.
+    final pages = _pagePaths(widget.lesson);
+    if (pages.isNotEmpty) {
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) =>
+              PdfPagesView(paths: pages, title: tr('ملف الدرس'))));
+      return;
+    }
     final path = _filePath;
     if (path.isEmpty) return;
     setState(() => _busy = true);
@@ -1197,8 +1206,10 @@ class _LessonFileRowState extends State<LessonFileRow> {
 
   Future<void> _open() async {
     if (_busy) return;
-    // A pages-only lesson opens the page viewer; everything else the PDF.
-    if (widget.pdfPath.isEmpty) {
+    // The lesson's own pages first: the platform draws them as images and they
+    // always open, while the PDF renderer refuses some files (Ali, 1 Jan).
+    // Drawing the PDF stays as the fallback for a lesson with no pages.
+    if (widget.pages.isNotEmpty || widget.pdfPath.isEmpty) {
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) =>
               PdfPagesView(paths: widget.pages, title: tr(widget.label))));

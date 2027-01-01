@@ -86,7 +86,8 @@ class Pal {
   static const Pal light = Pal(
     name: 'light',
     brightness: Brightness.light,
-    bg: Color(0xFFF9FAFB),
+    // Ali (1 Jan): the platform's own very light rose page, not plain white.
+    bg: Color(0xFFFFF1F2),
     card: Color(0xFFFFFFFF),
     cardAlt: Color(0xFFF6F7F9),
     tint: Color(0xFFFDF2F5),

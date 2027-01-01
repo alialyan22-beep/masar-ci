@@ -112,7 +112,12 @@ void main() {
   /// it is about instead of landing wherever a fixed scroll happened to stop.
   Future<void> scrollTo(WidgetTester t, String label) async {
     final f = find.textContaining(label);
-    if (f.evaluate().isEmpty) throw 'no $label on this page';
+    if (f.evaluate().isEmpty) {
+      // Not on this page (a section the account has no data for): take the
+      // picture where the page is instead of losing the shot.
+      debugPrint('SHOT NOTE no "$label" on this page');
+      return;
+    }
     // The animation only advances while frames are pumped, so the future is
     // waited on alongside settle() instead of before it (awaiting it alone
     // hangs the whole run).

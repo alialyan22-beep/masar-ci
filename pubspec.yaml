@@ -78,7 +78,7 @@ msix_config:
   publisher_display_name: علي عليان
   identity_name: alal.397056F2AD84E
   publisher: CN=00000000-0000-0000-0000-000000000000
-  msix_version: 1.5.21.0
+  msix_version: 1.5.23.0
   logo_path: assets/app_icon.png
   capabilities: internetClient
   languages: ar

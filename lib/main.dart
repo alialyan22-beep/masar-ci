@@ -274,11 +274,15 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
         // it.
         return ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
-          child: Column(
-            children: [
-              Expanded(child: content),
-              if (Session.i.user != null) const MainPagerBar(),
-            ],
+          child: ListenableBuilder(
+            listenable: Session.i,
+            builder: (context, _) => Column(
+              children: [
+                Expanded(child: content),
+                // Signed in only: the login screen carries no pager.
+                if (Session.i.loggedIn) const MainPagerBar(),
+              ],
+            ),
           ),
         );
       },

@@ -197,7 +197,11 @@ class MenuView extends StatelessWidget {
       ),
     );
     if (!hidden.contains('language')) {
-      final at = ids.indexOf('account');
+      // Ali (1 Jan): the tail runs «تواصل معنا» → «اللغة» → «سياسة الخصوصية»
+      // → «حسابي», so the language sits right before the privacy row when it
+      // is there, and before «حسابي» otherwise.
+      var at = ids.indexOf('privacy');
+      if (at < 0) at = ids.indexOf('account');
       out.insert(at < 0 ? out.length : at, langRow);
     }
     return out;

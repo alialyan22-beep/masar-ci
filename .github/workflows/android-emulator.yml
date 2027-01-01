@@ -72,10 +72,13 @@ jobs:
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk || true
             adb shell pm grant com.alielian.app android.permission.POST_NOTIFICATIONS || true
-            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_smoke_test.dart -d emulator-5554 --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' 2>&1 | tee drive.log
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_smoke_test.dart -d emulator-5554 --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' > drive.log 2>&1
+            status=$?
             echo "=== SMOKE SUMMARY ==="
             grep -E "SMOKE (PASS|FAIL)" drive.log || true
             adb logcat -d -t 400 > logcat.txt || true
+            # tee hid the test's exit code once; the job now goes red when a step fails.
+            exit $status
 
       - uses: actions/upload-artifact@v4
         if: always()

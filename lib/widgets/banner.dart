@@ -13,7 +13,7 @@ import '../ui.dart';
 import '../i18n.dart';
 import '../screens/blog.dart';
 import '../screens/books.dart';
-import '../main.dart' show openWhatsApp;
+import '../main.dart' show openWhatsApp, openUrl;
 import '../screens/certificates.dart';
 import '../screens/contact.dart';
 import '../screens/library.dart';
@@ -110,13 +110,25 @@ List<BannerText> bannerTextsFromSettings(Map<String, dynamic> settings) {
     final kind = (m['kind'] ?? m['type'] ?? 'text').toString().trim().toLowerCase();
     final on = m['on'] ?? m['enabled'] ?? true;
     if (on == false || on == 'false' || on == 0 || on == '0') continue;
-    final img = (m['img'] ?? m['image'] ?? m['pic'] ?? m['src'] ?? '')
+    final img = (m['img'] ??
+            m['image'] ??
+            m['pic'] ??
+            m['src'] ??
+            m['cover'] ??
+            '')
         .toString()
         .trim();
     final t = (m['t'] ?? m['text'] ?? m['title'] ?? '').toString().trim();
     final url = (m['url'] ?? m['link'] ?? m['btnLink'] ?? '').toString().trim();
-    if (img.isNotEmpty && kind != 'text') {
+    // `image` and `course` both carry a picture; a course slide also carries
+    // its own words and its link, so it is drawn the same way.
+    if (img.isNotEmpty && (kind == 'image' || kind == 'course' || kind != 'text')) {
       out.add(BannerText(image: img, url: url, text: t));
+      continue;
+    }
+    if (kind == 'course' && t.isNotEmpty) {
+      // A course slide with no picture still shows its name and opens its link.
+      out.add(BannerText(text: t, url: url));
       continue;
     }
     if (kind.isNotEmpty && kind != 'text') continue;
@@ -317,6 +329,19 @@ class _BannerMarqueeState extends State<BannerMarquee> {
   /// it), or one of his pictures. Everything is scaled down to fit, so no
   /// word is ever cut.
   Widget _slide(BannerText t, double h, Color ink, double size, double lineSize) {
+    final body = _slideBody(t, h, ink, size, lineSize);
+    final url = t.url.trim();
+    if (url.isEmpty) return body;
+    // A slide that carries a link opens it when pressed.
+    return GestureDetector(
+      onTap: () => openUrl(url),
+      behavior: HitTestBehavior.opaque,
+      child: body,
+    );
+  }
+
+  Widget _slideBody(
+      BannerText t, double h, Color ink, double size, double lineSize) {
     if (t.isImage) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),

@@ -445,10 +445,20 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     try {
       await Api.loadSettings();
     } catch (_) {}
-    // `/api/public/banners` carries the slides and their interval; the flat
-    // settings stay the fallback.
+    // The owner's slides live in the `settings` block of /api/public/home
+    // (`bannerItems`, `bannerInterval`); /api/public/banners answers empty
+    // today, so it is merged last only for the keys it actually carries.
+    Map<String, dynamic> homeSettings = {};
+    try {
+      final h = await Api.publicGet('/api/public/home');
+      homeSettings = mapOf(h['settings']);
+    } catch (_) {}
     final live = await Api.publicBanners();
-    final st = live.isEmpty ? Api.settings : {...Api.settings, ...live};
+    final st = <String, dynamic>{
+      ...Api.settings,
+      ...homeSettings,
+      ...live,
+    };
     final ads = bannerAdsFromSettings(st);
     final secs = bannerIntervalFromSettings(st);
     final strip = bannerTextsFromSettings(st);

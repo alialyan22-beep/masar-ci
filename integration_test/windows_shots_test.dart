@@ -275,7 +275,14 @@ void main() {
       if (strip.evaluate().isEmpty) {
         debugPrint('SHOT NOTE no leaderboard strip: this account has not joined');
       } else {
-        await scrollTo(t, 'لوحة المتصدرين');
+        final vis = Scrollable.ensureVisible(
+          strip.first.evaluate().first,
+          alignment: 0.1,
+          duration: const Duration(milliseconds: 400),
+        );
+        await settle(t, 900);
+        await vis.timeout(const Duration(seconds: 3), onTimeout: () {});
+        await settle(t, 600);
         await shot(t, '16-leaderboard-full');
         await scroll(t, -5000);
       }

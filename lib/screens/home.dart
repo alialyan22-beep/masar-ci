@@ -2101,7 +2101,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   Widget _leaderboardBlock() {
     // The strip is the page's own width, not the card's inside width, so it
     // moves edge to edge like the banner (Ali, 1 Jan).
-    final strip = (_lbJoined && _lbError == null && _lbRows.isNotEmpty)
+    // Shown to every student, joined or not (Ali, 1 Jan): joining only adds
+    // his own name to it, and the join button stays next to the strip.
+    final strip = (_lbError == null && _lbRows.isNotEmpty)
         ? Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: LeaderStrip(rows: _lbRows.map(mapOf).toList()),
@@ -2140,10 +2142,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                     filled: !_lbJoined),
           ),
           const SizedBox(height: 10),
-          if (!_lbJoined)
-            _emptyLine(tr('انضم لعرض ترتيب المشاركين'))
-          else if (_lbRows.isEmpty)
-            _emptyLine(tr('لا يوجد مشاركون بعد'))
+          if (_lbRows.isEmpty) _emptyLine(tr('لا يوجد مشاركون بعد'))
         ],
       ),
         ),

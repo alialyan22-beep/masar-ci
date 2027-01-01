@@ -39,8 +39,11 @@ class PlatformCourseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = courseCardColors(course);
-    final cbg = _hex(colors[2]) ?? Theme2.tint;
+    // Ali (2 Jan): the drawn card is the stand-in for the platform's own card
+    // picture, so it uses the same light face every other card has. A course
+    // whose palette is dark used to come out as a dark card with an unreadable
+    // badge next to white ones.
+    final cbg = Theme2.tint;
     // `badge = c.cardBadge || ctx.year` — the panel's badge, then the year.
     final badge = _s('cardBadge').isNotEmpty ? _s('cardBadge') : yearName;
     // `String(c.cardTitle || c.title).replace(/\u0640/g, '')` — the platform

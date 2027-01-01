@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../main.dart' show openWhatsApp;
 import '../ui.dart';
 import '../widgets/shell.dart';
+import '../widgets/book_card.dart';
 import '../i18n.dart';
 
 /// صفحة الكتاب: بتتفتح من كارت الكتاب في «الكتب والملازم».
@@ -73,79 +74,12 @@ class BookDetailView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: Theme2.card,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Theme2.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (image.isNotEmpty)
-                          AspectRatio(
-                            aspectRatio: 10 / 9,
-                            child: RemoteImage(image,
-                                height: double.infinity, fit: BoxFit.cover),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (title.isNotEmpty)
-                                Text(title,
-                                    style: TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.4,
-                                        color: Theme2.text)),
-                              if (chips.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    for (var i = 0; i < chips.length; i++)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFF1F5F9),
-                                          borderRadius:
-                                              BorderRadius.circular(99),
-                                          border: Border.all(
-                                              color: const Color(0xFFE2E8F0)),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                                i == 0
-                                                    ? Icons.bookmark
-                                                    : Icons.school,
-                                                size: 12,
-                                                color:
-                                                    const Color(0xFF334155)),
-                                            const SizedBox(width: 4),
-                                            Text(chips[i],
-                                                style: const TextStyle(
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    color:
-                                                        Color(0xFF334155))),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  // The platform's own card, the same one «كتبي» draws
+                  // (Ali, 1 Jan): the page used to take only the picture.
+                  BookCard(
+                    product: product,
+                    categoryName: categoryName,
+                    showButtons: false,
                   ),
                   const SizedBox(height: 14),
                   Container(

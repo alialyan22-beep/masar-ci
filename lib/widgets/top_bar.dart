@@ -234,19 +234,17 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   Widget _menuButton(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: menuOpen,
-      builder: (context, open, _) => Tooltip(
-        message: tr('القائمة'),
-        child: InkWell(
-          onTap: () => _menuSheet(context),
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(open ? Icons.close : Icons.menu,
-                size: 23, color: Theme2.navy.withOpacity(0.75)),
-          ),
+    // Ali (1 Jan): the button keeps its three bars whether the menu is open or
+    // not - it opens and closes, but the icon never turns into ✕.
+    return Tooltip(
+      message: tr('القائمة'),
+      child: InkWell(
+        onTap: () => _menuSheet(context),
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(Icons.menu, size: 23, color: Theme2.navy.withOpacity(0.75)),
         ),
       ),
     );

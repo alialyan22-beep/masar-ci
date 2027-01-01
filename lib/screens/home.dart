@@ -1911,8 +1911,10 @@ class _HomeViewState extends State<HomeView> {
           else if (_lbRows.isEmpty)
             _emptyLine(tr('لا يوجد مشاركون بعد'))
           else
-            for (var i = 0; i < _lbRows.length; i++)
-              _leaderRow(i + 1, mapOf(_lbRows[i])),
+            // Ali (1 Jan): one horizontal strip that keeps moving, each student
+            // a photo with his name under it; a touch stops it and lets the
+            // student drag it himself.
+            LeaderStrip(rows: _lbRows.map(mapOf).toList()),
         ],
       ),
     );
@@ -2058,6 +2060,117 @@ class _HomeViewState extends State<HomeView> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// «لوحة المتصدرين» as a moving strip: the students sit side by side in one
+/// row, the row slides on its own and never stops, and a finger on it pauses
+/// the slide so it can be dragged by hand (Ali, 1 Jan).
+class LeaderStrip extends StatefulWidget {
+  const LeaderStrip({super.key, required this.rows});
+  final List<Map<String, dynamic>> rows;
+
+  @override
+  State<LeaderStrip> createState() => _LeaderStripState();
+}
+
+class _LeaderStripState extends State<LeaderStrip> {
+  final ScrollController _c = ScrollController();
+  Timer? _timer;
+  Timer? _resume;
+  bool _held = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 40), (_) => _step());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _resume?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _step() {
+    if (!mounted || _held || !_c.hasClients) return;
+    final max = _c.position.maxScrollExtent;
+    if (max <= 0) return;
+    final next = _c.offset + 1.1;
+    _c.jumpTo(next >= max ? 0 : next);
+  }
+
+  void _pause() {
+    _resume?.cancel();
+    if (!_held) setState(() => _held = true);
+  }
+
+  void _resumeAfterTouch() {
+    _resume?.cancel();
+    _resume = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _held = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Twice the list, so the wrap from the end back to the start is not a jump
+    // through empty space.
+    final items = [...widget.rows, ...widget.rows];
+    return Listener(
+      onPointerDown: (_) => _pause(),
+      onPointerUp: (_) => _resumeAfterTouch(),
+      onPointerCancel: (_) => _resumeAfterTouch(),
+      child: SizedBox(
+        height: 96,
+        child: ListView.separated(
+          controller: _c,
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, i) {
+            final r = items[i];
+            final photo = strOf(r['photo']);
+            final mine = boolOf(r['mine']) == true;
+            return SizedBox(
+              width: 64,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  photo.isEmpty
+                      ? Container(
+                          height: 56,
+                          width: 56,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Theme2.cardAlt,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.person,
+                              size: 26, color: Theme2.muted),
+                        )
+                      : RemoteImage(Api.abs(photo),
+                          height: 56, width: 56, corner: 28),
+                  const SizedBox(height: 6),
+                  Text(tr('${strOf(r['firstName'])}${mine ? ' (أنت)' : ''}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: mine ? FontWeight.w800 : FontWeight.w600,
+                          color: Theme2.text)),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

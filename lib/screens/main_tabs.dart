@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../platform.dart';
 import '../ui.dart';
+import '../i18n.dart';
 import '../widgets/shell.dart';
 import '../widgets/contact_fab.dart';
 import '../widgets/top_bar.dart';
@@ -79,8 +81,38 @@ class _MainTabsState extends State<MainTabs> {
     if (mounted) setState(() => _index = appBottomTab.value);
   }
 
+  /// The phone's back button (Ali, 1 Jan): one step back through the screens
+  /// the student opened, and on the root a «اضغط مرة تانية للخروج» instead of
+  /// closing the app at the first tap.
+  DateTime? _lastBack;
+
+  Future<void> _handleBack(bool didPop) async {
+    if (didPop) return;
+    final now = DateTime.now();
+    final last = _lastBack;
+    if (last != null && now.difference(last) < const Duration(seconds: 2)) {
+      await SystemNavigator.pop();
+      return;
+    }
+    _lastBack = now;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr('اضغط مرة تانية للخروج')),
+      duration: const Duration(seconds: 2),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      // Screens pushed on top of the tabs still pop normally; this only takes
+      // over on the root.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) => _handleBack(didPop),
+      child: _scaffold(context),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       // The phone bottom bar is phone chrome: the desktop build navigates from
       // the top bar and the side menu, like the platform's own desktop layout.

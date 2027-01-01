@@ -1120,6 +1120,20 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
               PdfPagesView(paths: pages, title: tr('ملف الدرس'))));
       return;
     }
+    // No pages: say so. The file itself is not opened inside the app any more
+    // (Ali, 1 Jan).
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ShellScaffold(
+              title: tr('ملف الدرس'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: MessageView(
+                  title: tr('الصفحات مش متاحة'),
+                  detail: tr('صفحات الدرس مش موجودة على المنصة.'),
+                ),
+              ),
+            )));
+    return;
     final path = _filePath;
     if (path.isEmpty) return;
     setState(() => _busy = true);
@@ -1221,10 +1235,15 @@ class _LessonFileRowState extends State<LessonFileRow> {
     // The lesson's own pages first: the platform draws them as images and they
     // always open, while the PDF renderer refuses some files (Ali, 1 Jan).
     // Drawing the PDF stays as the fallback for a lesson with no pages.
-    if (widget.pages.isNotEmpty || widget.pdfPath.isEmpty) {
+    if (widget.pages.isNotEmpty) {
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) =>
               PdfPagesView(paths: widget.pages, title: tr(widget.label))));
+      return;
+    }
+    if (widget.pdfPath.isEmpty) {
+      // No pages and no file: one plain sentence, nothing to press.
+      await _noPages();
       return;
     }
     setState(() => _busy = true);
@@ -1242,6 +1261,21 @@ class _LessonFileRowState extends State<LessonFileRow> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _noPages() async {
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ShellScaffold(
+              title: tr(widget.label),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: MessageView(
+                  title: tr('الصفحات مش متاحة'),
+                  detail: tr('صفحات الدرس مش موجودة على المنصة.'),
+                ),
+              ),
+            )));
   }
 
   @override

@@ -1,0 +1,77 @@
+# Runs the Android build on a real emulator: signs in through the app's own
+# login screen and walks the student path (home, courses, course, lesson, video,
+# notifications), photographing each step. Everything here is free for a public
+# repository: no paid runners, no paid minutes.
+name: android-emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      login:
+        description: 'Student phone to sign in with'
+        required: true
+        default: ''
+      password:
+        description: 'Student password'
+        required: true
+        default: ''
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build the debug APK the emulator will run
+        run: flutter build apk --debug
+
+      - name: Run the app on the emulator and photograph each step
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048
+          script: |
+            adb install -r build/app/outputs/flutter-apk/app-debug.apk || true
+            adb shell pm grant com.alielian.app android.permission.POST_NOTIFICATIONS || true
+            flutter drive \
+              --driver=test_driver/integration_test.dart \
+              --target=integration_test/app_smoke_test.dart \
+              -d emulator-5554 \
+              --dart-define=SMOKE_LOGIN=${{ github.event.inputs.login }} \
+              --dart-define=SMOKE_PASS=${{ github.event.inputs.password }} 2>&1 | tee drive.log
+            echo "=== SMOKE SUMMARY ==="
+            grep -E "SMOKE (PASS|FAIL)" drive.log || true
+            adb logcat -d -t 400 > logcat.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-run
+          path: |
+            build/screenshots
+            drive.log
+            logcat.txt
+          if-no-files-found: warn

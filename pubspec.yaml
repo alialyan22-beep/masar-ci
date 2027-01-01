@@ -35,6 +35,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
   flutter_lints: ^4.0.0
   # Store package for Microsoft (MSIX). Only used by `dart run msix:create`
   # on a Windows runner; it adds nothing to the app itself.

@@ -2174,39 +2174,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                   : tr(
                       'عشان يوصلك إشعار أول ما ينزل درس جديد أو نتيجة امتحان.'),
               style: TextStyle(fontSize: 12, height: 1.7, color: Theme2.muted)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: PrimaryButton(tr('فعّل الإشعارات ليصلك كل جديد'),
-                      onTap: () async {
-                    final ok = await Push.askPermission();
-                    await _setNotifFlag('asked');
-                    if (!mounted) return;
-                    setState(() {});
-                    if (ok) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(tr('الإشعارات اتفعّلت'))));
-                    }
-                  }),
-                ),
-              ),
-              const SizedBox(width: 10),
-              TextButton(
-                onPressed: () async {
-                  setState(() => _notifLater = true);
-                  await _setNotifFlag('dismissed');
-                },
-                child: Text(tr('لاحقاً'),
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Theme2.muted)),
-              ),
-            ],
-          ),
+          // Ali (1 Jan): the two buttons are gone - the message alone stays.
+          // A button that did nothing was worse than no button at all.
         ],
       ),
     );

@@ -26,7 +26,8 @@ class MasarCourseCard extends StatelessWidget {
       this.showButtons = true,
       this.subjectName = '',
       this.locked = false,
-      this.imageHeight});
+      this.imageHeight,
+      this.forceRatio});
 
   /// The picture's width/height. «كورساتي» uses a flatter one so two cards fit
   /// on a screen (Ali, 28 Dec).
@@ -49,6 +50,10 @@ class MasarCourseCard extends StatelessWidget {
   /// A course that belongs to another grade: it is shown, but its call to
   /// action is shut (Ali, 1 Jan).
   final bool locked;
+
+  /// One ratio for every card in a grid, overriding the per-course one so all
+  /// the cards in a row are the same height (Ali, 2 Jan).
+  final double? forceRatio;
 
   /// A fixed height for the picture. A grid needs it: one course whose card
   /// picture is taller than its neighbours used to push its own title and
@@ -205,7 +210,8 @@ class MasarCourseCard extends StatelessWidget {
       top = AspectRatio(
         // The platform's own proportions for this card; the caller's ratio is
         // the fallback for a course with no cardAspect.
-        aspectRatio: course['cardAspect'] == null ? ratio : cardAspectOf(course),
+        aspectRatio:
+            forceRatio ?? (course['cardAspect'] == null ? ratio : cardAspectOf(course)),
         child: RemoteImage(picture,
             height: double.infinity,
             fit: BoxFit.cover,

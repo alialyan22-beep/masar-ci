@@ -96,7 +96,11 @@ class BookCard extends StatelessWidget {
       final side = align == 'left' || align == 'right' ? 5 * cq : 5 * cq;
       return Stack(
         children: [
-          if (auto)
+          // The white title sits on the picture, so the picture needs the
+          // platform's dark scrim under it whenever there is one. It used to be
+          // drawn only for `cardAuto` cards, which left a light book scan with
+          // white-on-white text (Ali, 1 Jan: «النص طالع أبيض على خلفية بيضا»).
+          if (image.isNotEmpty || auto)
             Positioned(
               top: 0,
               left: 0,

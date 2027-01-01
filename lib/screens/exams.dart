@@ -12,6 +12,7 @@ import '../api.dart';
 import '../session.dart';
 import '../widgets/search_box.dart';
 import '../ui.dart';
+import '../platform.dart';
 import 'courses.dart' show VideoBox;
 import 'pdf_view.dart';
 import '../widgets/shell.dart';
@@ -1035,10 +1036,16 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
   Widget _questionCard(int index, Map<String, dynamic> q) {
     final type = strOf(q['type']);
     final options = listOf(q['options']);
-    return CardBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    // Ali (1 Jan): on a desktop the question fills the page - bigger type, and
+    // the options take the room under it instead of a small stack at the top
+    // with half the page left empty.
+    final fill = kIsDesktop
+        ? (MediaQuery.sizeOf(context).height - 250).clamp(360.0, 980.0)
+        : 0.0;
+    final questionText = strOf(q['text']);
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
           Row(
             children: [
               Container(
@@ -1061,9 +1068,12 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
             ],
           ),
           const SizedBox(height: 6),
-          if (strOf(q['text']).isNotEmpty)
-            Text(strOf(q['text']),
-                style: const TextStyle(fontSize: 15, height: 1.8)),
+          if (questionText.isNotEmpty)
+            Text(questionText,
+                style: TextStyle(
+                    fontSize: kIsDesktop ? 23 : 15,
+                    height: kIsDesktop ? 1.9 : 1.8,
+                    fontWeight: kIsDesktop ? FontWeight.w600 : null)),
           if (strOf(q['image']).isNotEmpty) ...[
             const SizedBox(height: 8),
             RemoteImage(strOf(q['image']), height: 180),
@@ -1103,7 +1113,7 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
                 controller: _textCtl.putIfAbsent(
                     index, () => TextEditingController(text: _texts[index] ?? '')),
                 enableInteractiveSelection: false,
-                maxLines: 4,
+                maxLines: kIsDesktop ? 10 : 4,
                 onChanged: (v) {
                   _texts[index] = v;
                   _saveDraft();
@@ -1125,6 +1135,17 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
                 },
               ),
         ],
+    );
+    if (!kIsDesktop) return CardBox(child: body);
+    return CardBox(
+      child: SizedBox(
+        height: fill,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: SingleChildScrollView(child: body)),
+          ],
+        ),
       ),
     );
   }
@@ -1137,8 +1158,10 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        margin: EdgeInsets.only(bottom: kIsDesktop ? 16 : 10),
+        padding: EdgeInsets.symmetric(
+            horizontal: kIsDesktop ? 20 : 14,
+            vertical: kIsDesktop ? 20 : 14),
         decoration: BoxDecoration(
           color: selected ? Theme2.softBrand : Theme2.card,
           borderRadius: BorderRadius.circular(14),
@@ -1150,11 +1173,15 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
           children: [
             Icon(
               selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              size: 18,
+              size: kIsDesktop ? 24 : 18,
               color: selected ? Theme2.primary : Theme2.muted,
             ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
+            SizedBox(width: kIsDesktop ? 14 : 8),
+            Expanded(
+                child: Text(text,
+                    style: TextStyle(
+                        fontSize: kIsDesktop ? 18 : 14,
+                        height: kIsDesktop ? 1.5 : null))),
           ],
         ),
       ),

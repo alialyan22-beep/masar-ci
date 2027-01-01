@@ -728,14 +728,15 @@ Widget cardColumns(List<Widget> cards,
     {double maxCardWidth = 560,
     double gap = 12,
     double runGap = 12,
-    double minCardWidth = 330}) {
+    double minCardWidth = 330,
+    int? columns}) {
   if (cards.isEmpty) return const SizedBox.shrink();
   return LayoutBuilder(builder: (context, box) {
     final w = box.maxWidth;
     int fits(int n) => w >= minCardWidth * n + gap * (n - 1) ? n : 0;
     // Three across at most on a desktop window, like the website (Ali, 1 Jan);
     // a phone keeps its single column.
-    final limit = kIsDesktop ? 3 : 1;
+    final limit = kIsDesktop ? (columns ?? 3) : 1;
     var cols = limit;
     for (var n = limit; n >= 1; n--) {
       if (fits(n) != 0) {

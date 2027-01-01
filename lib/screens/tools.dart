@@ -198,7 +198,7 @@ class _ToolsViewState extends State<ToolsView> {
           // The same grid as «كتبي» on a desktop window: three cards across
           // instead of one narrow column (Ali, 1 Jan).
           if (kIsDesktop)
-            cardColumns([
+            cardColumns(columns: 2, [
               for (final t in studyTools())
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),

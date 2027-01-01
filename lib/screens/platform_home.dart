@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import '../platform.dart';
 import '../widgets/banner.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
@@ -64,7 +65,23 @@ class PlatformHomeView extends StatelessWidget {
                         MaterialPageRoute(
                             builder: (_) => const CatalogView()))),
                 const SizedBox(height: 8),
-                for (final c in courses.take(4)) _courseRow(context, mapOf(c)),
+                // Ali (1 Jan): every section of this page is a three-across
+                // grid with «عرض الكل», the same as the rest of the desktop.
+                if (kIsDesktop)
+                  cardColumns([
+                    for (final c in courses.take(3))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: MasarCourseCard(
+                          course: mapOf(c),
+                          onDetails: () => _openCourse(context, mapOf(c)),
+                          onPrimary: () => _openCourse(context, mapOf(c)),
+                        ),
+                      ),
+                  ])
+                else
+                  for (final c in courses.take(4))
+                    _courseRow(context, mapOf(c)),
               ],
 
               // 3) الكتب: أربعة و«عرض الكل».
@@ -75,20 +92,41 @@ class PlatformHomeView extends StatelessWidget {
                     onAction: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const BooksView()))),
                 const SizedBox(height: 8),
-                for (final b in products.take(4)) _bookRow(context, mapOf(b)),
+                if (kIsDesktop)
+                  cardColumns(
+                    runGap: 0,
+                    [
+                      for (final b in products.take(3))
+                        BookCard(
+                          product: mapOf(b),
+                          onTap: () => _openBook(context, mapOf(b)),
+                          onDetails: () => _openBook(context, mapOf(b)),
+                        ),
+                    ],
+                  )
+                else
+                  for (final b in products.take(4))
+                    _bookRow(context, mapOf(b)),
               ],
 
               // 4) المعلمون المتميزون: أربعة، و«عرض الكل» يفتح الباقي.
               if (teachers.isNotEmpty) ...[
                 const SizedBox(height: 20),
-                _ShowMore(
-                  title: tr('المعلمون المتميزون'),
-                  allLabel: tr('عرض الكل'),
-                  items: [
-                    for (final t in teachers) _teacherRow(context, mapOf(t)),
-                  ],
-                  initial: 4,
-                ),
+                if (kIsDesktop)
+                  _TeachersGrid(
+                    title: tr('المعلمون المتميزون'),
+                    allLabel: tr('عرض الكل'),
+                    teachers: teachers,
+                  )
+                else
+                  _ShowMore(
+                    title: tr('المعلمون المتميزون'),
+                    allLabel: tr('عرض الكل'),
+                    items: [
+                      for (final t in teachers) _teacherRow(context, mapOf(t)),
+                    ],
+                    initial: 4,
+                  ),
               ],
 
               // 5) آراء أولياء الأمور.
@@ -115,7 +153,25 @@ class PlatformHomeView extends StatelessWidget {
                 const SizedBox(height: 20),
                 SectionTitle(tr('المنصة الدولية')),
                 const SizedBox(height: 8),
-                for (final f in features) _featureRow(mapOf(f)),
+                // Ali (1 Jan): the six icons at the foot of the home page sit
+                // two to a row, three rows — not one column.
+                if (kIsDesktop)
+                  for (var i = 0; i < features.take(6).length; i += 2)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                            child: _featureRow(mapOf(features[i]))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: i + 1 < features.take(6).length
+                              ? _featureRow(mapOf(features[i + 1]))
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    )
+                else
+                  for (final f in features) _featureRow(mapOf(f)),
               ],
             ],
           );
@@ -144,6 +200,19 @@ class PlatformHomeView extends StatelessWidget {
                 color: Theme2.navy)),
       ),
     );
+  }
+
+  void _openCourse(BuildContext context, Map<String, dynamic> c) {
+    final id = strOf(c['id']);
+    if (id.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) =>
+            CourseDetailView(courseId: id, title: strOf(c['title']))));
+  }
+
+  void _openBook(BuildContext context, Map<String, dynamic> b) {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => BookDetailView(product: b)));
   }
 
   Widget _courseRow(BuildContext context, Map<String, dynamic> c) {
@@ -491,6 +560,110 @@ class _AdsStripState extends State<_AdsStrip> {
 
 /// A section that shows the first few rows and opens the rest behind
 /// «عرض الكل» (Ali, 1 Jan: four teachers, then the icon shows the rest).
+/// «المعلمون المتميزون» on a desktop: three teachers to a row, and «عرض
+/// الكل» opens the rest in the same grid (Ali, 1 Jan).
+class _TeachersGrid extends StatefulWidget {
+  const _TeachersGrid({
+    required this.title,
+    required this.allLabel,
+    required this.teachers,
+  });
+  final String title;
+  final String allLabel;
+  final List<dynamic> teachers;
+
+  @override
+  State<_TeachersGrid> createState() => _TeachersGridState();
+}
+
+class _TeachersGridState extends State<_TeachersGrid> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown =
+        _all ? widget.teachers : widget.teachers.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(widget.title,
+            action: _all ? null : widget.allLabel,
+            onAction: _all ? null : () => setState(() => _all = true)),
+        const SizedBox(height: 8),
+        cardColumns([
+          for (final t in shown)
+            Builder(builder: (c) {
+              final tt = mapOf(t);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _TeacherCard(teacher: tt),
+              );
+            }),
+        ]),
+      ],
+    );
+  }
+}
+
+class _TeacherCard extends StatelessWidget {
+  const _TeacherCard({required this.teacher});
+  final Map<String, dynamic> teacher;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = strOf(teacher['title']).isEmpty
+        ? strOf(teacher['name'])
+        : strOf(teacher['title']);
+    final subject = strOf(teacher['specialty']).isEmpty
+        ? strOf(teacher['subject'])
+        : strOf(teacher['specialty']);
+    final photo = strOf(teacher['image']).isEmpty
+        ? strOf(teacher['photo'])
+        : strOf(teacher['image']);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme2.border),
+      ),
+      child: Row(
+        children: [
+          ClipOval(
+            child: photo.isEmpty
+                ? Container(
+                    width: 46,
+                    height: 46,
+                    color: Theme2.softBrand,
+                    alignment: Alignment.center,
+                    child: Icon(Icons.person_outline, color: Theme2.primary),
+                  )
+                : RemoteImage(photo, width: 46, height: 46),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+                if (subject.isNotEmpty)
+                  Text(subject,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, color: Theme2.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ShowMore extends StatefulWidget {
   const _ShowMore({
     required this.title,

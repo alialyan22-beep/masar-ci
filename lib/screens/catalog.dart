@@ -1195,6 +1195,9 @@ class _FreeCoursesViewState extends State<FreeCoursesView> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: MasarCourseCard(
                       course: c,
+                      // Every free course on the platform is listed; one that
+                      // belongs to another grade is shown shut (Ali, 1 Jan).
+                      locked: !inMyGrade(c),
                       onDetails: () => openCourse(context, c),
                       onPrimary: () => openCourse(context, c),
                     ),

@@ -777,6 +777,7 @@ const Map<String, String> kEn = {
   'الكورسات المقترحة': 'Suggested courses',
   'الكتب المقترحة': 'Suggested books',
   'الكورس ده لجريد تاني': 'This course is for another grade',
+  'لجريد تاني': 'Another grade',
   'الكورس المجاني متاح لجريده بس.': 'This free course is for its own grade only.',
   'الكورس المجاني ده متاح لجريد \$grade بس.': 'This free course is for grade \$grade only.',
   'انتهت الجلسة. سجّل الدخول تاني وبعدها افتح الملف.': 'Your session ended. Sign in again, then open the file.',

@@ -24,7 +24,8 @@ class MasarCourseCard extends StatelessWidget {
       this.onDetails,
       this.onPrimary,
       this.showButtons = true,
-      this.subjectName = ''});
+      this.subjectName = '',
+      this.locked = false});
 
   /// The picture's width/height. «كورساتي» uses a flatter one so two cards fit
   /// on a screen (Ali, 28 Dec).
@@ -43,6 +44,10 @@ class MasarCourseCard extends StatelessWidget {
   /// The two buttons are drawn on the full-size card only; a small list
   /// thumbnail has no room for them.
   final bool showButtons;
+
+  /// A course that belongs to another grade: it is shown, but its call to
+  /// action is shut (Ali, 1 Jan).
+  final bool locked;
 
   /// The subject's name from the platform's lookups; the course payload itself
   /// carries only its id.
@@ -86,7 +91,8 @@ class MasarCourseCard extends StatelessWidget {
 
   /// «اسأل عن الاشتراك» and «قراءة المزيد», the two buttons under a card.
   /// Ali (30 Dec): a paid course never shows a buy button inside the app.
-  Widget _cardButtons({required bool free, bool enrolled = false}) {
+  Widget _cardButtons(
+      {required bool free, bool enrolled = false, bool locked = false}) {
     final label = enrolled
         ? 'ابدأ الكورس الآن'
         : (free ? 'مجاني' : 'اسأل عن الاشتراك');
@@ -116,19 +122,34 @@ class MasarCourseCard extends StatelessWidget {
             child: ElevatedButton(
               // A paid course is never bought inside the app: the button asks
               // the academy on its own WhatsApp, like the banner's.
-              onPressed: (enrolled || free) ? onPrimary : openWhatsApp,
+              // Another grade's free course is shown shut (Ali, 1 Jan).
+              onPressed:
+                  locked ? null : ((enrolled || free) ? onPrimary : openWhatsApp),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 elevation: 0,
-                backgroundColor: Theme2.primary,
+                backgroundColor: locked ? Theme2.muted : Theme2.primary,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              child: Text(tr(label),
-                  style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (locked) ...[
+                    const Icon(Icons.lock_outline,
+                        size: 12, color: Colors.white),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: Text(tr(locked ? 'لجريد تاني' : label),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -206,7 +227,8 @@ class MasarCourseCard extends StatelessWidget {
           if (showButtons)
             Padding(
               padding: const EdgeInsets.only(top: 9),
-              child: _cardButtons(free: free, enrolled: enrolled),
+              child: _cardButtons(
+                  free: free, enrolled: enrolled, locked: locked),
             ),
         ],
       ),

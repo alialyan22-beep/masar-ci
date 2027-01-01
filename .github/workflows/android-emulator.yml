@@ -4,17 +4,10 @@
 # repository: no paid runners, no paid minutes.
 name: android-emulator
 
+# The test student's phone and password are repo secrets (SMOKE_LOGIN,
+# SMOKE_PASS), so they never appear in this public file or in a run's inputs.
 on:
   workflow_dispatch:
-    inputs:
-      login:
-        description: 'Student phone to sign in with'
-        required: true
-        default: ''
-      password:
-        description: 'Student password'
-        required: true
-        default: ''
 
 jobs:
   smoke:
@@ -60,8 +53,8 @@ jobs:
               --driver=test_driver/integration_test.dart \
               --target=integration_test/app_smoke_test.dart \
               -d emulator-5554 \
-              --dart-define=SMOKE_LOGIN=${{ github.event.inputs.login }} \
-              --dart-define=SMOKE_PASS=${{ github.event.inputs.password }} 2>&1 | tee drive.log
+              --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' \
+              --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' 2>&1 | tee drive.log
             echo "=== SMOKE SUMMARY ==="
             grep -E "SMOKE (PASS|FAIL)" drive.log || true
             adb logcat -d -t 400 > logcat.txt || true

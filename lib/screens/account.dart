@@ -101,6 +101,8 @@ class _AccountViewState extends State<AccountView> {
         'firstName': _first.text.trim(),
         'lastName': _last.text.trim(),
         'email': _email.text.trim(),
+        // Ali (1 Jan): the governorate is the student's to change.
+        'governorateId': _governorateId,
       });
       await Session.i.refreshUser();
       if (!mounted) return;
@@ -173,10 +175,13 @@ class _AccountViewState extends State<AccountView> {
                   _locked(tr('فئة السنة الدراسية'),
                       _nameOf(_categories, _categoryId)),
                   _locked(tr('السنة الدراسية'), _nameOf(_years, _yearId)),
-                  // Ali (30 Dec): the governorate is shown only, like the
-                  // platform, and is not part of the save.
-                  _locked(tr('المحافظة'),
-                      _nameOf(_governorates, _governorateId)),
+                  // Ali (1 Jan): the student writes or changes his own
+                  // governorate and it is saved on his account.
+                  _dropdown(
+                      tr('المحافظة'),
+                      _governorateId,
+                      _governorates,
+                      (v) => setState(() => _governorateId = v)),
                 ],
                 const SizedBox(height: 6),
                 if (_error != null)

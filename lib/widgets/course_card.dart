@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../i18n.dart';
 import '../ui.dart';
+import 'auto_card.dart';
 
 /// The platform's own course card. The old drawn card (preset colours, the
 /// teacher's photo riding over the title, the 3:2 autocard.js layout) is gone
@@ -135,6 +136,13 @@ class MasarCourseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ali (1 Jan): a course without an uploaded picture gets the platform's
+    // own automatic card, element for element from `autocard.js` — not a card
+    // drawn here.
+    if (strOf(course['image']).isEmpty) {
+      return PlatformCourseCard(
+          course: course, yearName: yearName, cacheWidth: cacheWidth);
+    }
     // The platform's own course picture, exactly as the API gives it.
     if (strOf(course['image']).isNotEmpty) {
       // The platform's own card, top to bottom: the picture with its badge, the

@@ -40,6 +40,33 @@ class Api {
   /// a missing or empty block changes nothing.
   static Map<String, dynamic> get appSettings => _asMap(settings['app']);
 
+  /// The platform's card presets (`/api/public/card-presets`, also served in
+  /// `app-config`): id → [c1, c2, cbg]. The owner can change them on the
+  /// platform and the app follows without a new build; when the API has not
+  /// answered, the values copied from `autocard.js` stand in.
+  static Map<String, List<String>> cardPresets = Map<String, List<String>>.from(
+      cardPresetFallback);
+
+  /// The fifteen presets exactly as `autocard.js` ships them (name, c1, c2,
+  /// cbg). Used only until the platform's own list arrives.
+  static const Map<String, List<String>> cardPresetFallback = {
+    'peach': ['#ea580c', '#fdba74', '#FBF1F2'],
+    'red': ['#6c1e4a', '#d71e48', '#EE9EB0'],
+    'blue': ['#1e3a8a', '#2f7bf0', '#8BB5F7'],
+    'green': ['#14532d', '#22a559', '#6FC593'],
+    'purple': ['#4c1d95', '#a24ee8', '#CFA3F3'],
+    'orange': ['#9a3412', '#fbbf24', '#FBBF24'],
+    'teal': ['#134e4a', '#14b8a6', '#45C7B9'],
+    'dark': ['#111827', '#4b5563', '#B0B4BA'],
+    'sky': ['#0284c7', '#7dd3fc', '#7DD3FC'],
+    'pink': ['#db2777', '#f9a8d4', '#F9A8D4'],
+    'gold': ['#d97706', '#fcd34d', '#FCD34D'],
+    'mint': ['#059669', '#6ee7b7', '#6EE7B7'],
+    'lavender': ['#7c3aed', '#c4b5fd', '#C4B5FD'],
+    'lime': ['#65a30d', '#bef264', '#BEF264'],
+    'aqua': ['#0891b2', '#67e8f9', '#67E8F9'],
+  };
+
   static Map<String, dynamic> get appBrand => _asMap(appSettings['brand']);
   static Map<String, dynamic> get appContact => _asMap(appSettings['contact']);
   static Map<String, dynamic> get appTexts => _asMap(appSettings['texts']);
@@ -73,6 +100,29 @@ class Api {
       // The app block rides at the top level of the same answer.
       final app = _asMap(l['app']);
       if (app.isNotEmpty) settings['app'] = app;
+      await loadCardPresets();
+    } catch (_) {}
+  }
+
+  /// The platform's own preset table; a failed call keeps the shipped copy, so
+  /// a card always has colours.
+  static Future<void> loadCardPresets() async {
+    try {
+      final l = await publicGet('/api/public/card-presets');
+      final rawRows = l['presets'];
+      final rows = rawRows is List ? rawRows : const [];
+      final out = <String, List<String>>{};
+      for (final r in rows) {
+        final m = _asMap(r);
+        final id = '${m['id'] ?? ''}'.trim();
+        if (id.isEmpty) continue;
+        out[id] = [
+          '${m['c1'] ?? ''}'.trim(),
+          '${m['c2'] ?? ''}'.trim(),
+          '${m['cbg'] ?? ''}'.trim(),
+        ];
+      }
+      if (out.isNotEmpty) cardPresets = out;
     } catch (_) {}
   }
 

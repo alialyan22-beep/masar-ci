@@ -14,6 +14,7 @@ import 'certificates.dart';
 import 'courses.dart';
 import 'exams.dart';
 import 'live.dart';
+import 'day_tools.dart';
 import 'search.dart';
 import 'tools_study.dart';
 import '../widgets/banner.dart';
@@ -79,6 +80,11 @@ class _HomeViewState extends State<HomeView> {
   /// «تحدي النحو اليومي» — the same payload the tool itself reads, so the card
   /// on the dashboard and the screen behind it show the same question.
   Map<String, dynamic>? _grammar;
+
+  /// The platform's one-shot summary of the day's blocks (`/api/student/
+  /// day-blocks`): which of تحدي النحو / قاعدة اليوم / فيديو اليوم / أخطائي
+  /// exist for this student right now.
+  Map<String, dynamic>? _dayBlocks;
 
   /// The real courses behind «كورسات مقترحة» at the end of the dashboard.
   List<Map<String, dynamic>> _suggested = [];
@@ -171,6 +177,7 @@ class _HomeViewState extends State<HomeView> {
         _loading = false;
       });
       _loadGrammar();
+      _loadDayBlocks();
       _readBanners();
       _loadLeaderboard();
       _loadSuggested();
@@ -1187,21 +1194,55 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
-  /// The new tools in Ali's order — تحدي النحو اليومي، قاعدة اليوم، فيديو
-  /// اليوم، أخطائي — as small stacked rows (icon + name) inside one compact
-  /// card, each opening its own screen. Ali (1 Jan): they must not take the
-  /// space of a big card, and a tool the platform has not sent yet simply does
-  /// not appear.
+  Future<void> _loadDayBlocks() async {
+    try {
+      final r = await Api.get('/api/student/day-blocks');
+      if (!mounted) return;
+      setState(() => _dayBlocks = r);
+    } catch (_) {
+      // The rows fall back to the grammar endpoint alone.
+    }
+  }
+
+  /// The four daily tools in Ali's order — تحدي النحو اليومي، قاعدة اليوم،
+  /// فيديو اليوم، أخطائي — as small stacked rows inside one compact card, each
+  /// opening its own screen. A block the platform answers with `null` does not
+  /// appear at all.
   List<Widget> _newToolsBlocks() {
+    final b = _dayBlocks;
     final rows = <Widget>[];
-    final g = _grammar;
-    if (g != null && boolOf(g['empty']) != true) {
-      rows.add(_toolRow(Icons.spellcheck, tr('تحدي النحو اليومي'),
+    final hasGrammar = b == null
+        ? (_grammar != null && boolOf(_grammar!['empty']) != true)
+        : b['grammar'] != null;
+    if (hasGrammar) {
+      rows.add(_toolRow(
+          Icon(Icons.spellcheck, size: 18, color: Theme2.primary),
+          tr('تحدي النحو اليومي'),
           () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const GrammarView()))));
     }
-    // «قاعدة اليوم» و«فيديو اليوم» و«أخطائي» take their place here, in this
-    // order, the moment the platform exposes them.
+    if (b?['rule'] != null) {
+      rows.add(_toolRow(_dayCardIcon(), tr('قاعدة اليوم'),
+          () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const RuleOfDayView()))));
+    }
+    if (b?['video'] != null) {
+      rows.add(_toolRow(
+          Icon(Icons.ondemand_video_outlined,
+              size: 18, color: Theme2.primary),
+          tr('فيديو اليوم'),
+          () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const VideoOfDayView()))));
+    }
+    if (b?['mistakes'] != null) {
+      final count = intOf(mapOf(b!['mistakes'])['count']) ?? 0;
+      rows.add(_toolRow(
+          Icon(Icons.error_outline, size: 18, color: Theme2.primary),
+          tr('أخطائي'),
+          () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MistakesView())),
+          badge: count > 0 ? '$count' : null));
+    }
     if (rows.isEmpty) return const [];
     return [
       Padding(
@@ -1214,14 +1255,37 @@ class _HomeViewState extends State<HomeView> {
     ];
   }
 
+  /// «قاعدة اليوم»'s own mark (Ali, 1 Jan): a card with two lines inside it,
+  /// drawn at the same 18px box and weight as the other rows' icons.
+  Widget _dayCardIcon() => SizedBox(
+        width: 18,
+        height: 18,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme2.primary, width: 1.6),
+            borderRadius: BorderRadius.circular(3.5),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4.5),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(height: 1.6, color: Theme2.primary),
+              Container(height: 1.6, color: Theme2.primary),
+            ],
+          ),
+        ),
+      );
+
   /// One compact tool row: a small icon, the tool's own name, and a chevron.
-  Widget _toolRow(IconData icon, String label, VoidCallback onTap) => InkWell(
+  Widget _toolRow(Widget icon, String label, VoidCallback onTap,
+          {String? badge}) =>
+      InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: Theme2.primary),
+              icon,
               const SizedBox(width: 10),
               Expanded(
                 child: Text(label,
@@ -1232,6 +1296,22 @@ class _HomeViewState extends State<HomeView> {
                         fontWeight: FontWeight.w700,
                         color: Theme2.navy)),
               ),
+              if (badge != null) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFDE2E7),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(badge,
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFB0203F))),
+                ),
+                const SizedBox(width: 6),
+              ],
               Icon(Icons.chevron_left, size: 16, color: Theme2.muted),
             ],
           ),

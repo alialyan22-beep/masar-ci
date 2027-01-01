@@ -1,0 +1,576 @@
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+import '../api.dart';
+import '../i18n.dart';
+import '../main.dart' show openUrl;
+import '../ui.dart';
+import '../widgets/shell.dart';
+
+/// The three daily tools the platform's control panel feeds: «قاعدة اليوم»,
+/// «فيديو اليوم» و«أخطائي». Everything they show comes from the platform's own
+/// endpoints; the app keeps no copy of the content.
+
+// ---------------------------------------------------------------------------
+// قاعدة اليوم — GET /api/student/rule-of-day
+// ---------------------------------------------------------------------------
+
+class RuleOfDayView extends StatefulWidget {
+  const RuleOfDayView({super.key});
+
+  @override
+  State<RuleOfDayView> createState() => _RuleOfDayViewState();
+}
+
+class _RuleOfDayViewState extends State<RuleOfDayView> {
+  Map<String, dynamic> _d = const {};
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Api.get('/api/student/rule-of-day');
+      if (!mounted) return;
+      setState(() {
+        _d = r;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('تعذر تحميل البطاقة');
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = _d['card'] == null ? null : mapOf(_d['card']);
+    final kind = strOf(card?['kind']);
+    final image = strOf(card?['image']);
+    final rule = strOf(card?['rule']);
+    final example = strOf(card?['example']);
+    return ShellScaffold(
+      title: tr('قاعدة اليوم'),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          if (_loading)
+            const LoadingBox()
+          else if (_error != null)
+            MessageView(
+                title: tr('مش قادر أحمّل البطاقة'),
+                detail: _error,
+                actionTitle: tr('جرب تاني'),
+                onAction: _load)
+          else if (card == null)
+            MessageView(
+                icon: '📇',
+                title: tr('قاعدة اليوم'),
+                detail: tr('مفيش بطاقة النهاردة'))
+          else ...[
+            if (strOf(card['title']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(strOf(card['title']),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Theme2.navy)),
+              ),
+            // The card itself, at the full width of the screen.
+            if (kind == 'image' && image.isNotEmpty)
+              CardBox(
+                padding: const EdgeInsets.all(6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: RemoteImage(image,
+                      height: MediaQuery.of(context).size.width * 1.1,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      cacheWidth: 1200),
+                ),
+              ),
+            if (rule.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: CardBox(
+                  child: Text(rule,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          fontSize: 15, height: 1.9, color: Theme2.navy)),
+                ),
+              ),
+            if (example.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: CardBox(
+                  child: Text(example,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          fontSize: 14, height: 1.9, color: Theme2.muted)),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// فيديو اليوم — GET /api/student/video-of-day
+// ---------------------------------------------------------------------------
+
+class VideoOfDayView extends StatefulWidget {
+  const VideoOfDayView({super.key});
+
+  @override
+  State<VideoOfDayView> createState() => _VideoOfDayViewState();
+}
+
+class _VideoOfDayViewState extends State<VideoOfDayView> {
+  Map<String, dynamic> _d = const {};
+  bool _loading = true;
+  String? _error;
+  Player? _player;
+  VideoController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Api.get('/api/student/video-of-day');
+      if (!mounted) return;
+      setState(() {
+        _d = r;
+        _loading = false;
+      });
+      final v = _d['video'] == null ? null : mapOf(_d['video']);
+      if (v != null && strOf(v['kind']) == 'file') {
+        final url = strOf(v['fileUrl']);
+        if (url.isNotEmpty) await _openFile(url);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('تعذر تحميل الفيديو');
+        _loading = false;
+      });
+    }
+  }
+
+  /// A file the platform hosts plays inside the app, on the same player the
+  /// lessons use (the cookie is required for /m/ links).
+  Future<void> _openFile(String url) async {
+    try {
+      MediaKit.ensureInitialized();
+      final player = Player();
+      final controller = VideoController(player);
+      _player = player;
+      _controller = controller;
+      await player.open(
+        Media(Api.abs(url), httpHeaders: {
+          'cookie': Api.cookieHeader,
+          'user-agent': Api.userAgent,
+          'accept-language': 'ar',
+        }),
+      );
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('الفيديو مش راضي يشتغل'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _d['video'] == null ? null : mapOf(_d['video']);
+    final kind = strOf(v?['kind']);
+    final link = kind == 'file' ? strOf(v?['fileUrl']) : strOf(v?['url']);
+    return ShellScaffold(
+      title: tr('فيديو اليوم'),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          if (_loading)
+            const LoadingBox()
+          else if (_error != null)
+            MessageView(
+                title: tr('مش قادر أحمّل الفيديو'),
+                detail: _error,
+                actionTitle: tr('جرب تاني'),
+                onAction: _load)
+          else if (v == null)
+            MessageView(
+                icon: '🎬',
+                title: tr('فيديو اليوم'),
+                detail: tr('مفيش فيديو النهاردة'))
+          else ...[
+            if (strOf(v['title']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(strOf(v['title']),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Theme2.navy)),
+              ),
+            if (kind == 'file' && _controller != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Video(controller: _controller!),
+                ),
+              )
+            else if (link.isNotEmpty)
+              CardBox(
+                child: Column(
+                  children: [
+                    Icon(Icons.play_circle_fill,
+                        size: 56, color: Theme2.primary),
+                    const SizedBox(height: 10),
+                    PrimaryButton(tr('شاهد الفيديو'),
+                        onTap: () => openUrl(link)),
+                  ],
+                ),
+              ),
+            if (strOf(v['desc']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(strOf(v['desc']),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: 14, height: 1.8, color: Theme2.muted)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// أخطائي — GET /api/student/mistakes + POST /api/student/mistakes/quiz
+// ---------------------------------------------------------------------------
+
+/// The platform's `answer` is a single index or a list of them (a question with
+/// more than one right answer).
+List<int> answerIndexes(dynamic raw) {
+  if (raw is List) {
+    return raw.map((e) => intOf(e)).whereType<int>().toList();
+  }
+  final one = intOf(raw);
+  return one == null ? const [] : [one];
+}
+
+class MistakesView extends StatefulWidget {
+  const MistakesView({super.key});
+
+  @override
+  State<MistakesView> createState() => _MistakesViewState();
+}
+
+class _MistakesViewState extends State<MistakesView> {
+  Map<String, dynamic> _d = const {};
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await Api.get('/api/student/mistakes');
+      if (!mounted) return;
+      setState(() {
+        _d = r;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : tr('تعذر تحميل الأخطاء');
+        _loading = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get _active =>
+      listOf(_d['active']).map(mapOf).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _active;
+    return ShellScaffold(
+      title: tr('أخطائي'),
+      child: RefreshIndicator(
+        color: Theme2.primary,
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+          children: [
+            if (_loading)
+              const LoadingBox()
+            else if (_error != null)
+              MessageView(
+                  title: tr('مش قادر أحمّل الأخطاء'),
+                  detail: _error,
+                  actionTitle: tr('جرب تاني'),
+                  onAction: _load)
+            else if (active.isEmpty)
+              MessageView(
+                  icon: '✅',
+                  title: tr('أخطائي'),
+                  detail: tr('مفيش أخطاء محفوظة'))
+            else ...[
+              CardBox(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(tr('عدد الأخطاء: ${active.length}'),
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Theme2.navy)),
+                    ),
+                    SizedBox(
+                      width: 132,
+                      child: PrimaryButton(tr('امتحن أخطائي'),
+                          onTap: () async {
+                            await Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) =>
+                                    MistakesQuizView(mistakes: active)));
+                            _load();
+                          }),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (final m in active) ...[
+                _mistakeCard(m),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _mistakeCard(Map<String, dynamic> m) {
+    final options = listOf(m['options']).map((e) => '$e').toList();
+    final right = answerIndexes(m['answer']);
+    final picked =
+        listOf(m['picked']).map((e) => intOf(e)).whereType<int>().toSet();
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (strOf(m['examTitle']).isNotEmpty)
+            Text(strOf(m['examTitle']),
+                style: TextStyle(fontSize: 11.5, color: Theme2.muted)),
+          const SizedBox(height: 6),
+          Text(strOf(m['text']),
+              style: TextStyle(
+                  fontSize: 14.5, height: 1.8, color: Theme2.navy)),
+          const SizedBox(height: 8),
+          for (var i = 0; i < options.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Icon(
+                    right.contains(i)
+                        ? Icons.check_circle
+                        : (picked.contains(i)
+                            ? Icons.cancel
+                            : Icons.circle_outlined),
+                    size: 17,
+                    color: right.contains(i)
+                        ? const Color(0xFF16A34A)
+                        : (picked.contains(i)
+                            ? const Color(0xFFB0203F)
+                            : Theme2.muted),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(options[i],
+                        style: TextStyle(
+                            fontSize: 13.5, color: Theme2.navy)),
+                  ),
+                ],
+              ),
+            ),
+          if (strOf(m['explain']).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(strOf(m['explain']),
+                  style: TextStyle(
+                      fontSize: 13, height: 1.8, color: Theme2.muted)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «امتحن أخطائي»: the same questions again, one answer each, then the
+/// platform's own result (`total`, `correct`, `details`).
+class MistakesQuizView extends StatefulWidget {
+  const MistakesQuizView({super.key, required this.mistakes});
+  final List<Map<String, dynamic>> mistakes;
+
+  @override
+  State<MistakesQuizView> createState() => _MistakesQuizViewState();
+}
+
+class _MistakesQuizViewState extends State<MistakesQuizView> {
+  final Map<String, int> _picked = {};
+  bool _busy = false;
+  Map<String, dynamic>? _result;
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final answers = <String, int>{};
+      for (final m in widget.mistakes) {
+        final id = strOf(m['id']);
+        final p = _picked[id];
+        if (id.isNotEmpty && p != null) answers[id] = p;
+      }
+      final r = await Api.post('/api/student/mistakes/quiz', {'answers': answers});
+      if (!mounted) return;
+      setState(() {
+        _result = r;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e is ApiException ? e.message : tr('حصل خطأ'))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _result;
+    return ShellScaffold(
+      title: tr('امتحن أخطائي'),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+        children: [
+          if (r != null) ...[
+            CardBox(
+              child: Column(
+                children: [
+                  Text(tr('نتيجتك: ${intOf(r['correct']) ?? 0} من ${intOf(r['total']) ?? 0}'),
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Theme2.navy)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final d in listOf(r['details']).map(mapOf))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: CardBox(
+                  child: Row(
+                    children: [
+                      Icon(
+                          boolOf(d['ok']) == true
+                              ? Icons.check_circle
+                              : Icons.cancel,
+                          size: 18,
+                          color: boolOf(d['ok']) == true
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFB0203F)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(strOf(d['explain']),
+                            style: TextStyle(
+                                fontSize: 13, height: 1.8, color: Theme2.navy)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ] else ...[
+            for (final m in widget.mistakes) ...[
+              CardBox(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(strOf(m['text']),
+                        style: TextStyle(
+                            fontSize: 14.5, height: 1.8, color: Theme2.navy)),
+                    const SizedBox(height: 8),
+                    for (var i = 0;
+                        i < listOf(m['options']).length;
+                        i++)
+                      RadioListTile<int>(
+                        value: i,
+                        // ignore: deprecated_member_use
+                        groupValue: _picked[strOf(m['id'])],
+                        // ignore: deprecated_member_use
+                        onChanged: (v) => setState(() {
+                          if (v != null) _picked[strOf(m['id'])] = v;
+                        }),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${listOf(m['options'])[i]}',
+                            style: TextStyle(fontSize: 13.5)),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            PrimaryButton(tr('تسليم الامتحان'),
+                onTap: _busy ? null : _submit, busy: _busy),
+          ],
+        ],
+      ),
+    );
+  }
+}

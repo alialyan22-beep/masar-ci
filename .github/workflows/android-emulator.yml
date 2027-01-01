@@ -30,6 +30,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libpulse0 libnss3 || true
           sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2 || true
+          # The emulator window is Qt; without these the runner image has no
+          # display plugin and qemu dies before the device ever appears.
+          sudo apt-get install -y libxcb-cursor0 libxkbcommon-x11-0 xvfb || true
 
       - uses: actions/setup-java@v4
         with:
@@ -63,7 +66,7 @@ jobs:
           profile: pixel_6
           emulator-boot-timeout: 900
           disable-animations: false
-          emulator-options: -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048
+          emulator-options: -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk || true
             adb shell pm grant com.alielian.app android.permission.POST_NOTIFICATIONS || true

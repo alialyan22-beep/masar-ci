@@ -776,6 +776,8 @@ const Map<String, String> kEn = {
   'لاحقاً': 'Later',
   'الكورسات المقترحة': 'Suggested courses',
   'الكتب المقترحة': 'Suggested books',
+  'الوضع الليلي': 'Dark mode',
+  'الوضع النهاري': 'Light mode',
   'الكورس ده لجريد تاني': 'This course is for another grade',
   'لجريد تاني': 'Another grade',
   'الكورس المجاني متاح لجريده بس.': 'This free course is for its own grade only.',

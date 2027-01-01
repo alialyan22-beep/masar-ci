@@ -17,6 +17,7 @@ import '../screens/catalog.dart';
 import '../screens/contact.dart';
 import '../screens/menu.dart';
 import '../i18n.dart';
+import '../theme.dart';
 
 /// The top bar from the current Android app (Ali's reference screenshot):
 /// profile photo on the right, then the notification bell,
@@ -68,6 +69,18 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
                       _avatar(context),
                       const SizedBox(width: 10),
                       Expanded(child: _titleArea(context)),
+                      // Ali (1 Jan): one tap between the light and the dark
+                      // direction; the choice is kept on the device.
+                      _iconButton(
+                          ThemeCtl.isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          ThemeCtl.isDark
+                              ? tr('الوضع النهاري')
+                              : tr('الوضع الليلي'),
+                          () => ThemeCtl.set(
+                              ThemeCtl.isDark ? ThemeCtl.light : ThemeCtl.dark)),
+                      const SizedBox(width: 8),
                       _iconButton(Icons.notifications_none, tr('الإشعارات'), () {
                         onNotifications?.call();
                       }),

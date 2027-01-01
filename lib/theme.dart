@@ -127,13 +127,15 @@ class Pal {
   static const Pal dark = Pal(
     name: 'dark',
     brightness: Brightness.dark,
-    bg: Color(0xFF0B0B10),
-    card: Color(0xFF16161D),
-    cardAlt: Color(0xFF1E1E27),
+    // Ali (1 Jan): dark, not black - a deep plum charcoal that stays easy on
+    // the eye and keeps the rose as the one bright thing on the page.
+    bg: Color(0xFF16121B),
+    card: Color(0xFF1F1A26),
+    cardAlt: Color(0xFF272130),
     tint: Color(0xFF2A1622),
-    text: Color(0xFFF4F4F6),
-    muted: Color(0xFF9A9AA8),
-    border: Color(0xFF2A2A36),
+    text: Color(0xFFF5F1F7),
+    muted: Color(0xFFA79FB3),
+    border: Color(0xFF332C3D),
     navy: Color(0xFFEDEAF3),
     primary: Color(0xFFF43F5E),
     primaryDeep: Color(0xFFBE123C),

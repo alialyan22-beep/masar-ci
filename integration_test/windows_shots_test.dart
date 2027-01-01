@@ -101,6 +101,17 @@ void main() {
     await settle(t, 900);
   }
 
+  /// The dashboard is a lazy list: a section that is off screen is not built,
+  /// so it is not found until the page is walked down to it.
+  Future<bool> scrollUntil(WidgetTester t, Finder f,
+      {int steps = 14, double dy = 400}) async {
+    for (var i = 0; i < steps; i++) {
+      if (f.evaluate().isNotEmpty) return true;
+      await scroll(t, dy);
+    }
+    return f.evaluate().isNotEmpty;
+  }
+
   Future<void> rail(WidgetTester t, IconData icon) async {
     await dismiss(t);
     final f = find.byIcon(icon);
@@ -201,6 +212,22 @@ void main() {
     // 17 — the banner is a strip across the page
     await shot(t, '17-banner-strip');
 
+    // 20 — the dark direction, from the same dashboard, one tap on the top bar
+    try {
+      final moon = find.byIcon(Icons.dark_mode_outlined);
+      if (moon.evaluate().isEmpty) throw 'no theme toggle in the top bar';
+      await t.tap(moon.first);
+      await settle(t, 1800);
+      await shot(t, '20-dashboard-dark');
+      final sun = find.byIcon(Icons.light_mode_outlined);
+      if (sun.evaluate().isNotEmpty) {
+        await t.tap(sun.first);
+        await settle(t, 1500);
+      }
+    } catch (e) {
+      debugPrint('SHOT FAIL 20 :: $e');
+    }
+
     // 10 — the dashboard's suggested courses and books, three across
     try {
       await scrollTo(t, 'الكورسات المقترحة');
@@ -258,9 +285,8 @@ void main() {
     try {
       await openMenuItem(t, 'الكورسات المجانية');
       await settle(t, 2500);
-      // The page opens on its header; the three free courses sit under it, so
-      // the picture is taken with the whole first row in view.
-      await scroll(t, 300);
+      // The page opens on its header with the first row of free courses right
+      // under it, so nothing is scrolled away before the picture.
       await shot(t, '07-free-courses-3');
       await back(t);
     } catch (e) {
@@ -271,6 +297,8 @@ void main() {
     // the account has joined, so it is found by its widget, never by the text
     // (the side menu carries the same label and used to steal the shot).
     try {
+      await scroll(t, -5000);
+      await scrollUntil(t, find.byType(LeaderStrip));
       final strip = find.byType(LeaderStrip);
       if (strip.evaluate().isEmpty) {
         debugPrint('SHOT NOTE no leaderboard strip: this account has not joined');
@@ -293,6 +321,8 @@ void main() {
     // 19 — فيديو اليوم playing inside the app, no page in between. It is a
     // row on the dashboard, not an entry in the side menu.
     try {
+      await scroll(t, -5000);
+      await scrollUntil(t, find.text('فيديو اليوم'));
       final row = find.text('فيديو اليوم');
       if (row.evaluate().isEmpty) throw 'no فيديو اليوم row on the dashboard';
       await t.tap(row.first);

@@ -81,10 +81,39 @@ String get academyTelegram {
   return raw.startsWith('+') ? raw : '+$raw';
 }
 
-String get academyMessenger =>
-    Api.contactValue('messenger', kMessenger).trim().isEmpty
-        ? kMessenger
-        : Api.contactValue('messenger', kMessenger).trim();
+/// The Messenger handle, cleaned to a plain username or numeric page id: the
+/// platform may send a bare handle, an m.me link or a facebook.com link.
+String get academyMessenger {
+  final raw = Api.contactValue('messenger', kMessenger).trim().isEmpty
+      ? kMessenger
+      : Api.contactValue('messenger', kMessenger).trim();
+  return messengerHandle(raw);
+}
+
+/// Strips whatever shape the platform sent down to the handle itself.
+String messengerHandle(String raw) {
+  var v = raw.trim();
+  v = v.replaceAll(RegExp(r'^https?://'), '');
+  v = v.replaceAll(
+      RegExp(r'^(www\.)?(m\.me|m\.facebook\.com|facebook\.com|messenger\.com|www\.messenger\.com)/'),
+      '');
+  v = v.split('?').first.split('#').first;
+  v = v.replaceAll(RegExp(r'/+$'), '');
+  return v;
+}
+
+/// The two addresses a Messenger tap uses (Ali, 1 Jan). The app's own scheme
+/// only understands a numeric page id; a username goes through m.me, which
+/// Android opens in Messenger when it is installed and in the browser when it
+/// is not, so the tap never dead-ends.
+({String? app, String web}) messengerTargets(String handle) {
+  final h = messengerHandle(handle);
+  final numeric = RegExp(r'^[0-9]+$').hasMatch(h);
+  return (
+    app: numeric ? 'fb-messenger://user-thread/$h' : null,
+    web: 'https://m.me/$h',
+  );
+}
 
 String get academyEmail {
   final v = Api.contactValue('email', kEmail).trim();
@@ -98,9 +127,23 @@ Future<void> openWhatsApp() => openAppOrWeb(
 Future<void> openTelegram() => openAppOrWeb(
     'tg://resolve?phone=$academyTelegram', 'https://t.me/+$academyTelegram');
 
-Future<void> openMessenger() => openAppOrWeb(
-    'fb-messenger://user-thread/$academyMessenger',
-    'https://m.me/$academyMessenger');
+Future<void> openMessenger() async {
+  final t = messengerTargets(academyMessenger);
+  if (t.app != null) {
+    await openAppOrWeb(t.app!, t.web);
+    return;
+  }
+  try {
+    if (await launchUrl(Uri.parse(t.web),
+        mode: LaunchMode.externalApplication)) {
+      return;
+    }
+  } catch (_) {}
+  // Last resort: let the platform pick any handler, so the tap never dies.
+  try {
+    await launchUrl(Uri.parse(t.web));
+  } catch (_) {}
+}
 
 Future<void> openEmail() => openAppOrWeb(
     tr('mailto:$academyEmail?subject=${Uri.encodeComponent('استفسار')}'),

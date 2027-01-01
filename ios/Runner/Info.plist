@@ -51,5 +51,10 @@
 	<string>نحتاج الوصول لصورك عشان تختار صورة أو ملف ترفعه على المنصة.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>نحتاج الكاميرا عشان تصوّر واجب أو ملف وترفعه على المنصة.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>fb-messenger</string>
+		<string>fb</string>
+	</array>
 </dict>
 </plist>

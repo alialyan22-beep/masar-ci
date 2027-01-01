@@ -70,9 +70,12 @@ if ($h -ne 0) {
     if ($w -ne $h) { [Win32]::ShowWindow($w, 6) | Out-Null }
   }
   [Win32]::ShowWindow($h, 9) | Out-Null
-  [Win32]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x43) | Out-Null
+  # The store wants 1920x1080. The runner's screen is smaller, so the window is
+  # made bigger than the screen on purpose and painted with PrintWindow, which
+  # asks the app to draw itself instead of copying pixels off the display.
+  [Win32]::SetWindowPos($h, [IntPtr](-1), 0, 0, 1920, 1080, 0x0040) | Out-Null
   [Win32]::SetForegroundWindow($h) | Out-Null
-  Start-Sleep -Seconds 8
+  Start-Sleep -Seconds 10
 
   Write-Host "after bring-up  exited: $($p.HasExited)  iconic: $([Win32]::IsIconic($h))  visible: $([Win32]::IsWindowVisible($h))"
   $r = New-Object Win32+RECT
@@ -106,6 +109,14 @@ if ($h -ne 0) {
     $g.ReleaseHdc($hdc)
     $g.Dispose()
     $bmp.Save("$PWD\shot-window.png", [System.Drawing.Imaging.ImageFormat]::Png)
+    # Exactly 1920x1080, whatever the screen could show.
+    $out = New-Object System.Drawing.Bitmap 1920, 1080
+    $og = [System.Drawing.Graphics]::FromImage($out)
+    $og.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $og.DrawImage($bmp, 0, 0, 1920, 1080)
+    $og.Dispose()
+    $out.Save("$PWD\shot-1920.png", [System.Drawing.Imaging.ImageFormat]::Png)
+    $out.Dispose()
     $bmp.Dispose()
 
     # What the screen actually shows inside the window rectangle.

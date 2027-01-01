@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../platform.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -107,22 +109,20 @@ List<BannerText> bannerTextsFromSettings(Map<String, dynamic> settings) {
   final out = <BannerText>[];
   for (final m in raw) {
     if (m is! Map) continue;
-    final kind = (m['kind'] ?? m['type'] ?? 'text').toString().trim().toLowerCase();
+    final kind =
+        (m['kind'] ?? m['type'] ?? 'text').toString().trim().toLowerCase();
     final on = m['on'] ?? m['enabled'] ?? true;
     if (on == false || on == 'false' || on == 0 || on == '0') continue;
-    final img = (m['img'] ??
-            m['image'] ??
-            m['pic'] ??
-            m['src'] ??
-            m['cover'] ??
-            '')
-        .toString()
-        .trim();
+    final img =
+        (m['img'] ?? m['image'] ?? m['pic'] ?? m['src'] ?? m['cover'] ?? '')
+            .toString()
+            .trim();
     final t = (m['t'] ?? m['text'] ?? m['title'] ?? '').toString().trim();
     final url = (m['url'] ?? m['link'] ?? m['btnLink'] ?? '').toString().trim();
     // `image` and `course` both carry a picture; a course slide also carries
     // its own words and its link, so it is drawn the same way.
-    if (img.isNotEmpty && (kind == 'image' || kind == 'course' || kind != 'text')) {
+    if (img.isNotEmpty &&
+        (kind == 'image' || kind == 'course' || kind != 'text')) {
       out.add(BannerText(image: img, url: url, text: t));
       continue;
     }
@@ -330,8 +330,7 @@ class _BannerMarqueeState extends State<BannerMarquee> {
                       controller: _pc,
                       // `bannerDirection`: «right» is the platform's own
                       // direction, so the next slide comes in from the left.
-                      reverse:
-                          widget.direction.trim().toLowerCase() != 'left',
+                      reverse: widget.direction.trim().toLowerCase() != 'left',
                       itemCount: items.length,
                       onPageChanged: (i) => setState(() => _page = i),
                       itemBuilder: (context, i) => _slide(
@@ -368,7 +367,8 @@ class _BannerMarqueeState extends State<BannerMarquee> {
   /// One slide of the banner: the owner's line (a title and the lines under
   /// it), or one of his pictures. Everything is scaled down to fit, so no
   /// word is ever cut.
-  Widget _slide(BannerText t, double h, Color ink, double size, double lineSize) {
+  Widget _slide(
+      BannerText t, double h, Color ink, double size, double lineSize) {
     final body = _slideBody(t, h, ink, size, lineSize);
     final url = t.url.trim();
     if (url.isEmpty) return body;
@@ -516,7 +516,9 @@ class _MarqueeImageState extends State<_MarqueeImage> {
     final b = _bytes;
     if (b == null) return const SizedBox.shrink();
     return Image.memory(b,
-        fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium);
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium);
   }
 }
 
@@ -614,7 +616,8 @@ bool bannerMarqueeFromSettings(Map<String, dynamic> settings) {
 
 /// The hairline's width in pixels (`bannerBorderWidth`); 0 draws none.
 double bannerBorderWidthFromSettings(Map<String, dynamic> settings) {
-  final n = double.tryParse('${settings['bannerBorderWidth'] ?? ''}'.trim()) ?? 0;
+  final n =
+      double.tryParse('${settings['bannerBorderWidth'] ?? ''}'.trim()) ?? 0;
   if (n <= 0) return 0;
   return n.clamp(0.0, 6.0);
 }
@@ -704,8 +707,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
 
   late PageController _controller;
 
-  int get _firstPage =>
-      widget.ads.isEmpty ? 0 : widget.ads.length * _loops;
+  int get _firstPage => widget.ads.isEmpty ? 0 : widget.ads.length * _loops;
 
   /// A poster is shown whole, so its height comes from its own proportions
   /// (width / ratio), capped so it never eats the screen.
@@ -759,8 +761,8 @@ class _BannerCarouselState extends State<BannerCarousel> {
   void _start() {
     _timer?.cancel();
     if (_reduce || widget.ads.length < 2) return;
-    _timer = Timer.periodic(
-        Duration(seconds: widget.seconds), (_) => _advance());
+    _timer =
+        Timer.periodic(Duration(seconds: widget.seconds), (_) => _advance());
   }
 
   /// The next ad: always the page after the one on screen, never a jump back
@@ -792,64 +794,69 @@ class _BannerCarouselState extends State<BannerCarousel> {
     // keeps the picture's own proportions, up to 260.
     final poster = ads[_page.clamp(0, ads.length - 1)].isPoster;
     return LayoutBuilder(builder: (context, cons) {
-    final ratio = _ratios[_page] ?? 16 / 9;
-    final posterH = math.min(260.0, cons.maxWidth / (ratio <= 0 ? 16 / 9 : ratio));
-    return AnimatedContainer(
-      duration: _fade,
-      // With more than one ad the dots take the bottom strip, and the short
-      // banner needs those few pixels back or the button is cut off.
-      height: poster
-          ? posterH
-          : (widget.compact ? (ads.length > 1 ? 158 : 150) : 216),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Listener(
-              onPointerDown: (_) => _pause(),
-              onPointerUp: (_) => _resume(),
-              child: PageView.builder(
-                controller: _controller,
-                onPageChanged: (i) =>
-                    setState(() => _page = i % ads.length),
-                itemBuilder: (context, i) => _ad(ads[i % ads.length]),
+      final ratio = _ratios[_page] ?? 16 / 9;
+      final posterH =
+          math.min(260.0, cons.maxWidth / (ratio <= 0 ? 16 / 9 : ratio));
+      return AnimatedContainer(
+        duration: _fade,
+        // With more than one ad the dots take the bottom strip, and the short
+        // banner needs those few pixels back or the button is cut off.
+        // On a desktop window the banner is a strip across the page, so it
+        // keeps its own proportions instead of a phone-shaped 216 px box
+        // (Ali, 1 Jan).
+        height: poster
+            ? posterH
+            : (widget.compact
+                ? (ads.length > 1 ? 158 : 150)
+                : (kIsDesktop ? math.min(320.0, cons.maxWidth / 4.2) : 216)),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Listener(
+                onPointerDown: (_) => _pause(),
+                onPointerUp: (_) => _resume(),
+                child: PageView.builder(
+                  controller: _controller,
+                  onPageChanged: (i) => setState(() => _page = i % ads.length),
+                  itemBuilder: (context, i) => _ad(ads[i % ads.length]),
+                ),
               ),
             ),
-          ),
-          // The dots live inside the banner, on the photo, a finger's width
-          // above the bottom edge. One ad means no dots at all.
-          if (ads.length > 1)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 12,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < ads.length; i++)
-                    AnimatedContainer(
-                      duration: _fade,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: i == _page ? 18 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i == _page
-                            ? Colors.white
-                            : Colors.white.withOpacity(0.45),
-                        borderRadius: BorderRadius.circular(3),
-                        boxShadow: const [
-                          BoxShadow(
-                              color: Color(0x40000000),
-                              blurRadius: 3,
-                              offset: Offset(0, 1)),
-                        ],
+            // The dots live inside the banner, on the photo, a finger's width
+            // above the bottom edge. One ad means no dots at all.
+            if (ads.length > 1)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 12,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < ads.length; i++)
+                      AnimatedContainer(
+                        duration: _fade,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: i == _page ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i == _page
+                              ? Colors.white
+                              : Colors.white.withOpacity(0.45),
+                          borderRadius: BorderRadius.circular(3),
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Color(0x40000000),
+                                blurRadius: 3,
+                                offset: Offset(0, 1)),
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
     });
   }
 
@@ -867,18 +874,16 @@ class _BannerCarouselState extends State<BannerCarousel> {
             if (ad.isPoster)
               ColoredBox(
                 color: const Color(0xFF1A0A12),
-                child: _image(ad,
-                    poster: true,
-                    onRatio: (r) {
-                      final i = widget.ads.indexOf(ad);
-                      if (i < 0 || _ratios[i] == r) return;
-                      setState(() => _ratios[i] = r);
-                    }),
+                child: _image(ad, poster: true, onRatio: (r) {
+                  final i = widget.ads.indexOf(ad);
+                  if (i < 0 || _ratios[i] == r) return;
+                  setState(() => _ratios[i] = r);
+                }),
               )
             else
               ImageFiltered(
-                imageFilter:
-                    ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10, tileMode: ui.TileMode.clamp),
+                imageFilter: ui.ImageFilter.blur(
+                    sigmaX: 10, sigmaY: 10, tileMode: ui.TileMode.clamp),
                 child: _image(ad),
               ),
             // The text stays readable over any photo Ali picks. A poster
@@ -1022,9 +1027,8 @@ class _BannerCarouselState extends State<BannerCarousel> {
         .toList();
     // «/user/checkout/store~7»: the item's id rides on the last piece, so the
     // path still names the page it belongs to.
-    final target = parts.isEmpty
-        ? ''
-        : parts.last.trim().toLowerCase().split('~').first;
+    final target =
+        parts.isEmpty ? '' : parts.last.trim().toLowerCase().split('~').first;
     switch (target) {
       case 'courses':
       case 'catalog':
@@ -1066,8 +1070,8 @@ class _BannerCarouselState extends State<BannerCarousel> {
         break;
       case 'home':
         // «الرئيسية» is a screen of its own now, opened from the side menu.
-        Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => const PlatformHomeView()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const PlatformHomeView()));
         break;
       case 'account':
       case 'profile':
@@ -1076,8 +1080,8 @@ class _BannerCarouselState extends State<BannerCarousel> {
       case 'live':
       case 'live-sessions':
       case 'sessions':
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const LiveListView()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const LiveListView()));
         break;
       case 'blog':
       case 'magazine':
@@ -1094,12 +1098,12 @@ class _BannerCarouselState extends State<BannerCarousel> {
             .push(MaterialPageRoute(builder: (_) => const MessagesView()));
         break;
       case 'notifications':
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const NotificationsView()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const NotificationsView()));
         break;
       case 'certificates':
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const CertificatesView()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const CertificatesView()));
         break;
       case 'contact':
         Navigator.of(context)
@@ -1143,8 +1147,8 @@ class _WholeImageState extends State<_WholeImage> {
   void _resolve() {
     final old = _stream;
     if (old != null && _listener != null) old.removeListener(_listener!);
-    final stream = NetworkImage(widget.url).resolve(
-        createLocalImageConfiguration(context));
+    final stream = NetworkImage(widget.url)
+        .resolve(createLocalImageConfiguration(context));
     late final ImageStreamListener listener;
     listener = ImageStreamListener((info, _) {
       final w = info.image.width.toDouble();

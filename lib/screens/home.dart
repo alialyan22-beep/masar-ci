@@ -619,6 +619,14 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
+            // The owner's own picture banners: a strip across the page that
+            // changes every `bannerInterval` seconds, the way the website
+            // shows them (Ali, 1 Jan). Nothing is drawn when the panel has no
+            // banner.
+            if (_bannerShown) ...[
+              BannerCarousel(ads: _ads, seconds: _bannerSeconds),
+              const SizedBox(height: 12),
+            ],
             // Ali (1 Jan): the moving ad strip is the first thing on the
             // page, above everything - the panel's image banner and the live
             // banner are not above it.

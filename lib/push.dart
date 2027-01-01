@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
@@ -23,10 +24,18 @@ import 'i18n.dart';
 /// for the signed-in student; the app shows it in the phone's notification
 /// tray when it is closed, and as a small banner when it is open. Tapping it
 /// opens the screen the notification points at.
-/// Runs when a message arrives while the app is closed. The system draws the
-/// notification itself; this handler only keeps the app's side ready.
+/// Runs when a message arrives while the app is closed. A message that carries
+/// a `notification` block is drawn by Android itself; a data-only one is drawn
+/// here, because otherwise nothing would ever reach the status bar.
 @pragma('vm:entry-point')
-Future<void> pushBackgroundHandler(RemoteMessage message) async {}
+Future<void> pushBackgroundHandler(RemoteMessage message) async {
+  if (message.notification != null) return;
+  await Push.showLocal(
+    title: '${message.data['title'] ?? ''}',
+    body: '${message.data['body'] ?? message.data['message'] ?? ''}',
+    payload: '${message.data['link'] ?? ''}',
+  );
+}
 
 class Push {
   Push._();
@@ -37,6 +46,82 @@ class Push {
 
   static bool _ready = false;
   static String? _token;
+
+  /// The same channel id the manifest names as Firebase's default, so an
+  /// in-app notification and a pushed one share one channel (importance HIGH,
+  /// which is what makes it show in the status bar).
+  static const String channelId = 'masar_default';
+  static const String channelName = 'إشعارات مسار';
+  static const String channelDesc = 'إشعارات الحصص والامتحانات والرسائل';
+
+  static final FlutterLocalNotificationsPlugin _local =
+      FlutterLocalNotificationsPlugin();
+
+  static bool _localReady = false;
+
+  /// Creates the channel and prepares the plugin. Safe to call more than once.
+  static Future<void> _initLocal() async {
+    if (_localReady) return;
+    const android = AndroidInitializationSettings('@drawable/ic_stat_masar');
+    const ios = DarwinInitializationSettings();
+    await _local.initialize(
+      const InitializationSettings(android: android, iOS: ios, macOS: ios),
+      // Tapping the notification opens the screen the platform pointed at.
+      onDidReceiveNotificationResponse: (r) => openLink(r.payload ?? ''),
+    );
+    if (Platform.isAndroid) {
+      final ch = AndroidNotificationChannel(
+        channelId,
+        channelName,
+        description: channelDesc,
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+        showBadge: true,
+      );
+      await _local
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(ch);
+    }
+    _localReady = true;
+  }
+
+  /// Draws a real notification in the status bar. Used for a message that
+  /// arrives while the app is open (Firebase never draws those itself) and for
+  /// a data-only message while the app is closed.
+  static Future<void> showLocal({
+    required String title,
+    required String body,
+    String payload = '',
+  }) async {
+    if (title.isEmpty && body.isEmpty) return;
+    try {
+      await _initLocal();
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription: channelDesc,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@drawable/ic_stat_masar',
+          styleInformation: BigTextStyleInformation(''),
+        ),
+        iOS: DarwinNotificationDetails(),
+        macOS: DarwinNotificationDetails(),
+      );
+      await _local.show(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        title.isEmpty ? channelName : title,
+        body.isEmpty ? null : body,
+        details,
+        payload: payload,
+      );
+    } catch (_) {
+      // A refused permission or a missing plugin never breaks the app.
+    }
+  }
 
   /// The one topic every student is subscribed to, so the platform can send an
   /// announcement to all of them without knowing their tokens.
@@ -55,6 +140,7 @@ class Push {
 
       await _askOnce(messaging);
       await _subscribeOnce(messaging);
+      await _initLocal();
 
       if (Platform.isAndroid) {
         await FirebaseMessaging.instance
@@ -173,9 +259,17 @@ class Push {
   }
 
   static void _onForeground(RemoteMessage m) {
-    final title = m.notification?.title ?? '';
-    final body = m.notification?.body ?? '';
+    final title = m.notification?.title ??
+        '${m.data['title'] ?? ''}';
+    final body = m.notification?.body ??
+        '${m.data['body'] ?? m.data['message'] ?? ''}';
     if (title.isEmpty && body.isEmpty) return;
+    // The status bar first: Firebase does not draw a notification for a message
+    // that arrives while the app is open, so the app draws it itself.
+    showLocal(
+        title: title,
+        body: body,
+        payload: '${m.data['link'] ?? ''}');
     final messenger = messengerKey.currentState;
     if (messenger == null) return;
     messenger.showSnackBar(

@@ -442,6 +442,33 @@ class Api {
     return full;
   }
 
+  /// Signs several paths in **one** request (`files` is the field the platform
+  /// reads) and returns path → signed link. A path the platform did not answer
+  /// for is simply absent, so the caller can say so plainly.
+  static Future<Map<String, String>> mediaUrls(List<String> paths) async {
+    final want = paths
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && !e.startsWith('http') && !e.startsWith('/m/'))
+        .toList();
+    if (want.isEmpty) return const {};
+    try {
+      final r = await post('/api/media/sign', {'files': want});
+      final map = r['map'];
+      if (map is! Map) return const {};
+      final out = <String, String>{};
+      map.forEach((k, v) {
+        final signed = '$v'.trim();
+        if (signed.isEmpty) return;
+        final full = signed.startsWith('http') ? signed : base + signed;
+        out['$k'] = full;
+        _mediaCache['$k'] = full;
+      });
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Drops a cached signed link, e.g. after the player got a 403.
   static void forgetMedia(String path) => _mediaCache.remove(path);
 

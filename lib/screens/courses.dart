@@ -661,6 +661,9 @@ Future<List<int>> downloadLessonFile(Map<String, dynamic> lesson) async {
   final pdf = strOf(lesson['pdfUrl']).trim();
   if (pdf.isNotEmpty) {
     final signed = await Api.mediaUrl(pdf);
+    if (signed.isEmpty) {
+      throw ApiException(tr('توقيع الملف رجع فاضي — كود 200'));
+    }
     if (signed.isNotEmpty) {
       try {
         return await Api.download(signed);
@@ -1260,7 +1263,12 @@ class _LessonFileRowState extends State<LessonFileRow> {
 /// signed-in client (the /m/ link needs the session cookie), so an
 /// Image.network — which sends no cookie — would come out white.
 class SignedImage extends StatefulWidget {
-  const SignedImage({super.key, required this.path, this.fit = BoxFit.contain});
+  const SignedImage(
+      {super.key, required this.path, this.fit = BoxFit.contain, this.signed = ''});
+
+  /// The signed link, when the screen already asked for all of them in one
+  /// request. Empty means this widget signs its own path.
+  final String signed;
   final String path;
   final BoxFit fit;
 
@@ -1284,8 +1292,10 @@ class _SignedImageState extends State<SignedImage> {
       // them, so signing them came back empty and the card said «تعذر تجهيز
       // الصفحة» instead of showing the picture.
       final raw = widget.path;
-      var signed = raw;
-      if (!raw.startsWith('http') && !raw.startsWith('/img/')) {
+      var signed = widget.signed.isNotEmpty ? widget.signed : raw;
+      if (widget.signed.isEmpty &&
+          !raw.startsWith('http') &&
+          !raw.startsWith('/img/')) {
         final s = await Api.mediaUrl(raw);
         if (s.isNotEmpty) signed = s;
       }
@@ -1338,6 +1348,22 @@ class _PdfPagesViewState extends State<PdfPagesView> {
   final _page = PageController();
   int _index = 0;
 
+  /// Every page signed in one request, so opening a lesson is one round trip
+  /// instead of one per page (Ali, 1 Jan).
+  Map<String, String> _signed = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _sign();
+  }
+
+  Future<void> _sign() async {
+    final map = await Api.mediaUrls(widget.paths);
+    if (!mounted) return;
+    setState(() => _signed = map);
+  }
+
   @override
   void dispose() {
     _page.dispose();
@@ -1373,7 +1399,10 @@ class _PdfPagesViewState extends State<PdfPagesView> {
                 itemBuilder: (_, i) => ZoomBox(
                   key: ValueKey(i),
                   onSwipe: _go,
-                  child: Center(child: SignedImage(path: widget.paths[i])),
+                  child: Center(
+                      child: SignedImage(
+                          path: widget.paths[i],
+                          signed: _signed[widget.paths[i]] ?? '')),
                 ),
               ),
             ),

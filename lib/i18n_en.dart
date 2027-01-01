@@ -784,6 +784,7 @@ const Map<String, String> kEn = {
   'اتحمّل \$n بايت وفشل العرض': 'Downloaded \$n bytes and the view failed',
   'فشل التحميل — كود \$n': 'Download failed - code \$n',
   'مش قادر أعرض الملف على الجهاز ده': 'This device cannot show the file',
+  'توقيع الملف رجع فاضي — كود 200': 'The file signing came back empty - code 200',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

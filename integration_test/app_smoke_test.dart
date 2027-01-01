@@ -25,6 +25,25 @@ void main() {
     }
   }
 
+  /// The app pops its own dialogs (an exam result, a notice) the moment a
+  /// student signs in. They sit over the page and swallow the next tap, so
+  /// every step starts by closing whatever is open.
+  Future<void> dismiss(WidgetTester t) async {
+    for (var round = 0; round < 3; round++) {
+      var tapped = false;
+      for (final label in const ['تمام', 'لاحقاً', 'لاحقا', 'إغلاق', 'متابعة', 'موافق']) {
+        final b = find.text(label);
+        if (b.evaluate().isNotEmpty) {
+          await t.tap(b.first);
+          await settle(t, 700);
+          tapped = true;
+          break;
+        }
+      }
+      if (!tapped) break;
+    }
+  }
+
   Future<bool> waitFor(WidgetTester t, Finder f,
       {int seconds = 30}) async {
     final end = DateTime.now().add(Duration(seconds: seconds));
@@ -55,11 +74,14 @@ void main() {
       }
     }
 
+    final failures = <String>[];
     Future<void> step(String name, Future<void> Function() body) async {
       try {
+        await dismiss(t);
         await body();
         debugPrint('SMOKE PASS step $name');
       } catch (e) {
+        failures.add(name);
         debugPrint('SMOKE FAIL step $name :: $e');
       }
     }
@@ -85,14 +107,19 @@ void main() {
       if (!ok) throw 'still not signed in';
     });
     await settle(t, 2500);
+    await dismiss(t);
+    await settle(t, 800);
     await shot('02-home');
 
     await step('courses-tab', () async {
       await t.tap(find.text('كورساتي').last);
       await settle(t, 2500);
-      if (!await waitFor(t, find.text('كورساتي'), seconds: 10)) {
-        throw 'courses tab did not open';
+      if (anyCard().evaluate().isEmpty) {
+        await dismiss(t);
+        await t.tap(find.text('كورساتي').last);
+        await settle(t, 2500);
       }
+      if (anyCard().evaluate().isEmpty) throw 'no course cards after tapping كورساتي';
     });
     await shot('03-courses');
 
@@ -129,5 +156,9 @@ void main() {
       await settle(t, 3000);
     });
     await shot('07-notifications');
+
+    // The run fails loudly when a step did not work, so the workflow's status
+    // is the answer and not only the printed lines.
+    expect(failures, isEmpty, reason: 'failed steps: ${failures.join(', ')}');
   });
 }

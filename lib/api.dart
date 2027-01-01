@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
@@ -306,6 +307,42 @@ class Api {
       throw ApiException(tr('تعذر تحميل الملف'), r.statusCode);
     }
     return r.bodyBytes;
+  }
+
+  /// Card pictures the platform renders (`/card/:id.png?v=…`). The version in
+  /// the address changes when the owner edits the card on the platform, and
+  /// the ETag lets an unchanged picture answer 304 instead of sending the
+  /// bytes again.
+  static final Map<String, Uint8List> _imageCache = {};
+  static final Map<String, String> _imageEtag = {};
+
+  /// One card picture, through the signed-in session. Null when it cannot be
+  /// had (offline, 404, an empty body), so the caller can fall back.
+  static Future<Uint8List?> downloadImage(String path) async {
+    final p = path.trim();
+    if (p.isEmpty) return null;
+    final hit = _imageCache[p];
+    try {
+      final uri = _uri(p);
+      final headers = Map<String, String>.from(_headers());
+      final etag = _imageEtag[p];
+      if (hit != null && etag != null && etag.isNotEmpty) {
+        headers['If-None-Match'] = etag;
+      }
+      final r = await httpClient
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 45));
+      if (r.statusCode == 304 && hit != null) return hit;
+      if (r.statusCode >= 400) return hit;
+      final body = r.bodyBytes;
+      if (body.isEmpty) return hit;
+      final newTag = r.headers['etag'] ?? '';
+      _imageCache[p] = body;
+      if (newTag.isNotEmpty) _imageEtag[p] = newTag;
+      return body;
+    } catch (_) {
+      return hit;
+    }
   }
 
   static final Map<String, String> _mediaCache = {};

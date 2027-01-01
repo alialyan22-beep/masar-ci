@@ -347,19 +347,31 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
   Uint8List? _bytes;
   bool _failed = false;
 
+  /// The course's own `cardImage` (the platform sends `/card/:id.png?v=…`),
+  /// or the base the platform publishes in `app-config` (`cardImageBase`).
+  /// Nothing is guessed here: no address from the platform, no picture.
   String _url() {
-    for (final k in const ['cardImage', 'cardImageUrl', 'cardPng']) {
-      final v = '${widget.course[k] ?? ''}'.trim();
-      if (v.isNotEmpty) return v;
-    }
-    // A template the platform can send instead of a full link per course.
-    final tpl = '${Api.appSettings['cardImage'] ?? Api.settings['cardImage'] ?? ''}'
-        .trim();
+    final own = '${widget.course['cardImage'] ?? ''}'.trim();
+    if (own.isNotEmpty) return own;
+    final base =
+        '${Api.appSettings['cardImageBase'] ?? Api.settings['cardImageBase'] ?? ''}'
+            .trim();
     final id = '${widget.course['id'] ?? ''}'.trim();
-    if (tpl.isNotEmpty && tpl.contains('{id}') && id.isNotEmpty) {
-      return tpl.replaceAll('{id}', id);
+    if (base.isNotEmpty && id.isNotEmpty) {
+      return base.endsWith('/') ? '$base$id.png' : '$base/$id.png';
     }
     return '';
+  }
+
+  /// The platform's own proportions for this kind of card (`cardAspect`), 3:2
+  /// for a course until it sends one.
+  double _aspect() {
+    final v = widget.course['cardAspect'] ??
+        Api.appSettings['cardAspect'] ??
+        Api.settings['cardAspect'];
+    final n = double.tryParse('${v ?? ''}'.trim()) ?? 0;
+    if (n <= 0.2 || n > 6) return 3 / 2;
+    return n;
   }
 
   @override
@@ -386,13 +398,13 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
       return;
     }
     try {
-      final bytes = await Api.download(url);
+      final bytes = await Api.downloadImage(url);
       if (!mounted) return;
-      if (bytes.isEmpty) {
+      if (bytes == null || bytes.isEmpty) {
         setState(() => _failed = true);
         return;
       }
-      setState(() => _bytes = Uint8List.fromList(bytes));
+      setState(() => _bytes = bytes);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -404,9 +416,9 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
     if (b != null) {
       // The platform's own card picture, whole, with nothing drawn on it.
       return AspectRatio(
-        aspectRatio: 3 / 2,
+        aspectRatio: _aspect(),
         child: Image.memory(b,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium),
       );

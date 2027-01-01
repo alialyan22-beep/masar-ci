@@ -1050,9 +1050,7 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
         ? (MediaQuery.sizeOf(context).height * 0.78).clamp(360.0, 1100.0)
         : 0.0;
     final questionText = strOf(q['text']);
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    final parts = <Widget>[
           Row(
             children: [
               Container(
@@ -1078,7 +1076,7 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
           if (questionText.isNotEmpty)
             Text(questionText,
                 style: TextStyle(
-                    fontSize: kIsDesktop ? 23 : 15,
+                    fontSize: kIsDesktop ? 29 : 15,
                     height: kIsDesktop ? 1.9 : 1.8,
                     fontWeight: kIsDesktop ? FontWeight.w600 : null)),
           if (strOf(q['image']).isNotEmpty) ...[
@@ -1141,17 +1139,22 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
                   _saveDraft();
                 },
               ),
-        ],
+    ];
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: parts,
     );
     if (!kIsDesktop) return CardBox(child: body);
+    // Desktop: the question and its choices are spread over the whole card, so
+    // the page never shows a short question on top and half a page of nothing
+    // under it (Ali, 1 Jan).
     return CardBox(
       child: SizedBox(
         height: fill,
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: SingleChildScrollView(child: body)),
-          ],
+          children: parts,
         ),
       ),
     );
@@ -1167,8 +1170,8 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
       child: Container(
         margin: EdgeInsets.only(bottom: kIsDesktop ? 16 : 10),
         padding: EdgeInsets.symmetric(
-            horizontal: kIsDesktop ? 20 : 14,
-            vertical: kIsDesktop ? 20 : 14),
+            horizontal: kIsDesktop ? 22 : 14,
+            vertical: kIsDesktop ? 24 : 14),
         decoration: BoxDecoration(
           color: selected ? Theme2.softBrand : Theme2.card,
           borderRadius: BorderRadius.circular(14),
@@ -1180,14 +1183,14 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
           children: [
             Icon(
               selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              size: kIsDesktop ? 24 : 18,
+              size: kIsDesktop ? 26 : 18,
               color: selected ? Theme2.primary : Theme2.muted,
             ),
             SizedBox(width: kIsDesktop ? 14 : 8),
             Expanded(
                 child: Text(text,
                     style: TextStyle(
-                        fontSize: kIsDesktop ? 18 : 14,
+                        fontSize: kIsDesktop ? 21 : 14,
                         height: kIsDesktop ? 1.5 : null))),
           ],
         ),

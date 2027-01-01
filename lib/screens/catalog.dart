@@ -36,6 +36,16 @@ class CoursePrice extends StatelessWidget {
   }
 }
 
+/// A course belongs to the student when it carries no grade at all or carries
+/// his own grade. Ali (1 Jan): KG1/KG2 shows to its own students only - the
+/// same rule everywhere, «كورساتي» and «الكورسات المجانية» included.
+bool inMyGrade(Map<String, dynamic> c) {
+  final cy = strOf(c['yearId']);
+  final my = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
+  if (cy.isEmpty || my.isEmpty) return true;
+  return cy == my;
+}
+
 /// Ali (1 Jan): a free course opens its content at once - no data page and no
 /// «اسأل عن الاشتراك». The platform's own free-enrol joins in one call
 /// (POST /api/student/free-enroll) and the course opens straight after it.
@@ -1023,6 +1033,7 @@ class _FreeCoursesViewState extends State<FreeCoursesView> {
             .where((c) => c['active'] != false)
             .where((c) =>
                 boolOf(c['isFree']) == true || (numOf(c['price']) ?? 0) <= 0)
+            .where(inMyGrade)
             .toList();
         _loading = false;
       });

@@ -139,11 +139,13 @@ class _CoursesViewState extends State<CoursesView> {
     for (final c in _allCourses) {
       // Ali (30 Dec): a course with no grade is open to everyone; one with a
       // grade other than the student's is never shown.
-      final cy = strOf(c['yearId']);
-      if (cy.isNotEmpty && myYear.isNotEmpty && cy != myYear) continue;
+      if (!inMyGrade(c)) continue;
       out[strOf(c['id'])] = Map<String, dynamic>.from(c);
     }
     for (final c in _courses.map(mapOf)) {
+      // The student's own list is filtered by the same rule (Ali, 1 Jan): a
+      // KG1/KG2 course never shows up for a Grade 4 student.
+      if (!inMyGrade(c)) continue;
       final id = strOf(c['id']);
       final base = out[id] ?? <String, dynamic>{};
       final merged = Map<String, dynamic>.from(base)..addAll(c);

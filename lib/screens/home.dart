@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import '../main.dart' show openUrl;
 import '../platform.dart';
+import '../push.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'catalog.dart';
@@ -68,6 +70,10 @@ class _HomeViewState extends State<HomeView> {
   List<dynamic> _exams = [];
   bool _loading = true;
   String? _error;
+
+  /// The id of the session being opened from today's banner, so a double tap
+  /// cannot fire two join requests.
+  String? _joiningLive;
 
   /// The real courses behind «كورسات مقترحة» at the end of the dashboard.
   List<Map<String, dynamic>> _suggested = [];
@@ -437,6 +443,10 @@ class _HomeViewState extends State<HomeView> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
+            // Ali (1 Jan): a live session scheduled for today sits at the very
+            // top, above everything else, with its own title and one button
+            // that opens it. No session today, no banner.
+            _liveTodayBanner(),
             // The owner panel's red strip, the same words the platform scrolls
             // above its own home page (Ali, 31 Dec).
             if (_marquee.isNotEmpty && _blockShown('banner')) ...[
@@ -1143,6 +1153,114 @@ class _HomeViewState extends State<HomeView> {
     final minutes = (sec % 3600) ~/ 60;
     return tr(
         'باقي ${days > 0 ? '$days يوم و ' : ''}$hours ساعة و $minutes دقيقة');
+  }
+
+  /// The green banner for a session that is today. Everything it says comes
+  /// from the platform's own `/api/student/home` (`nextLive`): the title and
+  /// the time. The grade is the server's business — it sends a student only
+  /// the sessions of his own grade.
+  Widget _liveTodayBanner() {
+    final live = _nextLive;
+    if (live == null) return const SizedBox.shrink();
+    final at = Fmt.date(strOf(live['at']));
+    final now = DateTime.now();
+    if (at == null ||
+        at.year != now.year ||
+        at.month != now.month ||
+        at.day != now.day) {
+      return const SizedBox.shrink();
+    }
+    final id = strOf(live['id']);
+    final title = strOf(live['title']);
+    final busy = _joiningLive != null && _joiningLive == id;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0FDF4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFBBF7D0)),
+        ),
+        child: Row(
+          children: [
+            // The green mark Ali asked for.
+            Container(
+              width: 9,
+              height: 9,
+              decoration: const BoxDecoration(
+                  color: Color(0xFF16A34A), shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF14532D))),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              onPressed: id.isEmpty || _joiningLive != null
+                  ? null
+                  : () => _joinLive(id),
+              icon: busy
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.video_camera_front_outlined, size: 16),
+              label: Text(tr('دخول الجلسة'),
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w800)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFF86EFAC),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The same join call the live list makes: the platform answers with the
+  /// session's own link, and the app opens it.
+  Future<void> _joinLive(String id) async {
+    if (_joiningLive != null) return;
+    setState(() => _joiningLive = id);
+    try {
+      final r = await Api.post('/api/student/live/$id/join');
+      final meeting = strOf(r['meetingUrl']);
+      if (meeting.isNotEmpty) {
+        await openUrl(meeting);
+      } else if (boolOf(r['pending']) == true) {
+        _toast(tr('الجلسة محتاجة اشتراك — اسأل عن الاشتراك.'));
+      } else {
+        _toast(tr('لم يتم إضافة رابط الاجتماع بعد'));
+      }
+    } on ApiException catch (e) {
+      _toast(e.message);
+    } catch (_) {
+      _toast(tr('تعذر فتح الجلسة'));
+    } finally {
+      if (mounted) setState(() => _joiningLive = null);
+    }
+  }
+
+  void _toast(String message) {
+    Push.messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(message)));
   }
 
   Widget _nextLiveBlock() {

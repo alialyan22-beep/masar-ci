@@ -1187,15 +1187,33 @@ class _HomeViewState extends State<HomeView> {
     }
   }
 
-  /// The three new tools, in Ali's order, with no empty gap for one the
-  /// platform has not sent yet.
+  /// The new tools in Ali's order — تحدي النحو اليومي، قاعدة اليوم، فيديو
+  /// اليوم، أخطائي — and no empty gap for any the platform has not sent yet.
+  /// «قاعدة اليوم» و«فيديو اليوم» و«أخطائي» join this list the moment their
+  /// endpoints exist on the platform; nothing is invented in the app.
   List<Widget> _newToolsBlocks() {
     final out = <Widget>[];
-    for (final b in [_grammarTodayBlock()]) {
+    for (final b in [
+      _grammarTodayBlock(),
+      _dayRuleBlock(),
+      _videoOfDayBlock(),
+      _myMistakesBlock(),
+    ]) {
       if (b != null) out.add(b);
     }
     return out;
   }
+
+  /// «قاعدة اليوم» — waiting on the platform's endpoint for the grade's card
+  /// store (1–6 / 7–9). Returns null until then, so nothing fake is shown.
+  Widget? _dayRuleBlock() => null;
+
+  /// «فيديو اليوم» — the platform's own video for the day; the card plays it
+  /// inside the app.
+  Widget? _videoOfDayBlock() => null;
+
+  /// «أخطائي» — the student's mistakes and the «امتحن أخطائي» button.
+  Widget? _myMistakesBlock() => null;
 
   /// «تحدي النحو اليومي» on the dashboard: the platform's own question, and a
   /// tap opens the tool itself.

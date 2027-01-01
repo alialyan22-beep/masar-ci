@@ -336,6 +336,9 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
   final Map<int, String> _texts = {};
   final Map<int, TextEditingController> _textCtl = {};
 
+  /// The questions the student marked to come back to (Ali, 2 Jan).
+  final Set<int> _marked = <int>{};
+
   /// Answers are kept on the phone as the student goes, so leaving the exam or
   /// losing the connection does not throw them away.
   String get _draftKey => 'masar.exam.draft.${widget.examId}';
@@ -735,9 +738,24 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
 
   @override
   Widget build(BuildContext context) {
+    final running = _started && _result == null && !_loading;
     return ShellScaffold(
       title: widget.title ?? tr('امتحان'),
-      child: ListView(
+      // Ali (2 Jan): while the exam is running the bar under the page never
+      // moves - السابق، علّم للمراجعة، التالي، with the counter and the map.
+      child: running && kIsDesktop
+          ? Column(
+              children: [
+                Expanded(child: _examBody()),
+                _examBottomBar(),
+              ],
+            )
+          : _examBody(),
+    );
+  }
+
+  Widget _examBody() {
+    return ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
         children: [
           if (_loading)
@@ -886,6 +904,87 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
               ),
           ],
         ],
+      );
+  }
+
+  /// The bar Ali asked for: a fixed rose strip under the exam with the two
+  /// moves, the mark-for-review toggle and the counter, so nothing has to be
+  /// scrolled to.
+  Widget _examBottomBar() {
+    final total = _questions.length;
+    final marked = _marked.contains(_index);
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme2.card,
+        border: Border(top: BorderSide(color: Theme2.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Row(
+        children: [
+          _barButton(
+            tr('السابق'),
+            Icons.chevron_right,
+            _index > 0 ? () => setState(() => _index -= 1) : null,
+            filled: false,
+          ),
+          const SizedBox(width: 8),
+          _barButton(
+            marked ? tr('اتعلمت للمراجعة') : tr('علّم للمراجعة'),
+            marked ? Icons.bookmark : Icons.bookmark_border,
+            () => setState(() {
+              if (marked) {
+                _marked.remove(_index);
+              } else {
+                _marked.add(_index);
+              }
+            }),
+            filled: false,
+          ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme2.primary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(tr('${_index + 1} / $total'),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Theme2.primary)),
+          ),
+          const Spacer(),
+          _index < total - 1
+              ? _barButton(tr('التالي'), Icons.chevron_left,
+                  () => setState(() => _index += 1),
+                  filled: true)
+              : _barButton(tr('تسليم الامتحان'), Icons.check,
+                  _submitting ? null : () => _submit(),
+                  filled: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _barButton(String label, IconData icon, VoidCallback? onTap,
+      {required bool filled}) {
+    final fg = onTap == null
+        ? Theme2.muted
+        : (filled ? Colors.white : Theme2.primary);
+    return ElevatedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 17, color: fg),
+      label: Text(label,
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w800, color: fg)),
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        backgroundColor: filled ? Theme2.primary : Theme2.cardAlt,
+        disabledBackgroundColor: Theme2.cardAlt,
+        minimumSize: const Size(0, 42),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

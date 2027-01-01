@@ -431,14 +431,39 @@ class _CoursesViewState extends State<CoursesView> {
   }
 }
 
-class CourseDetailView extends StatelessWidget {
+class CourseDetailView extends StatefulWidget {
   const CourseDetailView(
       {super.key, required this.courseId, required this.title});
   final String courseId;
   final String title;
 
   @override
+  State<CourseDetailView> createState() => _CourseDetailViewState();
+}
+
+class _CourseDetailViewState extends State<CourseDetailView> {
+  /// Ali (2 Jan): on a desktop the course page is the platform's own shape -
+  /// a small course card and the lessons down one side, the lesson itself in
+  /// the pane beside it. The pane is its own navigator so a lesson opens there
+  /// and its back arrow returns to the list.
+  final GlobalKey<NavigatorState> _pane = GlobalKey<NavigatorState>();
+
+  String get courseId => widget.courseId;
+  String get title => widget.title;
+
+  void _openLesson(Map<String, dynamic> lesson) {
+    _pane.currentState?.push(MaterialPageRoute(
+      builder: (_) => LessonView(
+        lessonId: strOf(lesson['id']),
+        courseId: courseId,
+        title: strOf(lesson['title']),
+      ),
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (kIsDesktop) return _desktop(context);
     return ShellScaffold(
       title: title,
       child: ListView(
@@ -446,41 +471,13 @@ class CourseDetailView extends StatelessWidget {
         children: [
           Loader(
             errorTitle: tr('مش قادر أفتح الكورس'),
-            // Ali (1 Jan): a student who is not subscribed gets no «جرب تاني»;
-            // the button is «تواصل مع الدعم» and opens the academy's WhatsApp,
-            // the same route «اسأل عن الاشتراك» takes.
             errorActionTitle: tr('تواصل مع الدعم'),
             errorActionIcon: Icons.support_agent,
             onErrorAction: openWhatsApp,
             errorActionWhen: (e) =>
                 e is ApiException &&
                 (e.status == 403 || e.message.contains('مشترك')),
-            load: () async {
-              // The lesson rows need the course's download switch and the
-              // student's own course list before they can decide what to show.
-              await CourseDownload.load();
-              final d = await Api.get('/api/student/course/$courseId');
-              // The detail endpoint still hands back the old generated card
-              // (/img/card-new-…webp); the course lists carry the new picture
-              // (/uploads/…png) for the same id. Prefer the new one.
-              String fresh = '';
-              try {
-                final pub = await Api.publicGet('/api/public/courses');
-                for (final x in listOf(pub['courses'])) {
-                  final m = mapOf(x);
-                  if (strOf(m['id']) == courseId) {
-                    fresh = strOf(m['image']);
-                    break;
-                  }
-                }
-              } catch (_) {}
-              if (fresh.isNotEmpty) {
-                final course = Map<String, dynamic>.from(mapOf(d['course']));
-                course['image'] = fresh;
-                return {...d, 'course': course};
-              }
-              return d;
-            },
+            load: _loadCourse,
             builder: (context, d) {
               final c = mapOf(d['course']);
               final sections = listOf(d['sections']);
@@ -518,6 +515,163 @@ class CourseDetailView extends StatelessWidget {
     );
   }
 
+
+  /// The platform's course page on a wide window: the small course card and
+  /// the lessons down one side, the lesson itself in the pane beside it.
+  Future<Map<String, dynamic>> _loadCourse() async {
+    await CourseDownload.load();
+    final d = await Api.get('/api/student/course/$courseId');
+    String fresh = '';
+    try {
+      final pub = await Api.publicGet('/api/public/courses');
+      for (final x in listOf(pub['courses'])) {
+        final m = mapOf(x);
+        if (strOf(m['id']) == courseId) {
+          fresh = strOf(m['image']);
+          break;
+        }
+      }
+    } catch (_) {}
+    if (fresh.isNotEmpty) {
+      final course = Map<String, dynamic>.from(mapOf(d['course']));
+      course['image'] = fresh;
+      return {...d, 'course': course};
+    }
+    return d;
+  }
+
+  Widget _desktop(BuildContext context) {
+    return ShellScaffold(
+      title: title,
+      child: Loader(
+        errorTitle: tr('مش قادر أفتح الكورس'),
+        errorActionTitle: tr('تواصل مع الدعم'),
+        errorActionIcon: Icons.support_agent,
+        onErrorAction: openWhatsApp,
+        errorActionWhen: (e) =>
+            e is ApiException &&
+            (e.status == 403 || e.message.contains('مشترك')),
+        load: _loadCourse,
+        builder: (context, d) {
+          final c = mapOf(d['course']);
+          final sections = listOf(d['sections']);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The list side: the course card, small, then the lessons.
+              SizedBox(
+                width: 380,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 8, 24),
+                  children: [
+                    _smallCourseCard(c),
+                    for (final section in sections) ...[
+                      const SizedBox(height: 14),
+                      SectionTitle(_sectionLabel(mapOf(section))),
+                      for (final lesson in listOf(mapOf(section)['items']))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _lessonTile(mapOf(lesson), onOpen: _openLesson),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 16, 16, 24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme2.card,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Theme2.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Navigator(
+                      key: _pane,
+                      onGenerateRoute: (_) => MaterialPageRoute(
+                        builder: (_) => Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.menu_book_outlined,
+                                    size: 46, color: Theme2.muted),
+                                const SizedBox(height: 12),
+                                Text(tr('اختار درس من القائمة'),
+                                    style: TextStyle(
+                                        fontSize: 15, color: Theme2.muted)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// The course in one small card: its picture, its name, its teacher.
+  Widget _smallCourseCard(Map<String, dynamic> c) {
+    final photo = strOf(c['image']);
+    final name = strOf(c['title']);
+    final teacher = strOf(c['teacherName']).isEmpty
+        ? strOf(c['teacher'])
+        : strOf(c['teacherName']);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme2.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme2.border),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 104,
+              height: 74,
+              child: photo.isEmpty
+                  ? Container(color: Theme2.tint)
+                  : RemoteImage(photo,
+                      width: 104, height: 74, fit: BoxFit.cover),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Theme2.navy)),
+                if (teacher.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(teacher,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Theme2.muted)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// The platform names its sections in English («Block 1»). The API carries
   /// the Arabic spelling for some courses, so it is written the platform's way.
   String _sectionLabel(Map<String, dynamic> section) {
@@ -537,7 +691,8 @@ class CourseDetailView extends StatelessWidget {
     return sb.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
-  Widget _lessonTile(Map<String, dynamic> lesson) {
+  Widget _lessonTile(Map<String, dynamic> lesson,
+      {void Function(Map<String, dynamic>)? onOpen}) {
     final type = strOf(lesson['type']);
     IconData icon;
     switch (type) {
@@ -560,6 +715,10 @@ class CourseDetailView extends StatelessWidget {
           // Ali (30 Dec): opening a lesson follows the server's entitlement,
           // not the «كورساتي» list, so the tap always goes through and the
           // lesson screen shows whatever the server answers.
+          if (onOpen != null) {
+            onOpen(lesson);
+            return;
+          }
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => LessonView(

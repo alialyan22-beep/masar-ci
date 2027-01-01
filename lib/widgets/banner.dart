@@ -213,6 +213,14 @@ class _BannerMarqueeState extends State<BannerMarquee> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A rebuild after the panel's items arrive must not leave the rotation
+    // dead.
+    _start();
+  }
+
+  @override
   void didUpdateWidget(covariant BannerMarquee old) {
     super.didUpdateWidget(old);
     if (old.items.length != widget.items.length ||
@@ -226,14 +234,38 @@ class _BannerMarqueeState extends State<BannerMarquee> {
   /// (`.sb-slide { flex: 0 0 100% }`): the whole line is inside the slide, so
   /// nothing is ever cut at the edge (Ali, 1 Jan). The change every
   /// `bannerInterval` seconds.
+  /// The slides change on their own, one at a time, for as long as the banner
+  /// is on screen. The next change is scheduled after each one lands (rather
+  /// than a fixed periodic timer) so a slow frame or a rebuild can never stop
+  /// the rotation (Ali, 1 Jan: it stopped flipping on the phone).
   void _start() {
     _timer?.cancel();
     if (widget.items.length < 2) return;
-    _timer = Timer.periodic(Duration(seconds: widget.seconds), (_) {
-      if (!mounted || !_pc.hasClients) return;
-      _pc.nextPage(
-          duration: const Duration(milliseconds: 520), curve: Curves.easeInOut);
-    });
+    _timer = Timer(Duration(seconds: widget.seconds), _advance);
+  }
+
+  void _advance() {
+    if (!mounted) return;
+    if (widget.items.length < 2) return;
+    if (_pc.hasClients) {
+      final at = (_pc.page ?? _page.toDouble()).round();
+      _pc
+          .animateToPage(at + 1,
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeInOut)
+          .whenComplete(() {
+        if (!mounted) return;
+        // Wrap onto the first slide without a visible rewind: the page count is
+        // finite, so the last one jumps back once it has finished sliding.
+        if (_pc.hasClients && (_pc.page ?? 0).round() >= widget.items.length) {
+          _pc.jumpToPage(0);
+        }
+        setState(() => _page = 0);
+        _start();
+      });
+      return;
+    }
+    _start();
   }
 
   @override

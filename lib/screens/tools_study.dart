@@ -1171,7 +1171,7 @@ class _NotesViewState extends State<NotesView> {
 }
 
 // ---------------------------------------------------------------------------
-// تحدي النحو
+// تحدي النحو اليومي
 // ---------------------------------------------------------------------------
 
 class GrammarView extends StatefulWidget {
@@ -1232,7 +1232,7 @@ class _GrammarViewState extends State<GrammarView> {
     final answer = intOf(_d['answer']);
     final picked = intOf(_d['picked']);
     return ToolPage(
-      title: tr('تحدي النحو'),
+      title: tr('تحدي النحو اليومي'),
       subtitle: tr('سؤال جديد كل يوم. الإجابة الصح بـ 10 نقاط، والمحاولة بنقطتين.'),
       child: _loading
           ? const LoadingBox()

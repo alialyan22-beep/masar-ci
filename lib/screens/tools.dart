@@ -141,7 +141,7 @@ final List<ToolDef> kStudyTools = [
       tr('سجّل درجاتك واعرف متوسطك في كل مادة'), (_) => const GradesView()),
   ToolDef('notes', 'assets/tools/notes.png', tr('الملاحظات السريعة'),
       tr('اكتب ملاحظاتك واربطها بالدرس اللي بتذاكره'), (_) => const NotesView()),
-  ToolDef('grammar', 'assets/tools/grammar.png', tr('تحدي النحو'),
+  ToolDef('grammar', 'assets/tools/grammar.png', tr('تحدي النحو اليومي'),
       tr('سؤال نحو كل يوم وتكسب نقاط'), (_) => const GrammarView()),
   ToolDef('goals', 'assets/tools/goals.png', tr('الهدف اليومي وسلسلة المذاكرة'),
       tr('حدد هدفك كل يوم وحافظ على سلسلة أيامك'), (_) => const GoalsView()),

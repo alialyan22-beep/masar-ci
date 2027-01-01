@@ -587,7 +587,7 @@ const Map<String, String> kEn = {
   'حفظ الهدف': 'Save the goal',
   'تصفير النهاردة': 'Reset today',
   'حققت هدف النهاردة': 'You hit today’s goal',
-  'تحدي النحو': 'Grammar challenge',
+  'تحدي النحو اليومي': 'Daily grammar challenge',
   'سؤال نحو كل يوم وتكسب نقاط': 'A grammar question every day for points',
   'سؤال جديد كل يوم. الإجابة الصح بـ 10 نقاط، والمحاولة بنقطتين.':
       'A new question every day. A correct answer is 10 points, an attempt is 2.',

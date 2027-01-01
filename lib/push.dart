@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
@@ -214,8 +215,33 @@ class Push {
     }
   }
 
+  /// Opens this app's own page in the phone's settings, where notifications can
+  /// be turned back on after the system stopped showing its dialog.
+  static Future<bool> openSystemSettings() async {
+    try {
+      return await ph.openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Asks the phone again. Returns true when notifications are allowed.
+  ///
+  /// Android only shows its permission dialog a limited number of times; after
+  /// the student has refused it, asking again does nothing at all. So when the
+  /// phone says «denied» and we have already asked, the app opens the system
+  /// settings page instead (Ali, 1 Jan).
   static Future<bool> askPermission() async {
+    try {
+      final before = await FirebaseMessaging.instance.getNotificationSettings();
+      final prefs = await SharedPreferences.getInstance();
+      final asked = prefs.getBool(_askedKey) == true;
+      if (before.authorizationStatus == AuthorizationStatus.denied && asked) {
+        await openSystemSettings();
+        await refreshPermission();
+        return permissionGranted;
+      }
+    } catch (_) {}
     try {
       final s = await FirebaseMessaging.instance
           .requestPermission(alert: true, badge: true, sound: true);

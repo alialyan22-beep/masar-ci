@@ -37,7 +37,7 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   static List<String> get _lines => [
         tr('كل درس بتخلصه بيقربك من حلمك 🌟'),
         tr('أنت أقوى مما تتخيل، كمّل! 💪'),
@@ -159,6 +159,10 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   void initState() {
+    // Ali (1 Jan): the phone's answer is read again every time the app comes
+    // back — the student may have turned notifications on in the settings page
+    // the card sent him to.
+    WidgetsBinding.instance.addObserver(this);
     super.initState();
     _load();
     // Ali (30 Dec): an exam result he never saw is celebrated with its sound
@@ -179,7 +183,17 @@ class _HomeViewState extends State<HomeView> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      Push.refreshPermission().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     _scroll.dispose();
     super.dispose();

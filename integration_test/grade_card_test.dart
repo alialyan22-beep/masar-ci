@@ -69,7 +69,9 @@ void main() {
     await settle(t, 400);
     await t.tap(find.widgetWithText(ElevatedButton, 'تسجيل الدخول'));
     await settle(t, 3000);
-    if (!await waitFor(t, find.text('ملخص اليوم'), seconds: 45)) {
+    // Every dashboard has the bottom tabs; «ملخص اليوم» is only on the grade 4
+    // one, so waiting for it would call a good sign-in a failure.
+    if (!await waitFor(t, find.text('كورساتي'), seconds: 60)) {
       throw 'still not signed in';
     }
     await settle(t, 2500);

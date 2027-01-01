@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -15,6 +16,7 @@ import 'screens/courses.dart';
 import 'screens/exams.dart';
 import 'screens/leaderboard.dart';
 import 'screens/notifications.dart';
+import 'screens/pdf_view.dart';
 import 'screens/platform_home.dart';
 import 'screens/tools.dart';
 import 'screens/menu.dart';
@@ -305,11 +307,66 @@ Widget _shotPage() {
     case 'exam-question':
       return ExamRunnerView(examId: kShotId, title: '');
     case 'pdf':
-      // The lesson viewer needs a document to draw; it is photographed from the
-      // library instead, so this page is deliberately empty.
-      return const SizedBox.shrink();
+      return const _PdfShot();
     default:
       return const MenuView();
+  }
+}
+
+/// Opens a real lesson file of the signed-in student in the app's own viewer,
+/// so the التالي / الرجوع buttons under the page are photographed as they are.
+class _PdfShot extends StatefulWidget {
+  const _PdfShot();
+
+  @override
+  State<_PdfShot> createState() => _PdfShotState();
+}
+
+class _PdfShotState extends State<_PdfShot> {
+  Uint8List? _bytes;
+  String _title = 'ملف الدرس';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final courses = await Api.get('/api/student/courses');
+      for (final c in listOf(courses['courses'])) {
+        final id = strOf(mapOf(c)['id']);
+        if (id.isEmpty) continue;
+        final detail = await Api.get('/api/student/courses/$id');
+        for (final sec in listOf(detail['sections'])) {
+          for (final it in listOf(mapOf(sec)['items'])) {
+            final item = mapOf(it);
+            if (strOf(item['type']) != 'file') continue;
+            final lesson =
+                await Api.get('/api/student/lesson/${strOf(item['id'])}');
+            final path = strOf(mapOf(lesson['lesson'])['pdfUrl']);
+            if (path.isEmpty) continue;
+            final signed = await Api.mediaUrl(path);
+            if (signed.isEmpty) continue;
+            final bytes = await Api.download(signed);
+            if (!mounted) return;
+            setState(() {
+              _bytes = Uint8List.fromList(bytes);
+              _title = strOf(item['title']);
+            });
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _bytes;
+    if (b == null) return const SizedBox.shrink();
+    return PdfViewScreen(bytes: b, title: _title);
   }
 }
 

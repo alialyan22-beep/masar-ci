@@ -1880,7 +1880,9 @@ class _VideoFullscreenViewState extends State<VideoFullscreenView> {
       s.cancel();
     }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+    // Back to the device's own choice: the app never forces a rotation on its
+    // own (Ali, 1 Jan).
+    SystemChrome.setPreferredOrientations(const []);
     super.dispose();
   }
 

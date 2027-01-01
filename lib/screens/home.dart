@@ -126,8 +126,10 @@ class _HomeViewState extends State<HomeView> {
   bool _bannerOn = false;
   final ScrollController _scroll = ScrollController();
 
-  bool get _bannerShown =>
-      _ads.isNotEmpty && (_bannerOn || kBannerAlwaysOn) && _blockShown('banner');
+  /// Ali (1 Jan): the ad banner is the very first thing on the page, so it no
+  /// longer waits for the first scroll — it is there as soon as the dashboard
+  /// has the panel's banners.
+  bool get _bannerShown => _ads.isNotEmpty && _blockShown('banner');
 
   @override
   void initState() {

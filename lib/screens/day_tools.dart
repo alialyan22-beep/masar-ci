@@ -62,6 +62,43 @@ class _RuleOfDayViewState extends State<RuleOfDayView> {
     final image = strOf(card?['image']);
     final rule = strOf(card?['rule']);
     final example = strOf(card?['example']);
+    // An image card fills the screen and can be pinched to zoom and dragged
+    // around while zoomed (Ali, 1 Jan).
+    if (!_loading && _error == null && card != null && kind == 'image' && image.isNotEmpty) {
+      return ShellScaffold(
+        title: tr('بطاقة اليوم'),
+        child: Column(
+          children: [
+            if (strOf(card['title']).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                child: Text(strOf(card['title']),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Theme2.navy)),
+              ),
+            Expanded(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 6.0,
+                panEnabled: true,
+                scaleEnabled: true,
+                child: SizedBox.expand(
+                  child: RemoteImage(image,
+                      height: double.infinity,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      cacheWidth: 1600,
+                      corner: 0),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return ShellScaffold(
       title: tr('بطاقة اليوم'),
       child: ListView(
@@ -244,11 +281,17 @@ class _VideoOfDayViewState extends State<VideoOfDayView> {
                         color: Theme2.navy)),
               ),
             if (kind == 'file' && _controller != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Video(controller: _controller!),
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ReelsVideoView(
+                        controller: _controller!,
+                        title: strOf(v['title'])))),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Video(controller: _controller!),
+                  ),
                 ),
               )
             else if (link.isNotEmpty)
@@ -304,7 +347,7 @@ class _MistakesViewState extends State<MistakesView> {
   bool _loading = true;
   String? _error;
 
-  /// 0 = «أخطائي» (still not mastered), 1 = «اتقنتها» (mastered, kept on the
+  /// 0 = «أخطائي» (still not mastered), 1 = «أتقنتها» (mastered, kept on the
   /// platform and never deleted — Ali, 1 Jan).
   int _tab = 0;
 
@@ -405,10 +448,10 @@ class _MistakesViewState extends State<MistakesView> {
               if (list.isEmpty)
                 MessageView(
                     icon: _tab == 0 ? '✅' : '🎯',
-                    title: _tab == 0 ? tr('أخطائي') : tr('اتقنتها'),
+                    title: _tab == 0 ? tr('أخطائي') : tr('أتقنتها'),
                     detail: _tab == 0
                         ? tr('مفيش أخطاء محفوظة')
-                        : tr('لسه مفيش أسئلة اتقنتها'))
+                        : tr('لسه مفيش أسئلة أتقنتها'))
               else
                 for (final m in list) ...[
                   _mistakeCard(m),
@@ -421,7 +464,7 @@ class _MistakesViewState extends State<MistakesView> {
     );
   }
 
-  /// The two tabs: «أخطائي» and «اتقنتها», with how many are in each.
+  /// The two tabs: «أخطائي» and «أتقنتها», with how many are in each.
   Widget _tabs(int activeCount, int masteredCount) => Row(
         children: [
           Expanded(
@@ -433,7 +476,7 @@ class _MistakesViewState extends State<MistakesView> {
           const SizedBox(width: 10),
           Expanded(
             child: _tabButton(
-                tr('اتقنتها'), masteredCount, _tab == 1, () {
+                tr('أتقنتها'), masteredCount, _tab == 1, () {
               setState(() => _tab = 1);
             }),
           ),
@@ -655,6 +698,66 @@ class _MistakesQuizViewState extends State<MistakesQuizView> {
             PrimaryButton(tr('تسليم الامتحان'),
                 onTap: _busy ? null : _submit, busy: _busy),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// «فيديو اليوم» full screen: the video runs the whole height of the phone, the
+/// way reels do (Ali, 1 Jan). Nothing here locks the orientation: with the
+/// phone's auto-rotate on it turns with the device, and without it stays tall.
+class ReelsVideoView extends StatelessWidget {
+  const ReelsVideoView({super.key, required this.controller, this.title = ''});
+  final VideoController controller;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Video(controller: controller, fit: BoxFit.cover),
+          ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Material(
+                  color: Colors.black45,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (title.isNotEmpty)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                  child: Text(title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          shadows: [
+                            Shadow(blurRadius: 8, color: Colors.black87)
+                          ])),
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -263,6 +263,18 @@ void main() {
       debugPrint('SHOT FAIL 02 :: $e');
     }
 
+    // 21 — the course page itself: small card, lessons, content pane
+    try {
+      final card = anyCard();
+      if (card.evaluate().isEmpty) throw 'no course card to open';
+      await t.tap(card.first);
+      await settle(t, 4000);
+      await shot(t, '21-course-page');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 21 :: $e');
+    }
+
     // 3 — كتبي, three across
     try {
       await openMenuItem(t, 'كتبي');
@@ -340,13 +352,15 @@ void main() {
       await openMenuItem(t, 'الرئيسية');
       await settle(t, 2500);
       await shot(t, '01-home-cards');
-      await scrollTo(t, 'الكورسات');
+      await scrollUntil(t, find.textContaining('الكورسات'), steps: 20, dy: 400);
       await shot(t, '05-see-all');
-      await scrollTo(t, 'المعلمون المتميزون');
+      await scrollUntil(t, find.textContaining('المعلمون المتميزون'),
+          steps: 40, dy: 400);
       await shot(t, '04-teachers-3');
-      await scrollTo(t, 'المجلة');
+      await scrollUntil(t, find.textContaining('المجلة'), steps: 40, dy: 400);
       await shot(t, '09-magazine-2');
-      await scrollTo(t, 'المنصة الدولية');
+      await scrollUntil(t, find.textContaining('المنصة الدولية'),
+          steps: 40, dy: 400);
       await shot(t, '06-platform-icons');
       await back(t);
     } catch (e) {

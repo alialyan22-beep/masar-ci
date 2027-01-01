@@ -305,6 +305,14 @@ class _HomeViewState extends State<HomeView> {
     return live is Map ? mapOf(live) : null;
   }
 
+  /// `liveToday` (the platform's list of today's sessions for the student's
+  /// grade, nearest first) is the second source for the banner.
+  Map<String, dynamic>? get _firstLiveToday {
+    final l = _stats == null ? null : listOf(_stats!['liveToday']);
+    if (l == null || l.isEmpty) return null;
+    return mapOf(l.first);
+  }
+
   List<Map<String, dynamic>> get _upcoming => _stats == null
       ? const []
       : listOf(_stats!['upcoming']).map(mapOf).toList();
@@ -1160,9 +1168,13 @@ class _HomeViewState extends State<HomeView> {
   /// the time. The grade is the server's business — it sends a student only
   /// the sessions of his own grade.
   Widget _liveTodayBanner() {
-    final live = _nextLive;
+    final live = _nextLive ?? _firstLiveToday;
     if (live == null) return const SizedBox.shrink();
-    final at = Fmt.date(strOf(live['at']));
+    // The platform sends both `at` and `startsAt`; either one is the start.
+    final rawAt = strOf(live['startsAt']).isNotEmpty
+        ? strOf(live['startsAt'])
+        : strOf(live['at']);
+    final at = Fmt.date(rawAt);
     final now = DateTime.now();
     if (at == null ||
         at.year != now.year ||
@@ -1173,6 +1185,9 @@ class _HomeViewState extends State<HomeView> {
     final id = strOf(live['id']);
     final title = strOf(live['title']);
     final busy = _joiningLive != null && _joiningLive == id;
+    // `hasLink: false` means the platform has no meeting link yet, so the
+    // button waits instead of opening nothing.
+    final hasLink = boolOf(live['hasLink']) != false;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
@@ -1193,17 +1208,32 @@ class _HomeViewState extends State<HomeView> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF14532D))),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF14532D))),
+                  if (!hasLink)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(tr('لم يتم إضافة رابط الاجتماع بعد'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF15803D))),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(width: 8),
             ElevatedButton.icon(
-              onPressed: id.isEmpty || _joiningLive != null
+              onPressed: id.isEmpty || !hasLink || _joiningLive != null
                   ? null
                   : () => _joinLive(id),
               icon: busy

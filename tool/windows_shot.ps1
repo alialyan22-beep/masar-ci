@@ -9,7 +9,7 @@ $exe = Get-ChildItem -Recurse -Path build\windows -Filter masar.exe |
        Select-Object -First 1
 if (-not $exe) { throw 'no exe built' }
 Write-Host "exe: $($exe.FullName)"
-$p = Start-Process -FilePath $exe.FullName -PassThru
+$p = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput app.out -RedirectStandardError app.err
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -27,6 +27,8 @@ public class Win32 {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   public static List<IntPtr> TopLevel() {
     var list = new List<IntPtr>();
@@ -43,18 +45,30 @@ Start-Sleep -Seconds 50
 $p.Refresh()
 if ($p.MainWindowHandle -eq 0) { Start-Sleep -Seconds 20; $p.Refresh() }
 $h = $p.MainWindowHandle
-Write-Host "hwnd: $h"
+Write-Host "hwnd: $h  exited: $($p.HasExited)  code: $($p.ExitCode)"
 if ($h -ne 0) {
+  $sb = New-Object System.Text.StringBuilder 512
+  [Win32]::GetWindowText($h, $sb, 512) | Out-Null
+  Write-Host "title: $($sb.ToString())  iconic: $([Win32]::IsIconic($h))  visible: $([Win32]::IsWindowVisible($h))"
+  # A look before anything is moved, so a missing window is visible in the log.
+  $b0 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $s0 = New-Object System.Drawing.Bitmap $b0.Width, $b0.Height
+  $g0 = [System.Drawing.Graphics]::FromImage($s0)
+  $g0.CopyFromScreen($b0.Location, [System.Drawing.Point]::Empty, $b0.Size)
+  $g0.Dispose()
+  $s0.Save("$PWD\shot-before.png", [System.Drawing.Imaging.ImageFormat]::Png)
+  $s0.Dispose()
   # Every other visible window (the runner's own console among them) is
   # minimised, so nothing can sit on top of the app in the capture.
   foreach ($w in [Win32]::TopLevel()) {
     if ($w -ne $h) { [Win32]::ShowWindow($w, 6) | Out-Null }
   }
-  [Win32]::ShowWindow($h, 3) | Out-Null
+  [Win32]::ShowWindow($h, 9) | Out-Null
   [Win32]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x43) | Out-Null
   [Win32]::SetForegroundWindow($h) | Out-Null
   Start-Sleep -Seconds 8
 
+  Write-Host "after bring-up  exited: $($p.HasExited)  iconic: $([Win32]::IsIconic($h))  visible: $([Win32]::IsWindowVisible($h))"
   $r = New-Object Win32+RECT
   [Win32]::GetWindowRect($h, [ref]$r) | Out-Null
   $w = $r.Right - $r.Left
@@ -89,4 +103,8 @@ $sg.Dispose()
 $screen.Save("$PWD\shot-screen.png", [System.Drawing.Imaging.ImageFormat]::Png)
 $screen.Dispose()
 
+Write-Host '--- app.out ---'
+if (Test-Path app.out) { Get-Content app.out -Tail 40 }
+Write-Host '--- app.err ---'
+if (Test-Path app.err) { Get-Content app.err -Tail 40 }
 Get-ChildItem shot-*.png | Select-Object Name, Length | Format-List

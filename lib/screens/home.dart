@@ -130,6 +130,37 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   /// stays closed and nothing else waits on notifications (Ali, 1 Jan).
   bool _notifLater = false;
 
+  /// `notif_prompt_v2`: '' until the student answers the notification card,
+  /// then 'asked' or 'dismissed'. Reading the phone's permission alone was not
+  /// reliable enough (Ali, 1 Jan), so this local key is what decides whether
+  /// the card shows.
+  String _notifFlag = 'loading';
+
+  static const String _notifKey = 'notif_prompt_v2';
+
+  Future<void> _readNotifFlag() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final v = prefs.getString(_notifKey) ?? '';
+      if (mounted) setState(() => _notifFlag = v);
+    } catch (_) {
+      if (mounted) setState(() => _notifFlag = '');
+    }
+  }
+
+  Future<void> _setNotifFlag(String value) async {
+    setState(() => _notifFlag = value);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_notifKey, value);
+    } catch (_) {}
+  }
+
+  /// The card shows while the student has not answered it and the phone does
+  /// not allow notifications. Nothing else decides it.
+  bool get _showNotifCard =>
+      _notifFlag.isEmpty && !Push.permissionGranted;
+
   /// Where the next lesson sits inside its course (real course structure).
   int? _contIndex;
   int? _contTotal;
@@ -163,6 +194,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
     // back — the student may have turned notifications on in the settings page
     // the card sent him to.
     WidgetsBinding.instance.addObserver(this);
+    _readNotifFlag();
     super.initState();
     _load();
     // Ali (30 Dec): an exam result he never saw is celebrated with its sound
@@ -188,6 +220,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       Push.refreshPermission().then((_) {
         if (mounted) setState(() {});
       });
+      _readNotifFlag();
     }
   }
 
@@ -563,6 +596,12 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             // Ali (1 Jan): the moving ad strip is the first thing on the
             // page, above everything - the panel's image banner and the live
             // banner are not above it.
+            // Ali (1 Jan): the notification card is the first thing on the
+            // page — above the banner — while the student has not answered it.
+            if (_showNotifCard) ...[
+              _notifyCard(),
+              const SizedBox(height: 12),
+            ],
             if (_bannerItems.isNotEmpty && _blockShown('banner')) ...[
               BannerMarquee(
                 items: _bannerItems,
@@ -583,10 +622,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             // Ali (1 Jan): the notification button was only on the
             // notifications screen, so he never saw it. It is on the dashboard
             // too, as soon as the phone does not (yet) allow notifications.
-            if (!Push.permissionGranted && !_notifLater) ...[
-              _notifyCard(),
-              const SizedBox(height: 12),
-            ],
+
             // A live session scheduled for today comes right under the strip,
             // with its own title and one button that opens it.
             _liveTodayBanner(),
@@ -2057,6 +2093,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                       onTap: () async {
                     final ok = await Push.askPermission();
                     if (!mounted) return;
+                    await _setNotifFlag('asked');
+                    if (!mounted) return;
                     setState(() {});
                     if (ok) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -2067,7 +2105,10 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
               ),
               const SizedBox(width: 10),
               TextButton(
-                onPressed: () => setState(() => _notifLater = true),
+                onPressed: () {
+                  _setNotifFlag('dismissed');
+                  setState(() => _notifLater = true);
+                },
                 child: Text(tr('لاحقاً'),
                     style: TextStyle(
                         fontSize: 13,

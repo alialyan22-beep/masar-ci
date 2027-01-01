@@ -355,7 +355,7 @@ class PlatformCertificate extends StatelessWidget {
               left: 12 * mm,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme2.card,
                   borderRadius: BorderRadius.circular(10 * mm),
                   border: Border.all(
                       color: Theme2.navy, width: 2 * mm),

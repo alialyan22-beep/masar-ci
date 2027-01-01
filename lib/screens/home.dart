@@ -834,8 +834,8 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
-          backgroundColor: filled ? Theme2.primary : Colors.white,
-          foregroundColor: filled ? Colors.white : Theme2.primary,
+          backgroundColor: filled ? Theme2.primary : Theme2.card,
+          foregroundColor: filled ? Theme2.card : Theme2.primary,
           elevation: 0,
           side: filled ? null : BorderSide(color: Theme2.primary, width: 1.4),
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1526,7 +1526,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFDE2E7),
+                    color: Theme2.softBrand,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(badge,
@@ -1580,9 +1580,9 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
-          color: const Color(0xFFF0FDF4),
+          color: Theme2.softOk,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFBBF7D0)),
+          border: Border.all(color: Theme2.ok.withOpacity(0.35)),
         ),
         child: Row(
           children: [
@@ -1654,7 +1654,7 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
                   style: const TextStyle(
                       fontSize: 12.5, fontWeight: FontWeight.w800)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
+                backgroundColor: Theme2.ok,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: const Color(0xFF86EFAC),
                 elevation: 0,

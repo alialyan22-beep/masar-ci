@@ -127,7 +127,7 @@ class BookCard extends StatelessWidget {
                   height: 7.6 * cq,
                   padding: EdgeInsets.symmetric(horizontal: 5 * cq),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme2.card,
                     borderRadius: BorderRadius.circular(99),
                     boxShadow: const [
                       BoxShadow(
@@ -210,9 +210,9 @@ class BookCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme2.card,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: Theme2.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -348,9 +348,9 @@ class BookCard extends StatelessWidget {
   Widget _chip(IconData icon, String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
+          color: Theme2.cardAlt,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: Theme2.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

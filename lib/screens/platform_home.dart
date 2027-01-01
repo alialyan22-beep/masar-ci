@@ -201,7 +201,7 @@ class PlatformHomeView extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme2.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Theme2.border),
         ),
@@ -241,7 +241,7 @@ class PlatformHomeView extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme2.card,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Theme2.border),
           ),
@@ -303,7 +303,7 @@ class PlatformHomeView extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme2.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Theme2.border),
         ),
@@ -342,7 +342,7 @@ class PlatformHomeView extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme2.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Theme2.border),
         ),
@@ -382,7 +382,7 @@ class PlatformHomeView extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme2.card,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Theme2.border),
       ),
@@ -413,7 +413,7 @@ class PlatformHomeView extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme2.card,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Theme2.border),
           ),
@@ -635,7 +635,7 @@ class _TeacherCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme2.card,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Theme2.border),
       ),

@@ -614,7 +614,7 @@ class CourseDetailView extends StatelessWidget {
           width: 26,
           height: 26,
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2F7),
+            color: Theme2.cardAlt,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(Icons.download, size: 15, color: Theme2.navy),
@@ -2156,8 +2156,8 @@ class _ProgressRing extends StatelessWidget {
     return Container(
       width: 36,
       height: 36,
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: Theme2.card,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(color: Color(0x1A000000), blurRadius: 6, offset: Offset(0, 2)),

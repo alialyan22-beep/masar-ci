@@ -739,7 +739,7 @@ class _ChatThreadViewState extends State<ChatThreadView>
                                   horizontal: 12, vertical: 9),
                               constraints: const BoxConstraints(maxWidth: 280),
                               decoration: BoxDecoration(
-                                color: mine ? Theme2.primary : Colors.white,
+                                color: mine ? Theme2.primary : Theme2.card,
                                 borderRadius: BorderRadius.circular(12),
                                 border: mine
                                     ? null
@@ -775,7 +775,7 @@ class _ChatThreadViewState extends State<ChatThreadView>
               child: Container(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme2.card,
                   border: Border(top: BorderSide(color: Theme2.border)),
                 ),
                 child: Row(

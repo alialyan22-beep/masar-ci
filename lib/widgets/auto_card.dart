@@ -40,7 +40,7 @@ class PlatformCourseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = courseCardColors(course);
-    final cbg = _hex(colors[2]) ?? const Color(0xFFFBF1F2);
+    final cbg = _hex(colors[2]) ?? Theme2.tint;
     // `badge = c.cardBadge || ctx.year` — the panel's badge, then the year.
     final badge = _s('cardBadge').isNotEmpty ? _s('cardBadge') : yearName;
     // `String(c.cardTitle || c.title).replace(/\u0640/g, '')` — the platform
@@ -210,7 +210,7 @@ class PlatformCourseCard extends StatelessWidget {
                           constraints: BoxConstraints(minWidth: u(16.3)),
                           padding: EdgeInsets.symmetric(horizontal: u(5.5)),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Theme2.card,
                             borderRadius: BorderRadius.circular(u(3.7)),
                             boxShadow: [
                               BoxShadow(

@@ -66,7 +66,7 @@ class MasarCourseCard extends StatelessWidget {
   Widget _cardPill(IconData icon, String text) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
+          color: Theme2.cardAlt,
           borderRadius: BorderRadius.circular(99),
         ),
         child: Row(

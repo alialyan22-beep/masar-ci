@@ -301,7 +301,7 @@ void showSessionDetail(BuildContext context, Map<String, dynamic> s,
   final description = strOf(s['description']);
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme2.card,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

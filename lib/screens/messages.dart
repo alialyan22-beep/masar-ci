@@ -236,6 +236,25 @@ class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver
     _load();
   }
 
+  /// The teacher's subject, when the platform sends one: the chat row reads
+  /// `subject` / `specialty` / `subjectName` if any of them is there, and the
+  /// public teachers list fills it in by id as a second source (Ali, 1 Jan:
+  /// the student has to know what this teacher teaches).
+  String _subjectOf(Map<String, dynamic> t) {
+    for (final k in const ['subject', 'specialty', 'subjectName', 'material']) {
+      final v = strOf(t[k]).trim();
+      if (v.isNotEmpty) return v;
+    }
+    final pub = _pub[_tid(t)];
+    if (pub != null) {
+      for (final k in const ['specialty', 'subject', 'title']) {
+        final v = strOf(pub[k]).trim();
+        if (v.isNotEmpty && k != 'title') return v;
+      }
+    }
+    return '';
+  }
+
   Widget _list(BuildContext context) {
     final d = _data;
     if (boolOf(d['enabled']) == false) {
@@ -289,6 +308,12 @@ class _MessagesViewState extends State<MessagesView> with WidgetsBindingObserver
                         Text(strOf(mapOf(t)['name']),
                             style: const TextStyle(
                                 fontSize: 14, fontWeight: FontWeight.w600)),
+                        if (_subjectOf(mapOf(t)).isNotEmpty)
+                          Text(_subjectOf(mapOf(t)),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme2.primary)),
                         Text(strOf(mapOf(t)['last']),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

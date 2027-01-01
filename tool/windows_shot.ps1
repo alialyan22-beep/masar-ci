@@ -9,7 +9,11 @@ $exe = Get-ChildItem -Recurse -Path build\windows -Filter masar.exe |
        Select-Object -First 1
 if (-not $exe) { throw 'no exe built' }
 Write-Host "exe: $($exe.FullName)"
-$p = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput app.out -RedirectStandardError app.err
+# The runner's session has no GPU the engine can use, and the window comes out
+# transparent; these switches ask the engine for software rendering instead.
+$env:FLUTTER_ENGINE_SWITCHES = '1'
+$env:FLUTTER_ENGINE_SWITCH_1 = 'enable-software-rendering'
+$p = Start-Process -FilePath $exe.FullName -ArgumentList '--enable-software-rendering' -PassThru -RedirectStandardOutput app.out -RedirectStandardError app.err
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
@@ -77,6 +81,24 @@ if ($h -ne 0) {
   $hh = $r.Bottom - $r.Top
   Write-Host "window: $w x $hh at $($r.Left),$($r.Top)"
   if ($w -gt 0 -and $hh -gt 0) {
+    $probe = New-Object System.Drawing.Bitmap $w, $hh
+    $pg = [System.Drawing.Graphics]::FromImage($probe)
+    $phdc = $pg.GetHdc()
+    [Win32]::PrintWindow($h, $phdc, 2) | Out-Null
+    $pg.ReleaseHdc($phdc)
+    $pg.Dispose()
+    $dark = 0
+    $total = 0
+    for ($y = 0; $y -lt $hh; $y += 20) {
+      for ($x = 0; $x -lt $w; $x += 20) {
+        $c = $probe.GetPixel($x, $y)
+        $total++
+        if ($c.R -lt 8 -and $c.G -lt 8 -and $c.B -lt 8) { $dark++ }
+      }
+    }
+    $probe.Dispose()
+    Write-Host "painted probe: $dark of $total samples are black"
+
     $bmp = New-Object System.Drawing.Bitmap $w, $hh
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $hdc = $g.GetHdc()

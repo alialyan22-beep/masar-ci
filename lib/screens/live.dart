@@ -134,13 +134,9 @@ class _LiveListViewState extends State<LiveListView> {
                 actionTitle: tr('جرب تاني'),
                 onAction: _load,
               )
-            else if (_sessions.isEmpty)
-              MessageView(
-                icon: '🎥',
-                title: tr('مفيش حصص مسجّلة'),
-                detail: tr('لما تشترك في حصة هتلاقيها هنا.'),
-              )
             else ...[
+              // Ali (2 Jan): even with no sessions the three sections stay on
+              // the page, each saying the platform's own empty line.
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -150,12 +146,89 @@ class _LiveListViewState extends State<LiveListView> {
                           fontSize: 13,
                           fontWeight: FontWeight.w600)),
                 ),
-              for (final item in _sessions) _sessionCard(mapOf(item)),
+              // Ali (2 Jan): the platform splits the list into «مباشر الآن»،
+              // «قادمة» و«منتهية», each with its own count and the platform's
+              // own empty line, in that order.
+              for (final section in _sections())
+                ..._sectionBlock(section.$1, section.$2),
             ],
           ],
         ),
       ),
     );
+  }
+
+
+  /// «مباشر الآن» / «قادمة» / «منتهية»: a session is live while the clock is
+  /// between its start and its start plus its own duration.
+  List<(String, List<Map<String, dynamic>>)> _sections() {
+    final now = DateTime.now();
+    final live = <Map<String, dynamic>>[];
+    final next = <Map<String, dynamic>>[];
+    final done = <Map<String, dynamic>>[];
+    for (final raw in _sessions) {
+      final s = mapOf(raw);
+      final start = DateTime.tryParse(strOf(s['startsAt']));
+      if (start == null) {
+        next.add(s);
+        continue;
+      }
+      final minutes = intOf(s['duration']) ?? 60;
+      final end = start.add(Duration(minutes: minutes));
+      if (now.isAfter(end)) {
+        done.add(s);
+      } else if (now.isBefore(start)) {
+        next.add(s);
+      } else {
+        live.add(s);
+      }
+    }
+    next.sort((a, b) => strOf(a['startsAt']).compareTo(strOf(b['startsAt'])));
+    done.sort((a, b) => strOf(b['startsAt']).compareTo(strOf(a['startsAt'])));
+    return [
+      (tr('مباشر الآن'), live),
+      (tr('قادمة'), next),
+      (tr('منتهية'), done),
+    ];
+  }
+
+  List<Widget> _sectionBlock(
+      String title, List<Map<String, dynamic>> items) {
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8, top: 4),
+        child: Row(
+          children: [
+            Text(title,
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Theme2.navy)),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Theme2.primary.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text('${items.length}',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Theme2.primary)),
+            ),
+          ],
+        ),
+      ),
+      if (items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14, top: 2),
+          child: Text(tr('لا توجد جلسات في هذا القسم حالياً'),
+              style: TextStyle(fontSize: 12.5, color: Theme2.muted)),
+        )
+      else
+        for (final s in items) _sessionCard(s),
+    ];
   }
 
   /// A session the student has to subscribe to before it opens.

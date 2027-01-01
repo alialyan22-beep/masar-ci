@@ -9,9 +9,17 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: 'Page to open (books or menu)'
+        description: 'Page to open (books, menu or home for the signed-in app)'
         required: false
         default: 'books'
+      login:
+        description: 'Test student phone to sign in with (empty = no sign-in)'
+        required: false
+        default: ''
+      password:
+        description: 'Test student password'
+        required: false
+        default: ''
 
 jobs:
   shot:
@@ -32,7 +40,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build the Windows app opening the requested page
-        run: flutter build windows --release --dart-define=SHOT_PAGE=${{ github.event.inputs.page || 'books' }}
+        run: flutter build windows --release --dart-define=SHOT_PAGE=${{ github.event.inputs.page || 'books' }} --dart-define=SHOT_LOGIN=${{ github.event.inputs.login }} --dart-define=SHOT_PASS=${{ github.event.inputs.password }}
 
       - name: Run it and photograph the window
         shell: pwsh

@@ -27,6 +27,11 @@ import 'theme.dart';
 /// page straight away so the runner can photograph it without signing in.
 /// It is empty in every shipped build, so nothing there changes.
 const String kShotPage = String.fromEnvironment('SHOT_PAGE');
+/// The same job signs in with the academy's own test student so the pages that
+/// sit behind a login (dashboard, كورساتي, exams...) can be photographed too.
+/// Both are empty in every shipped build.
+const String kShotLogin = String.fromEnvironment('SHOT_LOGIN');
+const String kShotPass = String.fromEnvironment('SHOT_PASS');
 const String kAppVersion = '1.5.11';
 // Ali (30 Dec): the academy's number, the same one the platform's own settings
 // carry (/api/public/lookups -> settings.whatsapp = 201143982522).
@@ -230,6 +235,11 @@ class _RootViewState extends State<RootView> {
     Future.delayed(const Duration(milliseconds: 1800), () {
       if (mounted) setState(() => _splashHeld = true);
     });
+    // The screenshot job only: a real login through the app's own code, so the
+    // screens it photographs are the ones a signed-in student sees.
+    if (kShotLogin.isNotEmpty && kShotPass.isNotEmpty) {
+      await _session.login(kShotLogin, kShotPass, true);
+    }
     // Nothing at startup may hold the splash: every step is capped and the
     // boot as a whole falls through to the login screen / home.
     await Future.wait([

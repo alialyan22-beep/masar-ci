@@ -15,39 +15,51 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 $src = @'
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 public class Win32 {
+  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
-  [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  public static List<IntPtr> TopLevel() {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => { if (IsWindowVisible(h) && GetWindowTextLength(h) > 0) list.Add(h); return true; }, IntPtr.Zero);
+    return list;
+  }
 }
 '@
 Add-Type -TypeDefinition $src
 
-# The page pulls its products and pictures from the platform, so give it time.
-Start-Sleep -Seconds 40
+# The page pulls its products and pictures from the platform, and the shot build
+# signs in first, so give it time before the camera goes off.
+Start-Sleep -Seconds 50
 $p.Refresh()
 if ($p.MainWindowHandle -eq 0) { Start-Sleep -Seconds 20; $p.Refresh() }
 $h = $p.MainWindowHandle
 Write-Host "hwnd: $h"
 if ($h -ne 0) {
-  # The runner console covers the desktop: minimise it and put the app on top,
-  # so the compositor has the app's real pixels.
-  $console = [Win32]::GetConsoleWindow()
-  if ($console -ne 0) { [Win32]::ShowWindow($console, 6) | Out-Null }
+  # Every other visible window (the runner's own console among them) is
+  # minimised, so nothing can sit on top of the app in the capture.
+  foreach ($w in [Win32]::TopLevel()) {
+    if ($w -ne $h) { [Win32]::ShowWindow($w, 6) | Out-Null }
+  }
   [Win32]::ShowWindow($h, 3) | Out-Null
   [Win32]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x43) | Out-Null
   [Win32]::SetForegroundWindow($h) | Out-Null
-  Start-Sleep -Seconds 6
+  Start-Sleep -Seconds 8
+
   $r = New-Object Win32+RECT
   [Win32]::GetWindowRect($h, [ref]$r) | Out-Null
   $w = $r.Right - $r.Left
   $hh = $r.Bottom - $r.Top
-  Write-Host "window: $w x $hh"
+  Write-Host "window: $w x $hh at $($r.Left),$($r.Top)"
   if ($w -gt 0 -and $hh -gt 0) {
     $bmp = New-Object System.Drawing.Bitmap $w, $hh
     $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -58,7 +70,7 @@ if ($h -ne 0) {
     $bmp.Save("$PWD\shot-window.png", [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
 
-    # What the compositor actually shows inside the window rectangle.
+    # What the screen actually shows inside the window rectangle.
     $shot = New-Object System.Drawing.Bitmap $w, $hh
     $g2 = [System.Drawing.Graphics]::FromImage($shot)
     $g2.CopyFromScreen((New-Object System.Drawing.Point $r.Left, $r.Top), [System.Drawing.Point]::Empty, (New-Object System.Drawing.Size $w, $hh))

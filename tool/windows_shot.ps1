@@ -29,6 +29,8 @@ public class Win32 {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
   public static List<IntPtr> TopLevel() {
     var list = new List<IntPtr>();
@@ -91,6 +93,51 @@ if ($h -ne 0) {
     $g2.Dispose()
     $shot.Save("$PWD\shot-window-screen.png", [System.Drawing.Imaging.ImageFormat]::Png)
     $shot.Dispose()
+  }
+}
+
+# A real mouse click on the green «دخول الجلسة» button, found by its colour in
+# the picture that was just taken. It is the only green thing in the top of the
+# screen (the little round mark is far too small to pass the threshold).
+function Find-GreenButton([string] $path, [int] $rows) {
+  $img = [System.Drawing.Bitmap]::FromFile($path)
+  $w = $img.Width
+  $h = [Math]::Min($rows, $img.Height)
+  $sx = 0.0; $sy = 0.0; $n = 0
+  for ($y = 0; $y -lt $h; $y += 2) {
+    for ($x = 0; $x -lt $w; $x += 2) {
+      $c = $img.GetPixel($x, $y)
+      if ([Math]::Abs($c.R - 22) -lt 20 -and [Math]::Abs($c.G - 163) -lt 20 -and [Math]::Abs($c.B - 74) -lt 20) {
+        $sx += $x; $sy += $y; $n++
+      }
+    }
+  }
+  $img.Dispose()
+  if ($n -lt 80) { return $null }
+  return @{ x = [int]($sx / $n); y = [int]($sy / $n); n = $n }
+}
+
+if (Test-Path shot-window-screen.png) {
+  $hit = Find-GreenButton "$PWD\shot-window-screen.png" 500
+  if ($hit) {
+    Write-Host "green button at $($hit.x),$($hit.y) ($($hit.n) px)"
+    [Win32]::SetCursorPos($hit.x + $r.Left, $hit.y + $r.Top) | Out-Null
+    Start-Sleep -Milliseconds 500
+    [Win32]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 150
+    [Win32]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+    Write-Host 'clicked'
+    Start-Sleep -Seconds 12
+    $b2 = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $after = New-Object System.Drawing.Bitmap $b2.Width, $b2.Height
+    $g3 = [System.Drawing.Graphics]::FromImage($after)
+    $g3.CopyFromScreen($b2.Location, [System.Drawing.Point]::Empty, $b2.Size)
+    $g3.Dispose()
+    $after.Save("$PWD\shot-after-click.png", [System.Drawing.Imaging.ImageFormat]::Png)
+    $after.Dispose()
+    Write-Host "after click  exited: $($p.HasExited)"
+  } else {
+    Write-Host 'no green button found in the capture'
   }
 }
 

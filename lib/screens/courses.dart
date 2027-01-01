@@ -637,11 +637,10 @@ class CourseDetailView extends StatelessWidget {
   /// external viewer, no browser.
   Future<void> _downloadLesson(
       BuildContext context, Map<String, dynamic> lesson) async {
-    final id = strOf(lesson['id']);
-    if (id.isEmpty) return;
+    if (strOf(lesson['id']).isEmpty && strOf(lesson['pdfUrl']).isEmpty) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final bytes = await Api.download(CourseDownload.lessonDownloadPath(id));
+      final bytes = await downloadLessonFile(lesson);
       if (!context.mounted) return;
       await openPdfInApp(context, Uint8List.fromList(bytes),
           title: 'ملف الدرس');
@@ -653,6 +652,23 @@ class CourseDetailView extends StatelessWidget {
   }
 }
 
+
+/// The lesson's own file, fetched exactly the way the platform fetches it
+/// (Ali, 1 Jan): POST /api/media/sign for the path the lesson carries, then
+/// GET /m/<token> with the session cookie. Never /uploads or /files - those
+/// answer 404 (or the site's HTML), which is what «تعذر العرض» was.
+Future<List<int>> downloadLessonFile(Map<String, dynamic> lesson) async {
+  final pdf = strOf(lesson['pdfUrl']).trim();
+  if (pdf.isNotEmpty) {
+    final signed = await Api.mediaUrl(pdf);
+    if (signed.isNotEmpty) return Api.download(signed);
+  }
+  final id = strOf(lesson['id']).trim();
+  if (id.isNotEmpty) {
+    return Api.download(CourseDownload.lessonDownloadPath(id));
+  }
+  throw ApiException(tr('تعذر تحميل الملف'));
+}
 
 /// The two buttons under the video: «الدرس السابق» and «الدرس التالي» walk the
 /// course's own lesson order (Ali, 30 Dec: forward and back, not just forward).
@@ -1074,7 +1090,7 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
     if (path.isEmpty) return;
     setState(() => _busy = true);
     try {
-      final bytes = await Api.download(path);
+      final bytes = await downloadLessonFile(widget.lesson);
       if (!mounted) return;
       await openPdfInApp(context, Uint8List.fromList(bytes),
           title: 'ملف الدرس');

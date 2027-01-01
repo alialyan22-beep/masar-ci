@@ -269,9 +269,17 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
         // Ali (1 Jan): no white bands down the sides of any page. The window
         // is the page; each screen keeps its own small inner padding, and the
         // tab pages take their width from the rail instead of a fixed column.
+        // Ali (2 Jan): the السابق/التالي bar is chrome, not page content: it
+        // sits here, outside every screen, so nothing pushed on top can cover
+        // it.
         return ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
-          child: content,
+          child: Column(
+            children: [
+              Expanded(child: content),
+              if (Session.i.user != null) const MainPagerBar(),
+            ],
+          ),
         );
       },
       home: kShotPage.isEmpty || kShotPage == 'home'

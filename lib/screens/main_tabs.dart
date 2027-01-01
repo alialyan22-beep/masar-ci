@@ -176,70 +176,11 @@ class _MainTabsState extends State<MainTabs> {
                     ),
                   ),
                 ),
-                if (kIsDesktop) _pagerBar(context),
+
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// Ali (2 Jan): a plain bar under every main screen that walks between them -
-  /// «السابق» and «التالي» with the name of where you are, shut at the first
-  /// screen and at the last one.
-  Widget _pagerBar(BuildContext context) {
-    final last = kBottomLabels.length - 1;
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme2.card,
-        border: Border(top: BorderSide(color: Theme2.border)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-      child: Row(
-        children: [
-          _pagerButton(
-            tr('السابق'),
-            Icons.chevron_right,
-            _index > 0 ? () => goBottomTab(_index - 1) : null,
-            filled: false,
-          ),
-          const Spacer(),
-          Text(tr(kBottomLabels[_index]),
-              style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Theme2.muted)),
-          const Spacer(),
-          _pagerButton(
-            tr('التالي'),
-            Icons.chevron_left,
-            _index < last ? () => goBottomTab(_index + 1) : null,
-            filled: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _pagerButton(String label, IconData icon, VoidCallback? onTap,
-      {required bool filled}) {
-    final fg = onTap == null
-        ? Theme2.muted
-        : (filled ? Colors.white : Theme2.primary);
-    return ElevatedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 17, color: fg),
-      label: Text(label,
-          style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w800, color: fg)),
-      style: ElevatedButton.styleFrom(
-        elevation: 0,
-        backgroundColor: filled ? Theme2.primary : Theme2.cardAlt,
-        disabledBackgroundColor: Theme2.cardAlt,
-        minimumSize: const Size(0, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -298,6 +239,75 @@ class _MainTabsState extends State<MainTabs> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Ali (2 Jan): one bar, always at the bottom of the window like the header is
+/// at the top, walking between the main screens. It sits outside every page,
+/// so a screen pushed on top of it can never cover it.
+class MainPagerBar extends StatelessWidget {
+  const MainPagerBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: appBottomTab,
+      builder: (context, index, _) {
+        final last = kBottomLabels.length - 1;
+        return Container(
+          decoration: BoxDecoration(
+            color: Theme2.card,
+            border: Border(top: BorderSide(color: Theme2.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          child: Row(
+            children: [
+              _pagerButton(
+                tr('السابق'),
+                Icons.chevron_right,
+                index > 0 ? () => goBottomTab(index - 1) : null,
+                filled: false,
+              ),
+              const Spacer(),
+              Text(tr(kBottomLabels[index]),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Theme2.muted)),
+              const Spacer(),
+              _pagerButton(
+                tr('التالي'),
+                Icons.chevron_left,
+                index < last ? () => goBottomTab(index + 1) : null,
+                filled: true,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _pagerButton(String label, IconData icon, VoidCallback? onTap,
+      {required bool filled}) {
+    final fg = onTap == null
+        ? Theme2.muted
+        : (filled ? Colors.white : Theme2.primary);
+    return ElevatedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 17, color: fg),
+      label: Text(label,
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w800, color: fg)),
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        backgroundColor: filled ? Theme2.primary : Theme2.cardAlt,
+        disabledBackgroundColor: Theme2.cardAlt,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

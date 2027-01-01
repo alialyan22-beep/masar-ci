@@ -36,12 +36,28 @@ jobs:
         with:
           flutter-version: '3.24.5'
       - run: flutter pub get
-      - name: Throwaway signing key for CI
+      # The owner's upload key, kept in repository secrets and never in the
+      # tree: an APK signed with it installs straight over the app already on
+      # his phone. Without the secrets the job falls back to a throwaway key.
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore android/app/ali-release.jks \
-            -storepass ci-ci-ci -keypass ci-ci-ci -alias ci \
-            -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Masar CI"
-          printf 'storeFile=ali-release.jks\nstorePassword=ci-ci-ci\nkeyPassword=ci-ci-ci\nkeyAlias=ci\n' > android/key.properties
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "using the upload key from secrets"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+            printf 'storeFile=upload-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$STORE_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/key.properties
+          else
+            echo "no upload key in secrets: throwaway key"
+            keytool -genkeypair -v -keystore android/app/ali-release.jks \
+              -storepass ci-ci-ci -keypass ci-ci-ci -alias ci \
+              -keyalg RSA -keysize 2048 -validity 1000 -dname "CN=Masar CI"
+            printf 'storeFile=ali-release.jks\nstorePassword=ci-ci-ci\nkeyPassword=ci-ci-ci\nkeyAlias=ci\n' > android/key.properties
+          fi
       - run: flutter build apk --release
       # One APK per ABI as well, so a single-architecture test build stays
       # small enough to hand over (the universal one is ~56 MB).

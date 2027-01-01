@@ -632,44 +632,56 @@ class _TeacherCard extends StatelessWidget {
     final photo = strOf(teacher['image']).isEmpty
         ? strOf(teacher['photo'])
         : strOf(teacher['image']);
+    // Ali (2 Jan): a big card like the platform's own - the photo large on
+    // top, the name under it, then the subject, all stacked in the middle.
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
         color: Theme2.card,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Theme2.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          ClipOval(
-            child: photo.isEmpty
-                ? Container(
-                    width: 46,
-                    height: 46,
-                    color: Theme2.softBrand,
-                    alignment: Alignment.center,
-                    child: Icon(Icons.person_outline, color: Theme2.primary),
-                  )
-                : RemoteImage(photo, width: 46, height: 46),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700)),
-                if (subject.isNotEmpty)
-                  Text(subject,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: Theme2.muted)),
-              ],
+          Center(
+            child: Container(
+              width: 104,
+              height: 104,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Theme2.softBrand,
+                border: Border.all(color: Theme2.border, width: 2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: photo.isEmpty
+                  ? Icon(Icons.person_outline,
+                      color: Theme2.primary, size: 44)
+                  : RemoteImage(photo,
+                      width: 104, height: 104, fit: BoxFit.cover),
             ),
           ),
+          const SizedBox(height: 12),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w800, color: Theme2.navy),
+          ),
+          if (subject.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              subject,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600, color: Theme2.muted),
+            ),
+          ],
         ],
       ),
     );

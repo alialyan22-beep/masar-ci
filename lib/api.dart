@@ -352,6 +352,15 @@ class Api {
   static Future<String> mediaUrl(String path) async {
     if (path.isEmpty) return '';
     if (path.startsWith('http')) return path;
+    // The platform now hands out an already-signed link (`/m/<token>`) in the
+    // lesson's own `pdfUrl`. Signing it again is what broke the PDF button: the
+    // answer carried no map, so the app fell through to a route that 404s
+    // (Ali, 1 Jan). A signed link is used as it comes.
+    if (path.startsWith('/m/')) {
+      final full = base + path;
+      _mediaCache[path] = full;
+      return full;
+    }
     final hit = _mediaCache[path];
     if (hit != null) {
       final exp = _signedExpiry(hit);

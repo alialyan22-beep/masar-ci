@@ -148,8 +148,9 @@ class PlatformHomeView extends StatelessWidget {
                 // Ali (1 Jan): the magazine is a grid too - two to a row (three
                 // when the items are short enough for it), never one column.
                 if (kIsDesktop)
-                  cardColumns(columns: 2, [
-                    for (final b in blogs.take(4))
+                  // Ali (1 Jan, final): three to a row, the rows stacked.
+                  cardColumns([
+                    for (final b in blogs.take(6))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _blogRow(context, mapOf(b)),

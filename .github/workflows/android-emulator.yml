@@ -67,15 +67,12 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: false
           emulator-options: -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 2048
+          # One line per command: the action hands this block to `sh -c`, and
+          # a backslash continuation there became a literal quote.
           script: |
             adb install -r build/app/outputs/flutter-apk/app-debug.apk || true
             adb shell pm grant com.alielian.app android.permission.POST_NOTIFICATIONS || true
-            flutter drive \
-              --driver=test_driver/integration_test.dart \
-              --target=integration_test/app_smoke_test.dart \
-              -d emulator-5554 \
-              --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' \
-              --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' 2>&1 | tee drive.log
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_smoke_test.dart -d emulator-5554 --dart-define=SMOKE_LOGIN='${{ secrets.SMOKE_LOGIN }}' --dart-define=SMOKE_PASS='${{ secrets.SMOKE_PASS }}' 2>&1 | tee drive.log
             echo "=== SMOKE SUMMARY ==="
             grep -E "SMOKE (PASS|FAIL)" drive.log || true
             adb logcat -d -t 400 > logcat.txt || true

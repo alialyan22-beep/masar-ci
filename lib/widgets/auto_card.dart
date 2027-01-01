@@ -368,16 +368,14 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
     return '';
   }
 
-  /// The platform's own proportions for this kind of card (`cardAspect`), 3:2
-  /// for a course until it sends one.
-  double _aspect() {
-    final v = widget.course['cardAspect'] ??
-        Api.appSettings['cardAspect'] ??
-        Api.settings['cardAspect'];
-    final n = double.tryParse('${v ?? ''}'.trim()) ?? 0;
-    if (n <= 0.2 || n > 6) return 3 / 2;
-    return n;
-  }
+  /// The platform's own proportions for this kind of card.
+  ///
+  /// The platform sends `cardAspect` as **height ÷ width** (0.6667 for a 3:2
+  /// course card, 1.1118 for a taller book card), while Flutter's AspectRatio
+  /// takes width ÷ height — so the value is inverted here. Reading it straight
+  /// made the box 1.5× too tall with white space above and below the picture
+  /// (Ali, 1 Jan).
+  double _aspect() => cardAspectOf(widget.course);
 
   @override
   void initState() {
@@ -423,7 +421,9 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
       return AspectRatio(
         aspectRatio: _aspect(),
         child: Image.memory(b,
-            fit: BoxFit.contain,
+            // The box already has the platform's own proportions, so the
+            // picture fills it exactly — nothing white above or below.
+            fit: BoxFit.cover,
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium),
       );
@@ -435,4 +435,16 @@ class _PlatformCardImageState extends State<PlatformCardImage> {
             yearName: widget.yearName,
             cacheWidth: widget.cacheWidth);
   }
+}
+
+
+/// The card's own proportions as Flutter wants them (width ÷ height), from the
+/// platform's `cardAspect` (height ÷ width). 3:2 when the platform sends none.
+double cardAspectOf(Map<String, dynamic> course) {
+  final v = course['cardAspect'] ??
+      Api.appSettings['cardAspect'] ??
+      Api.settings['cardAspect'];
+  final n = double.tryParse('${v ?? ''}'.trim()) ?? 0;
+  if (n <= 0.1 || n > 10) return 3 / 2;
+  return 1 / n;
 }

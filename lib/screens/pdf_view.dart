@@ -263,9 +263,24 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
 
   Widget _body() {
     if (_failed) {
+      // The byte count says whether the file arrived at all: a failure with
+      // bytes is the viewer, a failure with zero bytes is the download.
       return Center(
-          child: Text(tr('تعذر عرض الملف'),
-              style: const TextStyle(color: Colors.white70)));
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(tr('تعذر عرض الملف'),
+                style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 8),
+            Text(
+                widget.bytes.isEmpty
+                    ? tr('مفيش بايتات وصلت — التحميل فشل')
+                    : tr('اتحمّل ${widget.bytes.length} بايت وفشل العرض'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white38, fontSize: 12)),
+          ],
+        ),
+      );
     }
     if (Platform.isWindows) {
       final plain = _plain ??=

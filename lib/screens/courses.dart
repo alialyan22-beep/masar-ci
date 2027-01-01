@@ -1107,6 +1107,17 @@ class _MegaQuizDownloadState extends State<MegaQuizDownload> {
       if (!mounted) return;
       await openPdfInApp(context, Uint8List.fromList(bytes),
           title: 'ملف الدرس');
+    } on ApiException catch (e) {
+      // The exact reason on screen, with the number: a refused request and a
+      // file that downloaded but would not open are two different problems
+      // (Ali, 1 Jan).
+      if (mounted) {
+        final msg = e.status > 0
+            ? tr('فشل التحميل — كود ${e.status}')
+            : (e.message.trim().isEmpty ? tr('تعذر تحميل الملف') : e.message);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)

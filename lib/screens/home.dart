@@ -263,7 +263,16 @@ class _HomeViewState extends State<HomeView> {
     try {
       final h = await Api.publicGet('/api/public/home');
       if (!mounted) return;
-      final books = listOf(h['products']).map(mapOf).toList();
+      // Ali (1 Jan): the suggested books are the student's own grade only — a
+      // KG book stays open to everyone.
+      final year = strOf((Session.i.user ?? const <String, dynamic>{})['yearId']);
+      final books = listOf(h['products']).map(mapOf).where((p) {
+        final py = strOf(p['yearId']);
+        final name = '${strOf(p['gradeName'])} ${strOf(p['yearName'])}'.toUpperCase();
+        if (name.contains('KG')) return true;
+        if (py.isEmpty || year.isEmpty) return true;
+        return py == year;
+      }).toList();
       final courses = listOf(h['courses']).map(mapOf).toList();
       setState(() {
         _suggestedBooks = books.take(6).toList();

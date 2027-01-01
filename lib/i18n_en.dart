@@ -780,6 +780,9 @@ const Map<String, String> kEn = {
   'الكورس المجاني متاح لجريده بس.': 'This free course is for its own grade only.',
   'الكورس المجاني ده متاح لجريد \$grade بس.': 'This free course is for grade \$grade only.',
   'انتهت الجلسة. سجّل الدخول تاني وبعدها افتح الملف.': 'Your session ended. Sign in again, then open the file.',
+  'مفيش بايتات وصلت — التحميل فشل': 'No bytes arrived - the download failed',
+  'اتحمّل \$n بايت وفشل العرض': 'Downloaded \$n bytes and the view failed',
+  'فشل التحميل — كود \$n': 'Download failed - code \$n',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

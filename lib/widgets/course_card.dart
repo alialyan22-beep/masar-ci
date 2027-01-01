@@ -163,7 +163,9 @@ class MasarCourseCard extends StatelessWidget {
     if (picture.isNotEmpty) {
       // The platform's own uploaded picture, at the card's ratio.
       top = AspectRatio(
-        aspectRatio: ratio,
+        // The platform's own proportions for this card; the caller's ratio is
+        // the fallback for a course with no cardAspect.
+        aspectRatio: course['cardAspect'] == null ? ratio : cardAspectOf(course),
         child: RemoteImage(picture,
             height: double.infinity,
             fit: BoxFit.cover,

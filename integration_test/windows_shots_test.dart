@@ -144,6 +144,11 @@ void main() {
   }
 
   testWidgets('windows shots', (t) async {
+    // The desktop build lays itself out from the view size; this asks for the
+    // 1920x1080 the store and Ali's review both use.
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
     app.main();
     await settle(t, 3000);
 
@@ -215,18 +220,20 @@ void main() {
 
     // 7 — the catalogue (free courses), three across
     try {
-      await openMenuItem(t, 'المتجر');
+      await openMenuItem(t, 'الكورسات المجانية');
       await shot(t, '07-free-courses-3');
       await back(t);
     } catch (e) {
       debugPrint('SHOT FAIL 07 :: $e');
     }
 
-    // 16 — the leaderboard across the page
+    // 16 — the leaderboard across the page (a dashboard section)
     try {
-      await openMenuItem(t, 'المتصدرين');
+      await t.tap(find.text('لوحة التحكم').last);
+      await settle(t, 2400);
+      await scroll(t, 2600);
       await shot(t, '16-leaderboard-full');
-      await back(t);
+      await scroll(t, -4000);
     } catch (e) {
       debugPrint('SHOT FAIL 16 :: $e');
     }
@@ -257,6 +264,26 @@ void main() {
       await shot(t, '11-no-side-gap');
     } catch (e) {
       debugPrint('SHOT FAIL 11 :: $e');
+    }
+
+    // 13 — the lesson file viewer with التالي / الرجوع under the page
+    try {
+      await t.tap(find.text('كورساتي').last);
+      await settle(t, 2600);
+      await t.tap(anyCard().first);
+      await settle(t, 3200);
+      final file = find.byIcon(Icons.picture_as_pdf);
+      final anyFile = file.evaluate().isNotEmpty
+          ? file
+          : find.textContaining('ملف');
+      if (anyFile.evaluate().isEmpty) throw 'no lesson file on the page';
+      await t.tap(anyFile.first);
+      await settle(t, 6000);
+      await shot(t, '13-pdf-nav');
+      await back(t);
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 13 :: $e');
     }
 
     // 18 — the exam question filling the page

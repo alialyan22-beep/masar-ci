@@ -1,0 +1,273 @@
+// The 18 screenshots Ali asks for, taken from the real Windows build running on
+// the runner: the app signs in with the training student, walks to each screen
+// and the frame is written to build/screenshots as 01-…png … 18-…png.
+//
+// Run on a Windows runner with:
+//   flutter drive --driver=test_driver/integration_test.dart \
+//     --target=integration_test/windows_shots_test.dart -d windows \
+//     --dart-define=SMOKE_LOGIN=… --dart-define=SMOKE_PASS=…
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+import 'package:ali_student/main.dart' as app;
+import 'package:ali_student/widgets/course_card.dart';
+import 'package:ali_student/widgets/auto_card.dart';
+
+const String kLogin = String.fromEnvironment('SMOKE_LOGIN');
+const String kPass = String.fromEnvironment('SMOKE_PASS');
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> settle(WidgetTester t, [int ms = 1200]) async {
+    final end = DateTime.now().add(Duration(milliseconds: ms));
+    while (DateTime.now().isBefore(end)) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<bool> waitFor(WidgetTester t, Finder f, {int seconds = 40}) async {
+    final end = DateTime.now().add(Duration(seconds: seconds));
+    while (DateTime.now().isBefore(end)) {
+      if (f.evaluate().isNotEmpty) return true;
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    return f.evaluate().isNotEmpty;
+  }
+
+  Future<void> dismiss(WidgetTester t) async {
+    for (var round = 0; round < 3; round++) {
+      var tapped = false;
+      for (final label in const [
+        'تمام',
+        'لاحقاً',
+        'لاحقا',
+        'إغلاق',
+        'متابعة',
+        'موافق'
+      ]) {
+        final b = find.text(label);
+        if (b.evaluate().isNotEmpty) {
+          await t.tap(b.first);
+          await settle(t, 700);
+          tapped = true;
+          break;
+        }
+      }
+      if (!tapped) break;
+    }
+  }
+
+  /// Writes what the app is showing right now, at the window's own size.
+  Future<void> shot(WidgetTester t, String name) async {
+    try {
+      await t.pump(const Duration(milliseconds: 200));
+      final view = t.binding.renderViews.first;
+      final layer = view.debugLayer;
+      if (layer is! OffsetLayer) throw 'no layer';
+      final size = view.size;
+      final img = await layer.toImage(Offset.zero & size, pixelRatio: 1.0);
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      final dir = Directory('build/screenshots')..createSync(recursive: true);
+      File('${dir.path}/$name.png')
+          .writeAsBytesSync(data!.buffer.asUint8List());
+      debugPrint('SHOT OK $name ${size.width}x${size.height}');
+    } catch (e) {
+      debugPrint('SHOT FAIL $name :: $e');
+    }
+  }
+
+  /// Moves the page's scroll view down by [dy].
+  Future<void> scroll(WidgetTester t, double dy) async {
+    void visit(Element e) {
+      if (e is StatefulElement && e.state is ScrollableState) {
+        final st = e.state as ScrollableState;
+        if (!st.position.hasContentDimensions) return;
+        st.position.jumpTo(
+            (st.position.pixels + dy).clamp(0.0, st.position.maxScrollExtent)
+                .toDouble());
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    t.binding.rootElement?.visitChildren(visit);
+    await settle(t, 900);
+  }
+
+  Finder anyCard() {
+    final a = find.byType(MasarCourseCard);
+    if (a.evaluate().isNotEmpty) return a;
+    return find.byType(PlatformCourseCard);
+  }
+
+  Future<void> back(WidgetTester t) async {
+    for (final icon in const [Icons.arrow_forward, Icons.arrow_back]) {
+      final b = find.byIcon(icon);
+      if (b.evaluate().isNotEmpty) {
+        await t.tap(b.first);
+        await settle(t, 1200);
+        return;
+      }
+    }
+  }
+
+  Future<bool> openMenu(WidgetTester t) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      await dismiss(t);
+      final m = find.byIcon(Icons.menu);
+      if (m.evaluate().isNotEmpty) {
+        await t.tap(m.first);
+        await settle(t, 1600);
+        if (find.text('الأدوات').evaluate().isNotEmpty ||
+            find.text('تسجيل الخروج').evaluate().isNotEmpty) {
+          return true;
+        }
+      }
+      await back(t);
+      await settle(t, 800);
+    }
+    return false;
+  }
+
+  Future<void> openMenuItem(WidgetTester t, String label) async {
+    if (!await openMenu(t)) throw 'the side menu did not open';
+    final b = find.text(label);
+    if (b.evaluate().isEmpty) throw 'no $label in the menu';
+    await t.tap(b.first);
+    await settle(t, 3200);
+  }
+
+  testWidgets('windows shots', (t) async {
+    app.main();
+    await settle(t, 3000);
+
+    // sign in with the training student
+    if (await waitFor(t, find.text('تسجيل الدخول'), seconds: 40)) {
+      final f = find.byType(TextField);
+      await t.enterText(f.at(0), kLogin);
+      await settle(t, 400);
+      await t.enterText(f.at(1), kPass);
+      await settle(t, 400);
+      await t.tap(find.widgetWithText(ElevatedButton, 'تسجيل الدخول'));
+      await settle(t, 3000);
+      await waitFor(t, find.text('ملخص اليوم'), seconds: 45);
+    }
+    await settle(t, 2500);
+    await dismiss(t);
+
+    // 17 — the banner is a strip across the page
+    await shot(t, '17-banner-strip');
+
+    // 15 — the notification message, no buttons
+    await scroll(t, 380);
+    await shot(t, '15-notif-message');
+
+    // 10 — the dashboard's suggested courses and books, three across
+    await scroll(t, 1300);
+    await shot(t, '10-dashboard-3-3');
+
+    // 14 — بطاقة اليوم zoom
+    await scroll(t, 900);
+    await shot(t, '14-day-card-zoom');
+    await scroll(t, -3000);
+
+    // 12 — the side menu
+    try {
+      await openMenu(t);
+      await shot(t, '12-side-menu');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 12-side-menu :: $e');
+    }
+
+    // 2 — كورساتي, three across
+    try {
+      await t.tap(find.text('كورساتي').last);
+      await settle(t, 2600);
+      await shot(t, '02-courses-grid');
+    } catch (e) {
+      debugPrint('SHOT FAIL 02 :: $e');
+    }
+
+    // 3 — كتبي, three across
+    try {
+      await openMenuItem(t, 'كتبي');
+      await shot(t, '03-books-grid');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 03 :: $e');
+    }
+
+    // 8 — الأدوات, two across
+    try {
+      await openMenuItem(t, 'الأدوات');
+      await shot(t, '08-tools-2');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 08 :: $e');
+    }
+
+    // 7 — the catalogue (free courses), three across
+    try {
+      await openMenuItem(t, 'المتجر');
+      await shot(t, '07-free-courses-3');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 07 :: $e');
+    }
+
+    // 16 — the leaderboard across the page
+    try {
+      await openMenuItem(t, 'المتصدرين');
+      await shot(t, '16-leaderboard-full');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 16 :: $e');
+    }
+
+    // 1, 4, 5, 6, 9 — the platform home: courses, teachers, عرض الكل, the icons
+    // and the magazine, each a picture of its own.
+    try {
+      await openMenuItem(t, 'الرئيسية');
+      await settle(t, 2500);
+      await shot(t, '01-home-cards');
+      await scroll(t, 420);
+      await shot(t, '05-see-all');
+      await scroll(t, 760);
+      await shot(t, '04-teachers-3');
+      await scroll(t, 700);
+      await shot(t, '09-magazine-2');
+      await scroll(t, 900);
+      await shot(t, '06-platform-icons');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL platform home :: $e');
+    }
+
+    // 11 — a page with no side gap
+    try {
+      await t.tap(find.text('امتحاناتي').last);
+      await settle(t, 2600);
+      await shot(t, '11-no-side-gap');
+    } catch (e) {
+      debugPrint('SHOT FAIL 11 :: $e');
+    }
+
+    // 18 — the exam question filling the page
+    try {
+      final title = find.textContaining('امتحان ');
+      if (title.evaluate().isEmpty) throw 'no exam row';
+      await t.tap(title.first);
+      await settle(t, 3200);
+      await shot(t, '18-exam-question');
+    } catch (e) {
+      debugPrint('SHOT FAIL 18 :: $e');
+    }
+  });
+}

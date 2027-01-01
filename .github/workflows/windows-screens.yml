@@ -1,0 +1,35 @@
+# The 18 screenshots Ali asks for, taken from the real Windows build: the exe
+# runs on the runner, signs in with the training student, walks to each screen
+# and writes the frame to build/screenshots. Uploaded as one artifact.
+name: windows-screens
+
+on:
+  workflow_dispatch:
+
+jobs:
+  screens:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Visual Studio 2022 C++ build tools
+        shell: pwsh
+        run: |
+          choco install visualstudio2022buildtools --no-progress --limit-output --package-parameters "--quiet --wait --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" | Out-String | Write-Host
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get
+
+      - name: Drive the real Windows app and photograph every screen
+        run: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/windows_shots_test.dart -d windows --dart-define=SMOKE_LOGIN=01000008877 --dart-define=SMOKE_PASS=MasarTest2027!
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: build/screenshots/*.png
+          if-no-files-found: warn

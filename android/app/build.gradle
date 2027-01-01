@@ -27,7 +27,9 @@ android {
         applicationId = "com.alielian.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Play requires API 24 or newer (its floor moved up); pinned here instead
+        // of flutter.minSdkVersion so the number is visible in the project.
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

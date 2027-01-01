@@ -25,7 +25,18 @@ jobs:
       - run: flutter pub get
 
       - name: Drive the real Windows app and photograph every screen
-        run: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/windows_shots_test.dart -d windows --dart-define=SMOKE_LOGIN=01000008877 --dart-define=SMOKE_PASS=MasarTest2027!
+        shell: pwsh
+        run: |
+          # The firebase plugin's CMake step downloads its SDK from dl.google.com
+          # and the runner sometimes refuses it (revocation server offline), so
+          # the build is retried instead of failing the whole job.
+          for ($i = 1; $i -le 3; $i++) {
+            Write-Host "attempt $i"
+            flutter drive --driver=test_driver/integration_test.dart --target=integration_test/windows_shots_test.dart -d windows --dart-define=SMOKE_LOGIN=01000008877 --dart-define=SMOKE_PASS=MasarTest2027!
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 15
+          }
+          if ($LASTEXITCODE -ne 0) { throw "flutter drive failed after 3 attempts" }
 
       - uses: actions/upload-artifact@v4
         if: always()

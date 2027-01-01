@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -86,6 +88,7 @@ class PlatformCourseCard extends StatelessWidget {
                 left: 0,
                 top: u(26.3),
                 width: u(62),
+                height: u(7) * 1.4,
                 child: _fit(
                   Text(
                     title,
@@ -109,6 +112,7 @@ class PlatformCourseCard extends StatelessWidget {
                 left: 0,
                 top: u(35.5),
                 width: u(49.7),
+                height: u(3.4) * 1.4 + u(0.9) + u(0.55),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,6 +150,7 @@ class PlatformCourseCard extends StatelessWidget {
                 left: 0,
                 top: u(44.5),
                 width: u(62),
+                height: u(8.1) * 1.3,
                 child: _fit(
                   Text(
                     teacher,
@@ -168,6 +173,7 @@ class PlatformCourseCard extends StatelessWidget {
                 left: 0,
                 top: u(53),
                 width: u(62),
+                height: u(1.9) * 1.5,
                 child: _fit(
                   Text(
                     desc,
@@ -256,15 +262,16 @@ class PlatformCourseCard extends StatelessWidget {
       {required double left,
       required double top,
       required double width,
+      required double height,
       required Widget child}) {
+    // `top` is the line's centre (the platform's translateY(-50%)), so the box
+    // starts half its own height above it.
     return Positioned(
       left: left,
       width: width,
-      top: top,
-      child: FractionalTranslation(
-        translation: const Offset(0, -0.5),
-        child: child,
-      ),
+      height: height,
+      top: top - height / 2,
+      child: child,
     );
   }
 
@@ -308,4 +315,106 @@ List<String> courseCardColors(Map<String, dynamic> course) {
   final row = Api.cardPresets[preset] ?? Api.cardPresets['peach'];
   if (row == null) return const ['#ea580c', '#fdba74', '#FBF1F2'];
   return row;
+}
+
+
+/// The card image the platform renders for a course (`/card/:id.png` and the
+/// like), shown exactly as it comes: 3:2, nothing drawn over it. The drawn
+/// `.ac` card underneath is the fallback, so a course always has a card even
+/// when the picture cannot be fetched.
+///
+/// The address comes from the platform, never from a guess here: the course's
+/// own `cardImage` / `cardImageUrl` / `cardPng` field, or a template in the
+/// app block (`cardImage` with `{id}` in it). While neither is sent, the drawn
+/// card is what shows.
+class PlatformCardImage extends StatefulWidget {
+  const PlatformCardImage({
+    super.key,
+    required this.course,
+    this.yearName = '',
+    this.cacheWidth,
+  });
+
+  final Map<String, dynamic> course;
+  final String yearName;
+  final int? cacheWidth;
+
+  @override
+  State<PlatformCardImage> createState() => _PlatformCardImageState();
+}
+
+class _PlatformCardImageState extends State<PlatformCardImage> {
+  Uint8List? _bytes;
+  bool _failed = false;
+
+  String _url() {
+    for (final k in const ['cardImage', 'cardImageUrl', 'cardPng']) {
+      final v = '${widget.course[k] ?? ''}'.trim();
+      if (v.isNotEmpty) return v;
+    }
+    // A template the platform can send instead of a full link per course.
+    final tpl = '${Api.appSettings['cardImage'] ?? Api.settings['cardImage'] ?? ''}'
+        .trim();
+    final id = '${widget.course['id'] ?? ''}'.trim();
+    if (tpl.isNotEmpty && tpl.contains('{id}') && id.isNotEmpty) {
+      return tpl.replaceAll('{id}', id);
+    }
+    return '';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant PlatformCardImage old) {
+    super.didUpdateWidget(old);
+    if ('${old.course['id']}' != '${widget.course['id']}' ||
+        '${old.course['cardImage']}' != '${widget.course['cardImage']}') {
+      _bytes = null;
+      _failed = false;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final url = _url();
+    if (url.isEmpty) {
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+    try {
+      final bytes = await Api.download(url);
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        setState(() => _failed = true);
+        return;
+      }
+      setState(() => _bytes = Uint8List.fromList(bytes));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _bytes;
+    if (b != null) {
+      // The platform's own card picture, whole, with nothing drawn on it.
+      return AspectRatio(
+        aspectRatio: 3 / 2,
+        child: Image.memory(b,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium),
+      );
+    }
+    // Still loading, or the picture failed: the drawn card stands in.
+    return PlatformCourseCard(
+        course: widget.course,
+        yearName: widget.yearName,
+        cacheWidth: widget.cacheWidth);
+  }
 }

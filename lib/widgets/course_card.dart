@@ -140,7 +140,9 @@ class MasarCourseCard extends StatelessWidget {
     // own automatic card, element for element from `autocard.js` — not a card
     // drawn here.
     if (strOf(course['image']).isEmpty) {
-      return PlatformCourseCard(
+      // The platform's rendered card picture first; the drawn `.ac` card is
+      // the fallback when that picture cannot be loaded.
+      return PlatformCardImage(
           course: course, yearName: yearName, cacheWidth: cacheWidth);
     }
     // The platform's own course picture, exactly as the API gives it.

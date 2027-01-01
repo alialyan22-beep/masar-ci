@@ -10,6 +10,7 @@ import '../platform.dart';
 import '../session.dart';
 import '../ui.dart';
 import 'shell.dart';
+import 'student_avatar.dart';
 import '../screens/blog.dart';
 import '../screens/live.dart';
 import '../screens/catalog.dart';
@@ -213,24 +214,9 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _avatarImage(String photo) {
-    return Container(
-      width: 42,
-      height: 42,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Theme2.tint,
-        border: Border.all(color: Theme2.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      // A student's own photo when the account has one; otherwise Ali's photo
-      // instead of the first letter of the name (Ali's request, 7:49 PM).
-      child: photo.isNotEmpty
-          ? RemoteImage(Api.abs(photo), height: 42, width: 42, corner: 21)
-          // Ali asked (7:49 PM) for his own photo here, not the logo.
-          : Image.asset('assets/ali_avatar.png', fit: BoxFit.cover),
-    );
-  }
+  // The header shows the student's own photo, and the first letter of his
+  // name when the account has none - never the owner's picture (Ali, 1 Jan).
+  Widget _avatarImage(String photo) => StudentAvatar(size: 42, photo: photo);
 
   Widget _iconButton(IconData icon, String tooltip, VoidCallback onTap) {
     return Tooltip(

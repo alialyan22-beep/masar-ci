@@ -30,6 +30,9 @@ const Map<String, String> kEn = {
   'إغلاق': 'Close',
   'فتح': 'Open',
   'تواصل مع الدعم': 'Contact support',
+  'ارفع صورتك': 'Upload your photo',
+  'حذف الصورة': 'Remove photo',
+  'الصورة مرفعتش، جرب تاني': 'The photo was not uploaded, try again',
   'الدرس السابق': 'Previous lesson',
   'أوافق على الشروط والأحكام وسياسة الخصوصية':
       'I agree to the terms and conditions and the privacy policy',

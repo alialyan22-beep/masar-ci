@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui.dart';
 import 'change_password.dart';
 import 'delete_account.dart';
+import '../widgets/student_avatar.dart';
 import '../i18n.dart';
 
 /// «حسابي» — the platform's one-page form (app-alielian.com, stuProfile):
@@ -36,6 +37,10 @@ class _AccountViewState extends State<AccountView> {
   String _categoryId = '';
   String _yearId = '';
   String _governorateId = '';
+  // «ارفع صورتك» (Ali, 1 Jan): the student's own picture, saved on his account.
+  String _photo = '';
+  bool _photoBusy = false;
+  String? _photoError;
 
   bool _loading = true;
   bool _busy = false;
@@ -70,6 +75,84 @@ class _AccountViewState extends State<AccountView> {
     _categoryId = strOf(u['categoryId']);
     _yearId = strOf(u['yearId']);
     _governorateId = strOf(u['governorateId']);
+    _photo = strOf(u['photo']).trim();
+  }
+
+  Future<void> _pickPhoto() async {
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      final photo = await pickAndUploadStudentPhoto();
+      if (!mounted) return;
+      if (photo != null) setState(() => _photo = photo);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _photoError = photoUploadError(e));
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      await removeStudentPhoto();
+      if (!mounted) return;
+      setState(() => _photo = '');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _photoError = photoUploadError(e));
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
+  /// The picture and the one button that changes it, above the personal data.
+  Widget _photoCard() {
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          StudentAvatar(size: 84, photo: _photo),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _photoBusy ? null : _pickPhoto,
+                icon: _photoBusy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.photo_camera_outlined, size: 18),
+                label: Text(tr('ارفع صورتك')),
+              ),
+              if (_photo.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: _photoBusy ? null : _removePhoto,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: Text(tr('حذف الصورة')),
+                ),
+              ],
+            ],
+          ),
+          if (_photoError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_photoError!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Theme2.danger)),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadLookups() async {
@@ -134,6 +217,7 @@ class _AccountViewState extends State<AccountView> {
             subtitle: '$name · $phone',
           ),
           const SizedBox(height: 10),
+          _photoCard(),
           const SizedBox(height: 14),
           CardBox(
             key: _personalKey,

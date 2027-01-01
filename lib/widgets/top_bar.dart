@@ -128,14 +128,11 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
         color: Theme2.border,
       );
 
-  /// The greeting from the dashboard moved here: «أهلاً <الاسم الأول>» on the
-  /// root screens (Ali, 31 Dec: no «صباح الخير», first name only), the screen
-  /// name on a pushed one.
-  String get _greeting {
-    final name = Session.i.firstName;
-    if (name.isEmpty) return tr('أهلاً');
-    return tr('أهلاً $name');
-  }
+  /// The greeting from the dashboard moved here: «أهلاً 👋 <الاسم الأول>» on
+  /// the root screens (Ali, 31 Dec: no «صباح الخير», first name only; 1 Jan:
+  /// the hand right after «أهلاً» and the name after it), the screen name on a
+  /// pushed one.
+  String get _greeting => tr('أهلاً');
 
   Widget _titleArea() {
     final t = (title ?? '').trim();
@@ -145,19 +142,28 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Flexible(
-              child: Text(_greeting,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Theme2.navy)),
-            ),
-            const SizedBox(width: 3),
-            // Ali (1 Jan): a small hand next to «أهلاً», waving once when the
-            // screen opens and then keeping still.
+            Text(_greeting,
+                maxLines: 1,
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Theme2.navy)),
+            const SizedBox(width: 4),
+            // Ali (1 Jan): a small hand right after «أهلاً», waving once when
+            // the screen opens and then keeping still, then the student's name.
             const WaveHand(),
+            if (Session.i.firstName.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(Session.i.firstName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.navy)),
+              ),
+            ],
           ],
         ),
       );

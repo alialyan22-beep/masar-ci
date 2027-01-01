@@ -774,6 +774,8 @@ const Map<String, String> kEn = {
   'العربية': 'Arabic',
   'English': 'English',
   'لاحقاً': 'Later',
+  'الكورسات المقترحة': 'Suggested courses',
+  'الكتب المقترحة': 'Suggested books',
 };
 
 /// Strings that carry a number or a name. Checked after the exact map, so the

@@ -10,6 +10,7 @@ import '../platform.dart';
 import '../push.dart';
 import '../session.dart';
 import '../ui.dart';
+import 'book_detail.dart';
 import 'catalog.dart';
 import 'certificates.dart';
 import 'courses.dart';
@@ -19,6 +20,7 @@ import 'day_tools.dart';
 import 'search.dart';
 import 'tools_study.dart';
 import '../widgets/banner.dart';
+import '../widgets/book_card.dart';
 import '../widgets/course_card.dart';
 import '../widgets/shell.dart';
 import '../i18n.dart';
@@ -87,8 +89,12 @@ class _HomeViewState extends State<HomeView> {
   /// exist for this student right now.
   Map<String, dynamic>? _dayBlocks;
 
-  /// The real courses behind «كورسات مقترحة» at the end of the dashboard.
+  /// The real courses behind «الكورسات المقترحة» on the dashboard.
   List<Map<String, dynamic>> _suggested = [];
+
+  /// The books behind «الكتب المقترحة» — the platform's own products from the
+  /// same public home answer (Ali, 1 Jan).
+  List<Map<String, dynamic>> _suggestedBooks = [];
 
   /// The owner panel's banner list and its rotation speed.
   List<BannerAd> _ads = const [];
@@ -252,6 +258,18 @@ class _HomeViewState extends State<HomeView> {
     } catch (_) {
       // Optional block: the dashboard stands without it.
     }
+    // The books come from the same public home answer (`products`), and its
+    // `courses` stand in when the catalogue call gave nothing (Ali, 1 Jan).
+    try {
+      final h = await Api.publicGet('/api/public/home');
+      if (!mounted) return;
+      final books = listOf(h['products']).map(mapOf).toList();
+      final courses = listOf(h['courses']).map(mapOf).toList();
+      setState(() {
+        _suggestedBooks = books.take(6).toList();
+        if (_suggested.isEmpty) _suggested = courses.take(6).toList();
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadLeaderboard() async {
@@ -2087,25 +2105,46 @@ class _HomeViewState extends State<HomeView> {
   /// empty, so it now lists real courses from the platform — the student's own
   /// stage first, never the ones he is already in.
   Widget _suggestedBlock() {
-    if (_suggested.isEmpty) return const SizedBox.shrink();
+    // Ali (1 Jan): «مقترح لك» is gone. Two named sections take its place, in
+    // this order: the suggested courses, then the suggested books — the books
+    // drawn with the very card «كتب والملازم» uses, opening the book page.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _blockTitle(_blockLabel('suggested', tr('كورسات مقترحة'))),
-        for (final c in _suggested)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            // The platform's own card shape, the same one «كورساتي» and the
-            // catalogue draw (Ali, 1 Jan).
-            child: MasarCourseCard(
-              course: c,
-              // Ali (1 Jan): a free course opens its content at once.
-              onDetails: () => openCourse(context, c),
-              onPrimary: () => openCourse(context, c),
+        if (_suggested.isNotEmpty) ...[
+          _blockTitle(tr('الكورسات المقترحة')),
+          for (final c in _suggested)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              // The platform's own card shape, the same one «كورساتي» and the
+              // catalogue draw.
+              child: MasarCourseCard(
+                course: c,
+                // A free course opens its content at once.
+                onDetails: () => openCourse(context, c),
+                onPrimary: () => openCourse(context, c),
+              ),
             ),
-          ),
+        ],
+        if (_suggestedBooks.isNotEmpty) ...[
+          _blockTitle(tr('الكتب المقترحة')),
+          for (final b in _suggestedBooks)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: BookCard(
+                product: b,
+                onTap: () => _openBook(b),
+                onDetails: () => _openBook(b),
+              ),
+            ),
+        ],
       ],
     );
+  }
+
+  void _openBook(Map<String, dynamic> b) {
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => BookDetailView(product: b)));
   }
 
   Widget _statsGrid() {

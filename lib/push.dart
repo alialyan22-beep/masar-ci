@@ -234,9 +234,10 @@ class Push {
   static Future<bool> askPermission() async {
     try {
       final before = await FirebaseMessaging.instance.getNotificationSettings();
-      final prefs = await SharedPreferences.getInstance();
-      final asked = prefs.getBool(_askedKey) == true;
-      if (before.authorizationStatus == AuthorizationStatus.denied && asked) {
+      if (before.authorizationStatus == AuthorizationStatus.denied) {
+        // The student (or the phone) has already refused: the system dialog
+        // will not appear again, so the button goes straight to this app's own
+        // notification settings (Ali, 1 Jan).
         await openSystemSettings();
         await refreshPermission();
         return permissionGranted;

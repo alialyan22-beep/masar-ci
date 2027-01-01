@@ -1011,9 +1011,18 @@ class CourseDownload {
       if (id.isEmpty) continue;
       if (boolOf(m['freeOpen']) == true) _freeOpen[id] = true;
       if (!student) continue;
-      _flags[id] = boolOf(m['downloadsEnabled']) ??
+      // The platform's own permission: `downloadsEnabled`, `download` or
+      // `allowDownload`, and `downloadUntil` closes it once that day passes.
+      var allowed = boolOf(m['downloadsEnabled']) ??
           boolOf(m['download']) ??
+          boolOf(m['allowDownload']) ??
           false;
+      final until = strOf(m['downloadUntil']).trim();
+      if (allowed && until.isNotEmpty) {
+        final end = DateTime.tryParse(until);
+        if (end != null && end.isBefore(DateTime.now())) allowed = false;
+      }
+      _flags[id] = allowed;
       _fromStudent.add(id);
     }
   }

@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -137,6 +137,9 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   final _page = PageController();
   final Map<int, Uint8List> _rendered = {};
   final Set<int> _rendering = {};
+
+  /// Pages that already had their one retry at full size.
+  final Set<int> _retried = {};
   PdfDocument? _doc;
   int _count = 0;
   int _index = 0;
@@ -160,7 +163,20 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       return;
     }
     try {
-      final doc = await PdfDocument.openData(widget.bytes);
+      // The bytes first; if the native renderer refuses them from memory (it
+      // does on some Android builds with the bigger exam files), the very same
+      // bytes are written to a file and opened from there. Ali (1 Jan): the
+      // «ملف PDF» button gave a black screen with «تعذر عرض الملف» while the
+      // lesson's page pictures opened fine.
+      PdfDocument doc;
+      try {
+        doc = await PdfDocument.openData(widget.bytes);
+      } catch (_) {
+        final dir = await Directory.systemTemp.createTemp('masar_pdf');
+        final file = File('${dir.path}/lesson.pdf');
+        await file.writeAsBytes(widget.bytes, flush: true);
+        doc = await PdfDocument.openFile(file.path);
+      }
       if (!mounted) {
         doc.close();
         return;
@@ -183,10 +199,17 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
     _rendering.add(i);
     try {
       final page = await doc.getPage(i + 1);
-      // 2x the points, so the page stays sharp when it is zoomed in.
+      // 2x the points, so the page stays sharp when it is zoomed in — and never
+      // more than 2400 on the long side, so a big exam page does not run the
+      // renderer out of memory (that failure used to blank the whole file).
+      final scale = () {
+        final longest = page.width > page.height ? page.width : page.height;
+        final s = longest * 2 > 2400 ? 2400 / longest : 2.0;
+        return s;
+      }();
       final img = await page.render(
-        width: page.width * 2,
-        height: page.height * 2,
+        width: page.width * scale,
+        height: page.height * scale,
         format: PdfPageImageFormat.png,
       );
       await page.close();
@@ -197,7 +220,27 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       _render(i + 1);
       _render(i - 1);
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      // One page that will not draw does not blank the whole document: the
+      // reader shows the pages it has, and a retry at the page's own size is
+      // made once before giving up on that page.
+      if (!_retried.contains(i)) {
+        _retried.add(i);
+        _rendering.remove(i);
+        try {
+          final page = await doc.getPage(i + 1);
+          final img = await page.render(
+            width: page.width,
+            height: page.height,
+            format: PdfPageImageFormat.png,
+          );
+          await page.close();
+          if (img != null && mounted) setState(() => _rendered[i] = img.bytes);
+        } catch (_) {
+          if (mounted && _rendered.isEmpty) setState(() => _failed = true);
+        }
+      } else if (mounted && _rendered.isEmpty) {
+        setState(() => _failed = true);
+      }
     } finally {
       _rendering.remove(i);
     }

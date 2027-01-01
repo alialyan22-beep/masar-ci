@@ -1198,6 +1198,9 @@ class _FreeCoursesViewState extends State<FreeCoursesView> {
                       // Every free course on the platform is listed; one that
                       // belongs to another grade is shown shut (Ali, 1 Jan).
                       locked: !inMyGrade(c),
+                      // Every card in the row keeps the same picture height, so
+                      // no card loses its title and buttons (Ali, 2 Jan).
+                      imageHeight: 168,
                       onDetails: () => openCourse(context, c),
                       onPrimary: () => openCourse(context, c),
                     ),

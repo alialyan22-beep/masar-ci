@@ -27,10 +27,12 @@ class _BooksViewState extends State<BooksView> {
   Widget build(BuildContext context) {
     return ShellScaffold(
       title: tr('الكتب والملازم'),
-      // On a wide window the cards stop growing at 760 and stay centred
-      // instead of stretching across the screen (Ali, 31 Dec).
+      // The page column follows the rest of the app: narrow on a small
+      // window, and wide enough on a big one for the card grid to reach four
+      // across (Ali, 1 Jan). It stays centred instead of stretching.
       child: LayoutBuilder(builder: (context, box) {
-        final side = box.maxWidth > 800 ? (box.maxWidth - 760) / 2 : 16.0;
+        final column = desktopContentWidth(context);
+        final side = box.maxWidth > column ? (box.maxWidth - column) / 2 : 16.0;
         return ListView(
           padding: EdgeInsets.fromLTRB(side, 16, side, 140),
           children: [

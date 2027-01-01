@@ -1185,6 +1185,20 @@ class _FreeCoursesViewState extends State<FreeCoursesView> {
                 title: tr('مفيش كورسات مجانية دلوقتي'),
                 detail: tr('لما ينزل كورس مجاني هتلاقيه هنا.'),
               )
+            else if (kIsDesktop)
+              // Ali (1 Jan): three free courses to a row, not one card stretched
+              // across the whole window.
+              cardColumns([
+                for (final c in _courses)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: MasarCourseCard(
+                      course: c,
+                      onDetails: () => openCourse(context, c),
+                      onPrimary: () => openCourse(context, c),
+                    ),
+                  ),
+              ])
             else
               for (final c in _courses)
                 Padding(

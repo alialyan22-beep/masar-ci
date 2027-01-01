@@ -142,12 +142,19 @@ class MasarCourseCard extends StatelessWidget {
     // comes and at the platform's own proportions (`cardAspect`). Under it are
     // real, working elements: the grade, the subject, and the two buttons. No
     // price is ever printed (Ali: no price number inside the app).
+    // The platform sends the names it uses itself (`gradeName`, `subjectName`),
+    // so the app never interprets an id (Ali, 1 Jan). `cardBadge` and
+    // `cardSubject` are the card's own wording and come first, then the names.
     final badge = strOf(course['cardBadge']).isNotEmpty
         ? strOf(course['cardBadge'])
-        : yearName;
+        : (strOf(course['gradeName']).isNotEmpty
+            ? strOf(course['gradeName'])
+            : yearName);
     final subject = strOf(course['cardSubject']).isNotEmpty
         ? strOf(course['cardSubject'])
-        : subjectName;
+        : (strOf(course['subjectName']).isNotEmpty
+            ? strOf(course['subjectName'])
+            : subjectName);
     final price = numOf(course['price']) ?? 0;
     final free = course['isFree'] == true || price <= 0;
     final enrolled = course['enrolled'] == true;

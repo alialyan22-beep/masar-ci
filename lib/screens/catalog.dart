@@ -49,8 +49,12 @@ bool inMyGrade(Map<String, dynamic> c) {
 /// Ali (1 Jan): a free course opens its content at once - no data page and no
 /// «اسأل عن الاشتراك». The platform's own free-enrol joins in one call
 /// (POST /api/student/free-enroll) and the course opens straight after it.
+/// A free course, from the platform's own answer: the neutral `paid` flag it
+/// sends (false = free, on every platform), `isFree`, or a price of zero.
 bool courseIsFree(Map<String, dynamic> c) =>
-    boolOf(c['isFree']) == true || (numOf(c['price']) ?? 0) <= 0;
+    boolOf(c['paid']) == false ||
+    boolOf(c['isFree']) == true ||
+    (numOf(c['price']) ?? 0) <= 0;
 
 bool courseEnrolled(Map<String, dynamic> c) => boolOf(c['enrolled']) == true;
 
@@ -97,10 +101,24 @@ class _FreeCourseOpenViewState extends State<FreeCourseOpenView> {
       coursesRevision.value++;
       if (!mounted) return;
       setState(() => _enrolled = true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // The platform answers 400 «أنت مشترك بالفعل في هذه الدورة» for a course
+      // the student is already in. That is not a failure: the course opens
+      // (Ali, 1 Jan: a free course said «مش قادر أفتح الكورس» while the
+      // student was already enrolled).
+      final already = e.status == 400 ||
+          e.status == 409 ||
+          e.message.contains('مشترك بالفعل');
+      if (already) {
+        coursesRevision.value++;
+        setState(() => _enrolled = true);
+        return;
+      }
+      setState(() => _error = e.message);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error =
-          e is ApiException ? e.message : tr('مش قادر أفتح الكورس دلوقتي'));
+      setState(() => _error = tr('مش قادر أفتح الكورس دلوقتي'));
     }
   }
 

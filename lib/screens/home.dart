@@ -531,6 +531,7 @@ class _HomeViewState extends State<HomeView> {
                 height: _marqueeHeight,
                 borderWidth: _marqueeBorderW,
                 direction: _bannerDir,
+                seconds: _bannerSeconds,
               ),
               const SizedBox(height: 12),
             ],

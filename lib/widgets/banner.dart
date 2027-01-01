@@ -147,6 +147,7 @@ class BannerMarquee extends StatefulWidget {
     this.height = 112,
     this.borderWidth = 0,
     this.direction = 'right',
+    this.seconds = 5,
   });
 
   final List<BannerText> items;
@@ -181,75 +182,53 @@ class BannerMarquee extends StatefulWidget {
   /// `bannerDirection` — `right` (the platform's own direction) or `left`.
   final String direction;
 
+  /// `bannerInterval` — how long each slide stays before the next one.
+  final int seconds;
+
   @override
   State<BannerMarquee> createState() => _BannerMarqueeState();
 }
 
 class _BannerMarqueeState extends State<BannerMarquee> {
-  final ScrollController _c = ScrollController();
-
-  /// The moving row, measured so the strip can wrap at exactly one copy
-  /// instead of jumping through empty space (that jump is what made the
-  /// movement look like a shake).
-  final GlobalKey _rowKey = GlobalKey();
+  final PageController _pc = PageController();
+  Timer? _timer;
+  int _page = 0;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+    _start();
   }
 
-  /// The width of one copy of the strip: the row holds two identical copies,
-  /// so half of its width is one full turn.
-  double _copyWidth() {
-    final rb = _rowKey.currentContext?.findRenderObject();
-    if (rb is RenderBox && rb.hasSize) return rb.size.width / 2;
-    return 0;
-  }
-
-  /// One full turn, then again from the start: the platform's endless strip.
-  /// The turn runs inside one copy and wraps onto the identical second copy,
-  /// so nothing jumps on screen.
-  Future<void> _run() async {
-    while (mounted) {
-      if (!_c.hasClients) {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-        continue;
-      }
-      final copy = _copyWidth();
-      if (copy <= 1) {
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-        continue;
-      }
-      final ms = (copy / 35 * 1000).clamp(4000, 40000).toInt();
-      // `bannerDirection`: the platform moves its words to the right
-      // (`@keyframes sb-move`); in a right-to-left scroll that is the offset
-      // running from one copy back to the start.
-      final toRight = widget.direction.trim().toLowerCase() != 'left';
-      _c.jumpTo(toRight ? copy : 0);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (!mounted || !_c.hasClients) return;
-      await _c.animateTo(toRight ? 0 : copy,
-          duration: Duration(milliseconds: ms), curve: Curves.linear);
-      if (!mounted || !_c.hasClients) return;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+  @override
+  void didUpdateWidget(covariant BannerMarquee old) {
+    super.didUpdateWidget(old);
+    if (old.items.length != widget.items.length ||
+        old.seconds != widget.seconds) {
+      if (widget.items.isNotEmpty) _page = _page % widget.items.length;
+      _start();
     }
+  }
+
+  /// One slide at a time, the way the platform's own banner is built
+  /// (`.sb-slide { flex: 0 0 100% }`): the whole line is inside the slide, so
+  /// nothing is ever cut at the edge (Ali, 1 Jan). The change every
+  /// `bannerInterval` seconds.
+  void _start() {
+    _timer?.cancel();
+    if (widget.items.length < 2) return;
+    _timer = Timer.periodic(Duration(seconds: widget.seconds), (_) {
+      if (!mounted || !_pc.hasClients) return;
+      _pc.nextPage(
+          duration: const Duration(milliseconds: 520), curve: Curves.easeInOut);
+    });
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _timer?.cancel();
+    _pc.dispose();
     super.dispose();
-  }
-
-  Future<void> _support() async {
-    final u = widget.supportUrl.trim();
-    if (u.isEmpty) return;
-    final uri = Uri.tryParse(u);
-    if (uri == null) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
   }
 
   @override
@@ -262,8 +241,7 @@ class _BannerMarqueeState extends State<BannerMarquee> {
         (transparent ? Theme2.navy : Colors.white);
     final border = _marqueeColor(widget.borderColor.trim().toLowerCase());
     // The panel's `bannerColor`, or the platform's own banner gradient
-    // (`.sb-slide` in site.css: 135deg from #f43f5e to #be123c). A colour from
-    // the panel replaces the gradient, and «transparent» removes both.
+    // (`.sb-slide` in site.css: 135deg from #f43f5e to #be123c).
     final gradient = (transparent || bg != null)
         ? null
         : const LinearGradient(
@@ -271,114 +249,22 @@ class _BannerMarqueeState extends State<BannerMarquee> {
             end: Alignment.bottomRight,
             colors: [Color(0xFFF43F5E), Color(0xFFBE123C)],
           );
-    // The panel's `bannerFontSize`, kept inside what the height allows so the
-    // title never spills out of the banner.
-    final size = widget.fontSize.clamp(14.0, (h * 0.22).clamp(16.0, 34.0));
+    // The panel's `bannerFontSize`, kept inside what the height allows.
+    final size = widget.fontSize.clamp(14.0, (h * 0.24).clamp(16.0, 34.0));
     final lineSize = (size * 0.62).clamp(11.0, 20.0);
     final buttonBg = transparent ? Colors.white : ink;
     final buttonInk = bg ?? const Color(0xFFBE123C);
-    // Two copies so the line wraps around without a visible gap.
-    final row = <Widget>[];
-    for (var pass = 0; pass < 2; pass++) {
-      for (final t in widget.items) {
-        if (t.isImage) {
-          // A picture in the banner: shown whole, never cropped, as tall as
-          // the banner allows.
-          row.add(Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  height: h - 20,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: _MarqueeImage(path: t.image),
-                  ),
-                ),
-                // A picture with its own words beside it, so it is never a
-                // nameless block (Ali, 31 Dec).
-                if (t.text.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 10),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 200),
-                      child: Text(
-                        t.text.replaceAll('\n', ' '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: lineSize,
-                          fontWeight: FontWeight.w800,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ));
-        } else {
-          // The owner's line: its first line is the banner's title and the
-          // rest sit under it, the way the platform's `.sb-slide` reads.
-          final parts = t.text
-              .split('\n')
-              .map((v) => v.trim())
-              .where((v) => v.isNotEmpty)
-              .toList();
-          final title = parts.isEmpty ? '' : parts.first;
-          final rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-          row.add(Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
-                    fontSize: size,
-                    fontWeight: FontWeight.w800,
-                    color: ink,
-                  ),
-                ),
-                if (rest.isNotEmpty)
-                  Text(
-                    rest,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: lineSize,
-                      fontWeight: FontWeight.w700,
-                      color: ink.withOpacity(0.95),
-                    ),
-                  ),
-              ],
-            ),
-          ));
-        }
-        row.add(Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: ink.withOpacity(0.7),
-            shape: BoxShape.circle,
-          ),
-        ));
-      }
-    }
+    final items = widget.items;
     return Container(
       height: h,
       decoration: BoxDecoration(
-        // A chosen colour, a real transparent banner, or the platform red.
         color: transparent ? Colors.transparent : bg,
         gradient: gradient,
         border: border == null
             ? null
             : Border.all(
-                color: border, width: widget.borderWidth <= 0 ? 1 : widget.borderWidth),
+                color: border,
+                width: widget.borderWidth <= 0 ? 1 : widget.borderWidth),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -386,12 +272,19 @@ class _BannerMarqueeState extends State<BannerMarquee> {
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: SingleChildScrollView(
-                controller: _c,
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                child: Row(key: _rowKey, children: row),
-              ),
+              child: items.isEmpty
+                  ? const SizedBox.shrink()
+                  : PageView.builder(
+                      controller: _pc,
+                      // `bannerDirection`: «right» is the platform's own
+                      // direction, so the next slide comes in from the left.
+                      reverse:
+                          widget.direction.trim().toLowerCase() != 'left',
+                      itemCount: items.length,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (context, i) => _slide(
+                          items[i % items.length], h, ink, size, lineSize),
+                    ),
             ),
           ),
           // Ali (1 Jan): the banner's own button is «تواصل مع الدعم» and opens
@@ -416,6 +309,93 @@ class _BannerMarqueeState extends State<BannerMarquee> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// One slide of the banner: the owner's line (a title and the lines under
+  /// it), or one of his pictures. Everything is scaled down to fit, so no
+  /// word is ever cut.
+  Widget _slide(BannerText t, double h, Color ink, double size, double lineSize) {
+    if (t.isImage) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Row(
+          children: [
+            Flexible(
+              flex: 3,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: _MarqueeImage(path: t.image),
+              ),
+            ),
+            if (t.text.isNotEmpty)
+              Flexible(
+                flex: 4,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 240),
+                      child: Text(
+                        t.text.replaceAll('\n', ' '),
+                        maxLines: 2,
+                        style: TextStyle(
+                            fontSize: lineSize,
+                            fontWeight: FontWeight.w800,
+                            color: ink),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    final parts = t.text
+        .split('\n')
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
+    final title = parts.isEmpty ? '' : parts.first;
+    final rest = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: t.font == 'cairo' ? 'Cairo' : 'Ruqaa',
+                  fontSize: size,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                ),
+              ),
+              if (rest.isNotEmpty)
+                Text(
+                  rest,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: lineSize,
+                    fontWeight: FontWeight.w700,
+                    color: ink.withOpacity(0.95),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

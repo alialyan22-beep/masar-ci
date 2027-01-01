@@ -320,16 +320,14 @@ class _CoursesViewState extends State<CoursesView> {
     final badgeColor = enrolled || free ? Theme2.ok : Theme2.primary;
     final badgeBg = enrolled || free ? Theme2.softOk : Theme2.softBrand;
     return GestureDetector(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => enrolled
-              ? CourseDetailView(
+      onTap: () => enrolled
+          ? Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => CourseDetailView(
                   courseId: strOf(c['id']),
-                  title: strOf(c['title']),
-                )
-              : CatalogCourseView(course: c),
-        ),
-      ),
+                  title: strOf(c['title'])),
+            ))
+          // A free course opens itself; a paid one keeps its data page.
+          : openCourse(context, c),
       behavior: HitTestBehavior.opaque,
       child: Container(
         padding: const EdgeInsets.all(12),

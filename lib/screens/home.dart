@@ -1979,10 +1979,9 @@ class _HomeViewState extends State<HomeView> {
             // catalogue draw (Ali, 1 Jan).
             child: MasarCourseCard(
               course: c,
-              onDetails: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => CatalogCourseView(course: c))),
-              onPrimary: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => CatalogCourseView(course: c))),
+              // Ali (1 Jan): a free course opens its content at once.
+              onDetails: () => openCourse(context, c),
+              onPrimary: () => openCourse(context, c),
             ),
           ),
       ],

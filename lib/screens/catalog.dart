@@ -36,6 +36,89 @@ class CoursePrice extends StatelessWidget {
   }
 }
 
+/// Ali (1 Jan): a free course opens its content at once - no data page and no
+/// «اسأل عن الاشتراك». The platform's own free-enrol joins in one call
+/// (POST /api/student/free-enroll) and the course opens straight after it.
+bool courseIsFree(Map<String, dynamic> c) =>
+    boolOf(c['isFree']) == true || (numOf(c['price']) ?? 0) <= 0;
+
+bool courseEnrolled(Map<String, dynamic> c) => boolOf(c['enrolled']) == true;
+
+Route<void> courseRoute(Map<String, dynamic> c) {
+  if (courseEnrolled(c)) {
+    return MaterialPageRoute(
+        builder: (_) => CourseDetailView(
+            courseId: strOf(c['id']), title: strOf(c['title'])));
+  }
+  if (courseIsFree(c)) {
+    return MaterialPageRoute(builder: (_) => FreeCourseOpenView(course: c));
+  }
+  return MaterialPageRoute(builder: (_) => CatalogCourseView(course: c));
+}
+
+void openCourse(BuildContext context, Map<String, dynamic> c) =>
+    Navigator.of(context).push(courseRoute(c));
+
+/// A free course the student has not joined yet: it joins and opens the
+/// content itself, so the student never lands on a data page for a free
+/// course (Ali, 1 Jan).
+class FreeCourseOpenView extends StatefulWidget {
+  const FreeCourseOpenView({super.key, required this.course});
+  final Map<String, dynamic> course;
+
+  @override
+  State<FreeCourseOpenView> createState() => _FreeCourseOpenViewState();
+}
+
+class _FreeCourseOpenViewState extends State<FreeCourseOpenView> {
+  bool _enrolled = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _join();
+  }
+
+  Future<void> _join() async {
+    try {
+      await Api.post(
+          '/api/student/free-enroll', {'courseId': strOf(widget.course['id'])});
+      coursesRevision.value++;
+      if (!mounted) return;
+      setState(() => _enrolled = true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error =
+          e is ApiException ? e.message : tr('مش قادر أفتح الكورس دلوقتي'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_enrolled) {
+      return CourseDetailView(
+          courseId: strOf(widget.course['id']),
+          title: strOf(widget.course['title']));
+    }
+    return ShellScaffold(
+      title: strOf(widget.course['title']),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: _error == null
+            ? const LoadingBox()
+            : MessageView(
+                title: tr('مش قادر أفتح الكورس'),
+                detail: _error,
+                actionTitle: tr('تواصل مع الدعم'),
+                actionIcon: Icons.support_agent,
+                onAction: openWhatsApp,
+              ),
+      ),
+    );
+  }
+}
+
 class CatalogView extends StatefulWidget {
   const CatalogView({super.key, this.startFree = false});
 
@@ -658,9 +741,7 @@ class _CatalogViewState extends State<CatalogView> {
   Widget _rowCard(Map<String, dynamic> c) {
     return MasarCourseTile(
       course: c,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => CatalogCourseView(course: c)),
-      ),
+      onTap: () => openCourse(context, c),
       info: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -687,9 +768,7 @@ class _CatalogViewState extends State<CatalogView> {
   Widget _courseRow(Map<String, dynamic> c) {
     return MasarCourseTile(
       course: c,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => CatalogCourseView(course: c)),
-      ),
+      onTap: () => openCourse(context, c),
       info: CoursePrice(c['price'],
           isFree: c['isFree'],
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
@@ -779,9 +858,7 @@ class CategoryCoursesView extends StatelessWidget {
           final c = courses[i];
           return MasarCourseTile(
             course: c,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => CatalogCourseView(course: c)),
-            ),
+            onTap: () => openCourse(context, c),
             info: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -997,8 +1074,7 @@ class _FreeCoursesViewState extends State<FreeCoursesView> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: MasarCourseTile(
                     course: c,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => CatalogCourseView(course: c))),
+                    onTap: () => openCourse(context, c),
                     info: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),

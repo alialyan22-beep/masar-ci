@@ -261,8 +261,7 @@ class _SearchViewState extends State<SearchView> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: CardBox(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => CatalogCourseView(course: c))),
+                  onTap: () => openCourse(context, c),
                   child: Row(
                     children: [
                       SizedBox(

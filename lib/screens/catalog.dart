@@ -821,6 +821,11 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
   bool get _isFree =>
       boolOf(course['isFree']) == true || (intOf(course['price']) ?? -1) == 0;
 
+  /// The platform only lets a student join by itself when the course is open
+  /// for free enrolment (`freeOpen`). Ali (1 Jan): no button that the platform
+  /// will refuse — when it is closed the free course asks on WhatsApp instead.
+  bool get _freeOpen => boolOf(course['freeOpen']) == true;
+
   /// The platform lets a student join a free course in one tap
   /// (POST /api/student/free-enroll). Paid courses are not sold in the app.
   Future<void> _enrollFree() async {
@@ -883,7 +888,7 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
           const SizedBox(height: 14),
           if (_enrolled || boolOf(course['enrolled']) == true)
             PrimaryButton(tr('افتح الكورس'), onTap: _openCourse)
-          else if (_isFree)
+          else if (_isFree && _freeOpen)
             PrimaryButton(
                 _busy ? '...' : (kIsIOS ? tr('سجّل مجاناً') : tr('اشترك مجاناً')),
                 onTap: _busy ? null : _enrollFree)
@@ -893,7 +898,7 @@ class _CatalogCourseViewState extends State<CatalogCourseView> {
             PrimaryButton(tr('اسأل عن الاشتراك'), onTap: openWhatsApp),
           const SizedBox(height: 10),
           Text(
-              _isFree && !_enrolled
+              _isFree && _freeOpen && !_enrolled
                   ? (kIsIOS
                       ? tr('الكورس مجاني — التسجيل بيتم من هنا وبيظهر فوراً في كورساتي.')
                       : tr('الكورس مجاني — الاشتراك بيتم من هنا وبيظهر فوراً في كورساتي.'))

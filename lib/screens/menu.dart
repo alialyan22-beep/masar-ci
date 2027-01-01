@@ -123,14 +123,13 @@ class MenuView extends StatelessWidget {
         () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const ContactView())),
       ),
-      // App Review 5.1.1(i): the privacy policy has to be reachable inside the
-      // app, not only in App Store Connect.
-      if (kIsIOS)
-        'privacy': _MenuItem(
-          Icons.privacy_tip_outlined,
-          tr('سياسة الخصوصية'),
-          () => openUrl(kPrivacyUrl),
-        ),
+      // App Review 5.1.1(i) wants it inside the app on iOS; Ali (1 Jan) wants
+      // the same row on every platform, not only there.
+      'privacy': _MenuItem(
+        Icons.privacy_tip_outlined,
+        tr('سياسة الخصوصية'),
+        () => openUrl(kPrivacyUrl),
+      ),
       'account': _MenuItem(
         Icons.person,
         tr('حسابي'),

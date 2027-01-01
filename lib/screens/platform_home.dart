@@ -378,7 +378,15 @@ class _AdsStrip extends StatefulWidget {
 
 class _AdsStripState extends State<_AdsStrip> {
   List<BannerAd> _ads = const [];
+  List<BannerText> _items = const [];
   int _seconds = 5;
+  double _height = 112;
+  String _dir = 'right';
+  String _bg = '';
+  String _ink = '';
+  String _border = '';
+  double _borderW = 0;
+  double _size = 20;
 
   @override
   void initState() {
@@ -387,22 +395,54 @@ class _AdsStripState extends State<_AdsStrip> {
   }
 
   Future<void> _read() async {
+    Map<String, dynamic> homeSettings = {};
     try {
-      await Api.loadSettings();
+      final h = await Api.publicGet('/api/public/home');
+      homeSettings = mapOf(h['settings']);
     } catch (_) {}
+    Map<String, dynamic> live = {};
+    try {
+      live = await Api.publicBanners();
+    } catch (_) {}
+    final st = <String, dynamic>{...Api.settings, ...homeSettings, ...live};
     if (!mounted) return;
     setState(() {
-      _ads = bannerAdsFromSettings(Api.settings);
-      _seconds = bannerIntervalFromSettings(Api.settings);
+      _ads = bannerAdsFromSettings(st);
+      // The owner's own slides (`bannerItems`), which is what the platform
+      // shows and what rotates here.
+      _items = bannerTextsFromSettings(st);
+      _seconds = bannerIntervalFromSettings(st);
+      _height = bannerHeightFromSettings(st);
+      _dir = bannerDirectionFromSettings(st);
+      _borderW = bannerBorderWidthFromSettings(st);
+      _bg = strOf(st['bannerBgColor']).trim();
+      _ink = strOf(st['bannerTextColor']).trim();
+      _border = strOf(st['bannerBorderColor']).trim();
+      _size = double.tryParse('${st['bannerFontSize'] ?? ''}') ?? 20;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // One banner, never two: the panel's ads take the place of the card, and
-    // the card is what the page shows while the panel has nothing.
-    if (_ads.isEmpty) return _platformCard(context);
-    return BannerCarousel(ads: _ads, seconds: _seconds);
+    // The owner's slides first: they rotate one at a time every `interval`
+    // seconds (`bannerMarquee` on the platform means the same thing — the
+    // banner moves). The panel's ads come next, and the platform card is what
+    // shows while the panel has neither.
+    if (_items.isNotEmpty) {
+      return BannerMarquee(
+        items: _items,
+        fontSize: _size,
+        height: _height,
+        direction: _dir,
+        seconds: _seconds,
+        bgColor: _bg,
+        textColor: _ink,
+        borderColor: _border,
+        borderWidth: _borderW,
+      );
+    }
+    if (_ads.isNotEmpty) return BannerCarousel(ads: _ads, seconds: _seconds);
+    return _platformCard(context);
   }
 
   /// «المنصة الدولية»: the platform's title, description and welcome line.

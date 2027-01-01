@@ -457,29 +457,19 @@ class _HomeViewState extends State<HomeView> {
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 190),
           children: [
-            // Ali (1 Jan): a live session scheduled for today sits at the very
-            // top, above everything else, with its own title and one button
-            // that opens it. No session today, no banner.
-            _liveTodayBanner(),
-            // Ali (1 Jan): after the live banner come the platform's new tools
-            // in this order — تحدي النحو اليومي، قاعدة اليوم، أخطائي — each one
-            // only when the platform actually sends it.
-            ..._newToolsBlocks(),
-            // The owner panel's red strip, the same words the platform scrolls
-            // above its own home page (Ali, 31 Dec).
-            if (_marquee.isNotEmpty && _blockShown('banner')) ...[
-              BannerMarquee(
-                items: _marquee,
-                supportText: _marqueeSupportText,
-                supportUrl: _marqueeSupportUrl,
-                color: _marqueeColor,
-                fontSize: _marqueeSize,
-                bgColor: _marqueeBg,
-                textColor: _marqueeInk,
-                borderColor: _marqueeBorder,
-              ),
-              const SizedBox(height: 12),
+            // Ali (1 Jan): the owner panel's ad banner is the first thing on
+            // the page, then the four tool rows, then the search box.
+            if (_bannerShown) ...[
+              BannerCarousel(
+                  ads: _ads, seconds: _bannerSeconds, compact: kBannerShort),
+              const SizedBox(height: 0),
             ],
+            // A live session scheduled for today comes right under the ad
+            // banner, with its own title and one button that opens it.
+            _liveTodayBanner(),
+            // The four new tools in Ali's order — تحدي النحو اليومي، قاعدة
+            // اليوم، فيديو اليوم، أخطائي — each only when the platform sends it.
+            ..._newToolsBlocks(),
             // «بحث» is the first thing on the dashboard: the same box that used
             // to sit in the drawer, one tap from كورساتي وامتحاناتي.
             Padding(
@@ -507,10 +497,20 @@ class _HomeViewState extends State<HomeView> {
                 ),
               ),
             ),
-            if (_bannerShown) ...[
-              BannerCarousel(
-                  ads: _ads, seconds: _bannerSeconds, compact: kBannerShort),
-              const SizedBox(height: 0),
+            // The owner panel's red strip, the same words the platform scrolls
+            // above its own home page (Ali, 31 Dec).
+            if (_marquee.isNotEmpty && _blockShown('banner')) ...[
+              BannerMarquee(
+                items: _marquee,
+                supportText: _marqueeSupportText,
+                supportUrl: _marqueeSupportUrl,
+                color: _marqueeColor,
+                fontSize: _marqueeSize,
+                bgColor: _marqueeBg,
+                textColor: _marqueeInk,
+                borderColor: _marqueeBorder,
+              ),
+              const SizedBox(height: 12),
             ],
             if (_loading) ...[
               const SizedBox(height: 16),
@@ -1188,72 +1188,55 @@ class _HomeViewState extends State<HomeView> {
   }
 
   /// The new tools in Ali's order — تحدي النحو اليومي، قاعدة اليوم، فيديو
-  /// اليوم، أخطائي — and no empty gap for any the platform has not sent yet.
-  /// «قاعدة اليوم» و«فيديو اليوم» و«أخطائي» join this list the moment their
-  /// endpoints exist on the platform; nothing is invented in the app.
+  /// اليوم، أخطائي — as small stacked rows (icon + name) inside one compact
+  /// card, each opening its own screen. Ali (1 Jan): they must not take the
+  /// space of a big card, and a tool the platform has not sent yet simply does
+  /// not appear.
   List<Widget> _newToolsBlocks() {
-    final out = <Widget>[];
-    for (final b in [
-      _grammarTodayBlock(),
-      _dayRuleBlock(),
-      _videoOfDayBlock(),
-      _myMistakesBlock(),
-    ]) {
-      if (b != null) out.add(b);
-    }
-    return out;
-  }
-
-  /// «قاعدة اليوم» — waiting on the platform's endpoint for the grade's card
-  /// store (1–6 / 7–9). Returns null until then, so nothing fake is shown.
-  Widget? _dayRuleBlock() => null;
-
-  /// «فيديو اليوم» — the platform's own video for the day; the card plays it
-  /// inside the app.
-  Widget? _videoOfDayBlock() => null;
-
-  /// «أخطائي» — the student's mistakes and the «امتحن أخطائي» button.
-  Widget? _myMistakesBlock() => null;
-
-  /// «تحدي النحو اليومي» on the dashboard: the platform's own question, and a
-  /// tap opens the tool itself.
-  Widget? _grammarTodayBlock() {
+    final rows = <Widget>[];
     final g = _grammar;
-    if (g == null || boolOf(g['empty']) == true) return null;
-    final q = strOf(g['q']).trim();
-    if (q.isEmpty) return null;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: CardBox(
-        onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const GrammarView())),
-        child: Row(
-          children: [
-            Icon(Icons.spellcheck, size: 22, color: Theme2.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(tr('تحدي النحو اليومي'),
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Theme2.navy)),
-                  const SizedBox(height: 4),
-                  Text(q, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 12.5, height: 1.6, color: Theme2.muted)),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_left, size: 18, color: Theme2.muted),
-          ],
+    if (g != null && boolOf(g['empty']) != true) {
+      rows.add(_toolRow(Icons.spellcheck, tr('تحدي النحو اليومي'),
+          () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const GrammarView()))));
+    }
+    // «قاعدة اليوم» و«فيديو اليوم» و«أخطائي» take their place here, in this
+    // order, the moment the platform exposes them.
+    if (rows.isEmpty) return const [];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: CardBox(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          child: Column(mainAxisSize: MainAxisSize.min, children: rows),
         ),
       ),
-    );
+    ];
   }
+
+  /// One compact tool row: a small icon, the tool's own name, and a chevron.
+  Widget _toolRow(IconData icon, String label, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: Theme2.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Theme2.navy)),
+              ),
+              Icon(Icons.chevron_left, size: 16, color: Theme2.muted),
+            ],
+          ),
+        ),
+      );
 
   /// «7:00 م» — the same 12-hour wording the rest of the app uses, without the
   /// weekday and the date.
@@ -1908,15 +1891,14 @@ class _HomeViewState extends State<HomeView> {
         for (final c in _suggested)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: MasarCourseTile(
+            // The platform's own card shape, the same one «كورساتي» and the
+            // catalogue draw (Ali, 1 Jan).
+            child: MasarCourseCard(
               course: c,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              onDetails: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => CatalogCourseView(course: c))),
-              info: Text(tr('متاح للاشتراك'),
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Theme2.primary)),
+              onPrimary: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => CatalogCourseView(course: c))),
             ),
           ),
       ],

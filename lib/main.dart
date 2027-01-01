@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'platform.dart';
 import 'screens/books.dart';
+import 'screens/menu.dart';
 import 'screens/login.dart';
 import 'screens/main_tabs.dart';
 import 'screens/update_blocked.dart';
@@ -195,7 +196,11 @@ class _MasarAppState extends State<MasarApp> with WidgetsBindingObserver {
           child: child ?? const SizedBox.shrink(),
         ),
       ),
-      home: kShotPage == 'books' ? const BooksView() : const RootView(),
+      home: kShotPage == 'books'
+          ? const BooksView()
+          : kShotPage == 'menu'
+              ? const MenuView()
+              : const RootView(),
     );
   }
 }

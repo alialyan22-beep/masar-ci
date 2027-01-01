@@ -51,7 +51,7 @@ class Push {
   /// The same channel id the manifest names as Firebase's default, so an
   /// in-app notification and a pushed one share one channel (importance HIGH,
   /// which is what makes it show in the status bar).
-  static const String channelId = 'masar_default';
+  static const String channelId = 'masar_high_v2';
   static const String channelName = 'إشعارات مسار';
   static const String channelDesc = 'إشعارات الحصص والامتحانات والرسائل';
 
@@ -75,7 +75,10 @@ class Push {
         channelId,
         channelName,
         description: channelDesc,
-        importance: Importance.high,
+        // Importance.max is what makes the notification drop down over the
+        // screen (head-up) and wake the phone; a channel's importance can never
+        // be raised after it exists, so this channel carries a new id.
+        importance: Importance.max,
         playSound: true,
         enableVibration: true,
         showBadge: true,
@@ -104,8 +107,9 @@ class Push {
           channelId,
           channelName,
           channelDescription: channelDesc,
-          importance: Importance.high,
-          priority: Priority.high,
+          importance: Importance.max,
+          priority: Priority.max,
+          visibility: NotificationVisibility.public,
           icon: '@drawable/ic_stat_masar',
           styleInformation: BigTextStyleInformation(''),
         ),

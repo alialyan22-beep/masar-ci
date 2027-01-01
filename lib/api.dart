@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'i18n.dart';
 
@@ -316,12 +318,60 @@ class Api {
   static final Map<String, Uint8List> _imageCache = {};
   static final Map<String, String> _imageEtag = {};
 
-  /// One card picture, through the signed-in session. Null when it cannot be
-  /// had (offline, 404, an empty body), so the caller can fall back.
+  /// Where the pictures live on the phone: a card is downloaded once and stays
+  /// on disk, so coming back to a screen never downloads it again (Ali, 1 Jan:
+  /// the lists were slow because every card was fetched again).
+  static Directory? _imageDir;
+  static Future<Directory?> _picturesDir() async {
+    if (_imageDir != null) return _imageDir;
+    try {
+      final base = await getApplicationCacheDirectory();
+      final dir = Directory('${base.path}/masar_cards');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      _imageDir = dir;
+      return dir;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _imageKey(String p) =>
+      base64Url.encode(utf8.encode(p)).replaceAll('=', '');
+
+  /// The picture already on disk, if it was saved before.
+  static Future<Uint8List?> _imageFromDisk(String p) async {
+    try {
+      final dir = await _picturesDir();
+      if (dir == null) return null;
+      final f = File('${dir.path}/${_imageKey(p)}');
+      if (!await f.exists()) return null;
+      final bytes = await f.readAsBytes();
+      if (bytes.isEmpty) return null;
+      _imageCache[p] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _saveImageToDisk(String p, Uint8List bytes) async {
+    try {
+      final dir = await _picturesDir();
+      if (dir == null) return;
+      await File('${dir.path}/${_imageKey(p)}').writeAsBytes(bytes, flush: false);
+    } catch (_) {}
+  }
+
+  /// One card picture, through the signed-in session: memory, then disk, then
+  /// the network. Null when it cannot be had (offline, 404, an empty body), so
+  /// the caller can fall back.
   static Future<Uint8List?> downloadImage(String path) async {
     final p = path.trim();
     if (p.isEmpty) return null;
     final hit = _imageCache[p];
+    if (hit != null) return hit;
+    final onDisk = await _imageFromDisk(p);
+    if (onDisk != null) return onDisk;
     try {
       final uri = _uri(p);
       final headers = Map<String, String>.from(_headers());
@@ -339,6 +389,7 @@ class Api {
       final newTag = r.headers['etag'] ?? '';
       _imageCache[p] = body;
       if (newTag.isNotEmpty) _imageEtag[p] = newTag;
+      await _saveImageToDisk(p, body);
       return body;
     } catch (_) {
       return hit;

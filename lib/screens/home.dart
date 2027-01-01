@@ -2099,7 +2099,18 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------
 
   Widget _leaderboardBlock() {
-    return CardBox(
+    // The strip is the page's own width, not the card's inside width, so it
+    // moves edge to edge like the banner (Ali, 1 Jan).
+    final strip = (_lbJoined && _lbError == null && _lbRows.isNotEmpty)
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: LeaderStrip(rows: _lbRows.map(mapOf).toList()),
+          )
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CardBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2133,13 +2144,11 @@ class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
             _emptyLine(tr('انضم لعرض ترتيب المشاركين'))
           else if (_lbRows.isEmpty)
             _emptyLine(tr('لا يوجد مشاركون بعد'))
-          else
-            // Ali (1 Jan): one horizontal strip that keeps moving, each student
-            // a photo with his name under it; a touch stops it and lets the
-            // student drag it himself.
-            LeaderStrip(rows: _lbRows.map(mapOf).toList()),
         ],
       ),
+        ),
+        if (strip != null) strip,
+      ],
     );
   }
 
@@ -2431,7 +2440,7 @@ class _LeaderStripState extends State<LeaderStrip>
     if (!mounted || _held || !_c.hasClients || dt <= 0) return;
     final copy = widget.rows.length * _slot;
     if (copy <= 0) return;
-    var next = _c.offset + dt * 0.045;
+    var next = _c.offset + dt * 0.035;
     if (next >= copy) next -= copy;
     if (next < 0) next = 0;
     _c.jumpTo(next);

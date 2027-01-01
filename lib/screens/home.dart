@@ -1199,6 +1199,7 @@ class _HomeViewState extends State<HomeView> {
     // button waits instead of opening nothing.
     final hasLink = boolOf(live['hasLink']) != false;
     return Padding(
+      key: const ValueKey('liveBanner'),
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),

@@ -11,29 +11,6 @@ import '../ui.dart';
 ///
 /// Everything is sized in "card units": 1 unit = 1% of the card width, which is
 /// what the platform's CSS calls 1cqw.
-/// The little white labels the platform puts on the course panel: the year
-/// with a cap icon and the subject with a bookmark.
-Widget _cardLabel(IconData icon, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 11, color: Colors.white),
-        const SizedBox(width: 3),
-        Text(text,
-            style: const TextStyle(
-                color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-      ],
-    );
-
-/// `#rrggbb` from the platform; the amber of its default panel otherwise.
-int _hexColor(String hex, int fallback) {
-  final h = hex.trim();
-  if (h.startsWith('#') && h.length >= 7) {
-    final v = int.tryParse(h.substring(1, 7), radix: 16);
-    if (v != null) return 0xFF000000 | v;
-  }
-  return fallback;
-}
-
 class MasarCourseCard extends StatelessWidget {
   const MasarCourseCard(
       {super.key,
@@ -90,11 +67,17 @@ class MasarCourseCard extends StatelessWidget {
           children: [
             Icon(icon, size: 13, color: const Color(0xFF334155)),
             const SizedBox(width: 5),
-            Text(text,
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF334155))),
+            // A long subject name must ellipsize inside the pill instead of
+            // pushing the row past the card edge (seen in a 117px thumbnail).
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155))),
+            ),
           ],
         ),
       );
@@ -164,9 +147,6 @@ class MasarCourseCard extends StatelessWidget {
           ? strOf(course['cardSubject'])
           : subjectName;
       final desc = strOf(course['description']);
-      final badge = strOf(course['cardBadge']).isNotEmpty
-          ? strOf(course['cardBadge'])
-          : yearName;
       final countLine = strOf(course['cardCount']);
       final price = numOf(course['price']) ?? 0;
       final free = course['isFree'] == true || price <= 0;
@@ -210,7 +190,10 @@ class MasarCourseCard extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           height: 1.35,
                           color: Color(0xFF1E1B4B))),
-                  if (subject.isNotEmpty || yearName.isNotEmpty) ...[
+                  // The pills are for the full-size card; in a small list
+                  // thumbnail there is no room for them (they overflowed).
+                  if (showButtons &&
+                      (subject.isNotEmpty || yearName.isNotEmpty)) ...[
                     const SizedBox(height: 8),
                     Wrap(
                       alignment: WrapAlignment.center,
@@ -298,11 +281,15 @@ class MasarCourseCard extends StatelessWidget {
                 children: [
                   Icon(Icons.school_outlined, size: 13, color: Theme2.navy),
                   const SizedBox(width: 5),
-                  Text(badge,
-                      style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Theme2.navy)),
+                  Flexible(
+                    child: Text(badge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Theme2.navy)),
+                  ),
                 ],
               ),
             ),

@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -140,13 +142,24 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
     if (t.isEmpty && onBack == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text(_greeting,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Theme2.navy)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(_greeting,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Theme2.navy)),
+            ),
+            const SizedBox(width: 3),
+            // Ali (1 Jan): a small hand next to «أهلاً», waving once when the
+            // screen opens and then keeping still.
+            const WaveHand(),
+          ],
+        ),
       );
     }
     return Row(
@@ -276,5 +289,49 @@ class MasarTopBar extends StatelessWidget implements PreferredSizeWidget {
         onAccount: onAccount,
       ),
     ));
+  }
+}
+
+
+/// 👋 next to the greeting: three small waves when it first appears, then it
+/// rests. Nothing moves after that, so it never distracts from the name.
+class WaveHand extends StatefulWidget {
+  const WaveHand({super.key, this.size = 15});
+  final double size;
+
+  @override
+  State<WaveHand> createState() => _WaveHandState();
+}
+
+class _WaveHandState extends State<WaveHand>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        // Three swings that die out: sin over the run, damped to zero.
+        final t = _c.value;
+        final damp = (1 - t).clamp(0.0, 1.0);
+        final angle = t >= 1 ? 0.0 : 0.28 * damp * math.sin(t * math.pi * 6);
+        return Transform.rotate(angle: angle, child: child);
+      },
+      child: Text('👋', style: TextStyle(fontSize: widget.size)),
+    );
   }
 }

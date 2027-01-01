@@ -134,6 +134,14 @@ class Api {
     return h;
   }
 
+  /// The headers a picture request needs: the same session cookie the API
+  /// uses, because /uploads and /m sit behind the same login.
+  static Map<String, String> get imageHeaders => {
+        'accept': 'image/*',
+        'user-agent': userAgent,
+        'cookie': cookieHeader,
+      };
+
   static void _capture(http.Response r) {
     final raw = r.headers['set-cookie'];
     if (raw == null || raw.isEmpty) return;

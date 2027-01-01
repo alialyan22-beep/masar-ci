@@ -1,4 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
 import 'i18n.dart';
@@ -313,6 +320,93 @@ class MessageView extends StatelessWidget {
   }
 }
 
+/// Pictures kept on the phone: the first visit downloads them, the next ones
+/// open from the disk at once (Ali, 1 Jan). A file older than [_imgTtl] is
+/// fetched again, and a failed fetch keeps the copy that is already there. The
+/// platform gives a new name to a picture it replaces, so a new address is a
+/// new file here.
+const Duration _imgTtl = Duration(hours: 6);
+Directory? _imgDirCache;
+Future<Directory?> _imgDir() async {
+  if (_imgDirCache != null) return _imgDirCache;
+  try {
+    final base = await getApplicationSupportDirectory();
+    final d = Directory('${base.path}/img_cache');
+    if (!d.existsSync()) d.createSync(recursive: true);
+    return _imgDirCache = d;
+  } catch (_) {
+    return null;
+  }
+}
+
+String _imgKey(String url) {
+  // djb2 — stable across runs, and short enough for a file name.
+  var h = 5381;
+  for (final c in url.codeUnits) {
+    h = ((h << 5) + h + c) & 0x7fffffff;
+  }
+  return h.toRadixString(16);
+}
+
+@immutable
+class DiskImage extends ImageProvider<DiskImage> {
+  const DiskImage(this.url, {this.cacheWidth});
+  final String url;
+  final int? cacheWidth;
+
+  @override
+  Future<DiskImage> obtainKey(ImageConfiguration configuration) async => this;
+
+  @override
+  ImageStreamCompleter loadImage(DiskImage key, ImageDecoderCallback decode) {
+    return MultiFrameImageStreamCompleter(
+      codec: _load(key, decode),
+      scale: 1,
+      debugLabel: url,
+    );
+  }
+
+  Future<ui.Codec> _load(DiskImage key, ImageDecoderCallback decode) async {
+    final bytes = await _bytes();
+    if (bytes == null) throw Exception('no image: $url');
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    return decode(buffer);
+  }
+
+  Future<Uint8List?> _bytes() async {
+    final dir = await _imgDir();
+    final file = dir == null ? null : File('${dir.path}/${_imgKey(url)}.img');
+    final meta = dir == null ? null : File('${dir.path}/${_imgKey(url)}.at');
+    if (file != null && file.existsSync() && meta != null && meta.existsSync()) {
+      final at = int.tryParse(meta.readAsStringSync().trim()) ?? 0;
+      final age = DateTime.now().millisecondsSinceEpoch - at;
+      if (age < _imgTtl.inMilliseconds) return file.readAsBytes();
+    }
+    try {
+      final r = await Api.httpClient.get(Uri.parse(url), headers: Api.imageHeaders);
+      if (r.statusCode >= 200 && r.statusCode < 300 && r.bodyBytes.isNotEmpty) {
+        if (file != null) {
+          try {
+            file.writeAsBytesSync(r.bodyBytes, flush: true);
+            meta?.writeAsStringSync(
+                '${DateTime.now().millisecondsSinceEpoch}');
+          } catch (_) {}
+        }
+        return r.bodyBytes;
+      }
+    } catch (_) {}
+    if (file != null && file.existsSync()) return file.readAsBytes();
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is DiskImage && other.url == url && other.cacheWidth == cacheWidth;
+
+  @override
+  int get hashCode => Object.hash(url, cacheWidth);
+}
+
 class RemoteImage extends StatelessWidget {
   const RemoteImage(this.path,
       {super.key,
@@ -376,13 +470,14 @@ class RemoteImage extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(corner),
-      child: Image.network(
-        url,
+      child: Image(
+        image: cacheWidth == null
+            ? DiskImage(url)
+            : ResizeImage(DiskImage(url), width: cacheWidth),
         height: height,
         width: width,
         fit: fit,
         alignment: align,
-        cacheWidth: cacheWidth,
         frameBuilder: skeleton,
         errorBuilder: (_, __, ___) => fallback,
       ),

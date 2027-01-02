@@ -18,6 +18,7 @@ import 'package:ali_student/main.dart' as app;
 import 'package:ali_student/widgets/course_card.dart';
 import 'package:ali_student/widgets/auto_card.dart';
 import 'package:ali_student/screens/home.dart' show LeaderStrip;
+import 'package:ali_student/widgets/shell.dart' show goBottomTab;
 
 const String kLogin = String.fromEnvironment('SMOKE_LOGIN');
 const String kPass = String.fromEnvironment('SMOKE_PASS');
@@ -275,8 +276,11 @@ void main() {
 
     // 23 — the exam screen: the fixed bar under the page
     try {
-      await t.tap(find.text('امتحاناتي').last);
-      await settle(t, 3500);
+      // A pushed page keeps its own copy of the tab bar offstage, so tapping
+      // the label could hit a stale one. Go to the tab through the app's own
+      // switch, which pops to the root first.
+      goBottomTab(2);
+      await settle(t, 4000);
       var exam = find.textContaining('امتحان ');
       if (exam.evaluate().isEmpty) {
         await scrollUntil(t, find.textContaining('امتحان'), steps: 12, dy: 300);
@@ -284,9 +288,11 @@ void main() {
       }
       if (exam.evaluate().isEmpty) throw 'no exam row on the exams tab';
       await t.tap(exam.first);
-      await settle(t, 4000);
+      await settle(t, 4500);
       await shot(t, '23-exam-bar');
       await back(t);
+      goBottomTab(1);
+      await settle(t, 2500);
     } catch (e) {
       debugPrint('SHOT FAIL 23 :: $e');
     }

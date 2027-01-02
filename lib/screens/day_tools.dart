@@ -244,9 +244,27 @@ Future<void> _playDayVideo(Player player) async {
         await yt.videos.streamsClient.getManifest(VideoId(id));
     final muxed = manifest.muxed.toList()
       ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
-    if (muxed.isEmpty) throw 'no stream';
-    final url = muxed.first.url;
-    await player.open(Media(url.toString(), httpHeaders: {
+    // Ali (2 Jan): a Shorts video often has no stream carrying picture and
+    // sound together, and the app used to give up on that and show «الفيديو
+    // مش راضي يشتغل». The live (HLS) address carries both, so it is tried
+    // next; the best picture-only stream is the last resort.
+    String? url;
+    if (muxed.isNotEmpty) {
+      url = muxed.first.url.toString();
+    } else {
+      try {
+        url = await yt.videos.streamsClient.getHttpLiveStreamUrl(VideoId(id));
+      } catch (_) {
+        url = null;
+      }
+      if (url == null || url.isEmpty) {
+        final video = manifest.video.toList()
+          ..sort((a, b) => b.bitrate.compareTo(a.bitrate));
+        if (video.isEmpty) throw 'no stream';
+        url = video.first.url.toString();
+      }
+    }
+    await player.open(Media(url, httpHeaders: {
       'user-agent': Api.userAgent,
       'accept-language': 'ar',
     }));

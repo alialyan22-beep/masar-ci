@@ -276,9 +276,13 @@ void main() {
     // 23 — the exam screen: the fixed bar under the page
     try {
       await t.tap(find.text('امتحاناتي').last);
-      await settle(t, 2600);
-      final exam = find.textContaining('امتحان ');
-      if (exam.evaluate().isEmpty) throw 'no exam row';
+      await settle(t, 3500);
+      var exam = find.textContaining('امتحان ');
+      if (exam.evaluate().isEmpty) {
+        await scrollUntil(t, find.textContaining('امتحان'), steps: 12, dy: 300);
+        exam = find.textContaining('امتحان ');
+      }
+      if (exam.evaluate().isEmpty) throw 'no exam row on the exams tab';
       await t.tap(exam.first);
       await settle(t, 4000);
       await shot(t, '23-exam-bar');
@@ -320,9 +324,9 @@ void main() {
     // 7 — the catalogue (free courses), three across
     try {
       await openMenuItem(t, 'الكورسات المجانية');
-      await settle(t, 2500);
       // The page opens on its header with the first row of free courses right
       // under it, so nothing is scrolled away before the picture.
+      await settle(t, 3500);
       await shot(t, '07-free-courses-3');
       await back(t);
     } catch (e) {

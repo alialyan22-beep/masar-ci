@@ -176,9 +176,9 @@ class ThemeCtl {
   static const String dark = 'dark';
   static const String system = 'system';
 
-  /// The student's choice. The dark direction is the default (Ali, 2 Jan);
-  /// whoever changes it keeps his choice.
-  static final ValueNotifier<String> mode = ValueNotifier<String>(dark);
+  /// The student's choice. The light direction is the default (Ali, 2 Jan,
+  /// his final word); whoever changes it to the dark one keeps his choice.
+  static final ValueNotifier<String> mode = ValueNotifier<String>(light);
 
   /// «حجم الخط»: 1.0 عادي، 1.15 كبير، 1.3 أكبر. Applies to the whole app.
   static const String scaleKey = 'masar.textScale';
@@ -194,8 +194,8 @@ class ThemeCtl {
     if (saved == light || saved == dark || saved == system) {
       mode.value = saved;
     } else {
-      // First run: the dark direction, as Ali asked.
-      mode.value = dark;
+      // First run: the light direction, as Ali's final word.
+      mode.value = light;
     }
     platformBrightness.value =
         WidgetsBinding.instance.platformDispatcher.platformBrightness;

@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:screen_protector/screen_protector.dart';
@@ -47,7 +48,10 @@ const String kShotPass = String.fromEnvironment('SHOT_PASS');
 const int kShotScroll = int.fromEnvironment('SHOT_SCROLL');
 /// The id the photographed page needs (an exam, a lesson file).
 const String kShotId = String.fromEnvironment('SHOT_ID');
-const String kAppVersion = '1.5.11';
+/// Fallback only: the update gate reads the version the app was actually
+/// installed with (Ali, 2 Jan: a hard-coded number kept an older build on the
+/// forced-update screen even when the file itself was newer).
+const String kAppVersion = '1.5.22';
 // Ali (30 Dec): the academy's number, the same one the platform's own settings
 // carry (/api/public/lookups -> settings.whatsapp = 201143982522).
 const String kWhatsApp = '201143982522';
@@ -519,6 +523,14 @@ class _RootViewState extends State<RootView> {
               : 'android';
 
   Future<void> _checkUpdateGate() async {
+    // The installed build's own version, straight from the package. The
+    // constant above is only the fallback when the platform will not say.
+    var appVersion = kAppVersion;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final v = info.version.trim();
+      if (v.isNotEmpty) appVersion = v;
+    } catch (_) {}
     var minVersion = '';
     var forced = false;
     var storeUrl = '';
@@ -558,7 +570,7 @@ class _RootViewState extends State<RootView> {
       if (key == 'android' && play.isNotEmpty) storeUrl = play;
     } catch (_) {}
     final older =
-        minVersion.isNotEmpty && _compareVersions(kAppVersion, minVersion) < 0;
+        minVersion.isNotEmpty && _compareVersions(appVersion, minVersion) < 0;
     if (forced && older) {
       if (mounted) {
         setState(() {

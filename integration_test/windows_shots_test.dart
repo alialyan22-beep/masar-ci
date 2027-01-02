@@ -263,6 +263,30 @@ void main() {
       debugPrint('SHOT FAIL 02 :: $e');
     }
 
+    // 22 — الجلسات المباشرة: its three sections
+    try {
+      await openMenuItem(t, 'الجلسات المباشرة');
+      await settle(t, 3000);
+      await shot(t, '22-live-sections');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 22 :: $e');
+    }
+
+    // 23 — the exam screen: the fixed bar under the page
+    try {
+      await t.tap(find.text('امتحاناتي').last);
+      await settle(t, 2600);
+      final exam = find.textContaining('امتحان ');
+      if (exam.evaluate().isEmpty) throw 'no exam row';
+      await t.tap(exam.first);
+      await settle(t, 4000);
+      await shot(t, '23-exam-bar');
+      await back(t);
+    } catch (e) {
+      debugPrint('SHOT FAIL 23 :: $e');
+    }
+
     // 21 — the course page itself: small card, lessons, content pane
     try {
       final card = anyCard();

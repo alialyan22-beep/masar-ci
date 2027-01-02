@@ -738,7 +738,9 @@ class _ExamRunnerViewState extends State<ExamRunnerView> {
 
   @override
   Widget build(BuildContext context) {
-    final running = _started && _result == null && !_loading;
+    // An untimed exam («duration: 0») never sets _started, so the bar under
+    // the page has to follow the loaded exam itself, not the timer.
+    final running = _exam != null && _result == null && !_loading;
     return ShellScaffold(
       title: widget.title ?? tr('امتحان'),
       // Ali (2 Jan): while the exam is running the bar under the page never
